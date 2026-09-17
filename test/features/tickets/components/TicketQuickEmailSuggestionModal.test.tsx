@@ -145,4 +145,24 @@ describe("TicketQuickEmailSuggestionModal", () => {
       customerCode: undefined,
     });
   });
+
+  it("prefills initialDisplayName when provided", () => {
+    const onClose = jest.fn();
+    const onSubmit = jest.fn();
+
+    const renderer = create(
+      <TicketQuickEmailSuggestionModal
+        isOpen={true}
+        initialEmail="user@ctin.vn"
+        initialDisplayName="Trần Văn C"
+        onClose={onClose}
+        onSubmit={onSubmit}
+      />
+    );
+
+    const nameInput = renderer.root.findByProps({ id: "quick-email-suggestion-name" });
+    const emailInput = renderer.root.findByProps({ id: "quick-email-suggestion-email" });
+    expect(nameInput.props.value).toBe("Trần Văn C");
+    expect(emailInput.props.value).toBe("user@ctin.vn");
+  });
 });

@@ -239,5 +239,91 @@ describe("TicketRequesterEmailField", () => {
     });
     expect(onAddEmailSuggestion).toHaveBeenCalled();
   });
+
+  it("passes option.email and selectedOption object when an option is clicked", () => {
+    const onChange = jest.fn();
+    const renderer = create(
+      React.createElement(TicketRequesterEmailField, {
+        value: "",
+        options,
+        onChange,
+      }),
+      {
+        createNodeMock: (element) => {
+          if (element.type === "div") return { clientWidth: 320 };
+          return null;
+        },
+      }
+    );
+
+    const input = renderer.root.findByType("input");
+    act(() => {
+      input.props.onFocus();
+    });
+
+    const optionButtons = renderer.root.findAllByType("button").filter((b) => b.props.role === "option");
+    expect(optionButtons.length).toBe(2);
+
+    act(() => {
+      optionButtons[0].props.onClick();
+    });
+
+    expect(onChange).toHaveBeenCalledWith(
+      "user1@customer.com",
+      { email: "user1@customer.com", label: "Customer User 1" },
+    );
+  });
+
+  it("renders clear button when value is non-empty, and clicking it clears value", () => {
+    const onChange = jest.fn();
+    const renderer = create(
+      React.createElement(TicketRequesterEmailField, {
+        value: "someone@example.com",
+        options,
+        onChange,
+      })
+    );
+
+    const clearButton = renderer.root.findAllByType("button").find(
+      (b) => b.props["aria-label"] === "Xóa email người yêu cầu",
+    );
+    expect(clearButton).toBeDefined();
+
+    act(() => {
+      clearButton?.props.onClick({ stopPropagation: jest.fn() });
+    });
+
+    expect(onChange).toHaveBeenCalledWith("");
+  });
+
+  it("does not render clear button when value is empty or field is disabled", () => {
+    const onChange = jest.fn();
+    const emptyRenderer = create(
+      React.createElement(TicketRequesterEmailField, {
+        value: "",
+        options,
+        onChange,
+      })
+    );
+    expect(
+      emptyRenderer.root.findAllByType("button").find(
+        (b) => b.props["aria-label"] === "Xóa email người yêu cầu",
+      ),
+    ).toBeUndefined();
+
+    const disabledRenderer = create(
+      React.createElement(TicketRequesterEmailField, {
+        value: "someone@example.com",
+        options,
+        disabled: true,
+        onChange,
+      })
+    );
+    expect(
+      disabledRenderer.root.findAllByType("button").find(
+        (b) => b.props["aria-label"] === "Xóa email người yêu cầu",
+      ),
+    ).toBeUndefined();
+  });
 });
 

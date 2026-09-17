@@ -4,6 +4,7 @@ import { Callout, DirectionalHint } from "@fluentui/react";
 
 import { cx } from "@core/helper/cx";
 import controlStyles from "@core/ui/styles/FormControls.module.scss";
+import styles from "../../styles/TicketForm.module.scss";
 
 export interface ITicketRequesterEmailOption {
   email: string;
@@ -19,7 +20,7 @@ export interface ITicketRequesterEmailFieldProps {
   placeholder?: string;
   className?: string;
   onAddEmailSuggestion?(): void;
-  onChange(value: string): void;
+  onChange(value: string, selectedOption?: ITicketRequesterEmailOption): void;
 }
 
 const MAX_VISIBLE_OPTIONS = 20;
@@ -63,7 +64,7 @@ export const TicketRequesterEmailField: React.FC<ITicketRequesterEmailFieldProps
   const close = (): void => setIsOpen(false);
 
   const selectOption = (option: ITicketRequesterEmailOption): void => {
-    onChange(option.email);
+    onChange(option.email, option);
     close();
     inputRef.current?.focus();
   };
@@ -116,6 +117,25 @@ export const TicketRequesterEmailField: React.FC<ITicketRequesterEmailFieldProps
             type="email"
             value={value}
           />
+          {Boolean(value && !disabled) && (
+            <button
+              aria-label="Xóa email người yêu cầu"
+              className={styles.requesterEmailClear}
+              onClick={(event) => {
+                event.stopPropagation();
+                onChange("");
+                open();
+                inputRef.current?.focus();
+              }}
+              onMouseDown={(event) => {
+                event.preventDefault();
+              }}
+              title="Xóa email người yêu cầu"
+              type="button"
+            >
+              <Icon aria-hidden="true" iconName="Cancel" style={{ fontSize: 11 }} />
+            </button>
+          )}
           <Icon
             aria-hidden="true"
             className={cx(controlStyles, "dropdownArrow", isOpen && "dropdownArrowOpen")}
