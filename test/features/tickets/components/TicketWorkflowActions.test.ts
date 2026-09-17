@@ -15,7 +15,10 @@ jest.mock("@core/ui/fields", () => {
 jest.mock("@core/ui/InlineAlert", () => ({ InlineAlert: () => null }));
 jest.mock("@core/ui/fields/CustomTextField", () => {
   const ReactRenderer = require("react");
-  return (props: any) => ReactRenderer.createElement("input", props);
+  return {
+    __esModule: true,
+    default: (props: any) => ReactRenderer.createElement("input", props),
+  };
 });
 jest.mock("@core/ui/SidePanel", () => {
   const ReactRenderer = require("react");
@@ -203,5 +206,85 @@ describe("TicketWorkflowActions", () => {
       onCorrectScope,
     }));
     expect(outOfScope.root.findAllByType("button").some((button) => button.props.label === "Hiệu chỉnh phạm vi")).toBe(true);
+  });
+
+  it("exposes 'Chỉnh sửa thông tin phiếu' button for unassigned New tickets and hides standalone scope correction", async () => {
+    const onUpdateMetadata = jest.fn();
+    const onCorrectScope = jest.fn();
+
+    const newUnassignedTicket: ITicket = {
+      ...ticket,
+      status: "New",
+      assignedTeamId: undefined,
+      assigneeEmail: undefined,
+      scopeStatus: "OutOfScope",
+      scopeResolutionState: "OutOfScope",
+    };
+
+    const renderer = create(React.createElement(TicketWorkflowActions, {
+      ticket: newUnassignedTicket,
+      availableStatuses: [],
+      onUpdateMetadata,
+      onCorrectScope,
+      capabilities: { canCorrectScope: true },
+    }));
+
+    const editMetadataButton = renderer.root.findAllByType("button").find((b) => b.props.label === "Chỉnh sửa thông tin phiếu");
+    expect(editMetadataButton).toBeDefined();
+
+    // Standalone "Hiệu chỉnh phạm vi" must be hidden at New
+    const correctScopeButton = renderer.root.findAllByType("button").find((b) => b.props.label === "Hiệu chỉnh phạm vi");
+    expect(correctScopeButton).toBeUndefined();
+
+    // Click to open panel
+    await act(async () => {
+      editMetadataButton?.props.onClick();
+      await Promise.resolve();
+    });
+
+    // Panel should open with title "Chỉnh sửa thông tin phiếu yêu cầu"
+    const heading = renderer.root.findAllByType("h4").find((h) => h.children.includes("Chỉnh sửa thông tin phiếu yêu cầu"));
+    expect(heading).toBeDefined();
+  });
+
+  it("exposes 'Chỉnh sửa thông tin phiếu' for New, Triage, and Assigned tickets, but hides for InProgress", () => {
+    const onUpdateMetadata = jest.fn();
+
+    const inProgressTicket: ITicket = {
+      ...ticket,
+      status: "InProgress",
+      assignedTeamId: 5,
+    };
+
+    const renderer = create(React.createElement(TicketWorkflowActions, {
+      ticket: inProgressTicket,
+      availableStatuses: [],
+      onUpdateMetadata,
+    }));
+
+    expect(renderer.root.findAllByType("button").some((b) => b.props.label === "Chỉnh sửa thông tin phiếu")).toBe(false);
+
+    const triageTicket: ITicket = {
+      ...ticket,
+      status: "Triaged",
+    };
+    const triageRenderer = create(React.createElement(TicketWorkflowActions, {
+      ticket: triageTicket,
+      availableStatuses: [],
+      onUpdateMetadata,
+    }));
+    expect(triageRenderer.root.findAllByType("button").some((b) => b.props.label === "Chỉnh sửa thông tin phiếu")).toBe(true);
+
+    const assignedTicket: ITicket = {
+      ...ticket,
+      status: "Assigned",
+      assignedTeamId: 5,
+    };
+    const assignedRenderer = create(React.createElement(TicketWorkflowActions, {
+      ticket: assignedTicket,
+      availableStatuses: [],
+      onUpdateMetadata,
+    }));
+    expect(assignedRenderer.root.findAllByType("button").some((b) => b.props.label === "Chỉnh sửa thông tin phiếu")).toBe(true);
   });
 });

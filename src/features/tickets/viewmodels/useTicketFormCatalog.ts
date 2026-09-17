@@ -385,12 +385,11 @@ export const useTicketFormCatalog = ({
 
   const searchSerialOptions = React.useCallback(async (keyword: string): Promise<readonly ITicketDeviceOption[]> => {
     if (!catalogAdapter || mode !== "create") return [];
-    try {
-      return await catalogAdapter.searchSerialOptions(keyword);
-    } catch (reason) {
-      setError(toTicketUserMessage(reason, "Không thể lọc danh sách số sê-ri từ SharePoint."));
-      throw reason;
-    }
+    // TicketSerialPicker already shows a scoped, retryable error inline for a failed
+    // keystroke search. Do not also raise the page-level catalog error toast here:
+    // a throttled contains query on a broad prefix is expected and recoverable by
+    // typing more characters, not a reason to tell the user the whole form failed.
+    return catalogAdapter.searchSerialOptions(keyword);
   }, [catalogAdapter, mode]);
 
   React.useEffect(() => {

@@ -20,6 +20,7 @@ import type {
   IMilestoneCommand,
   IResolveTicketCommand,
   IUpdateTicketResolutionContentCommand,
+  IUpdateTicketMetadataCommand,
   ITicketResolutionContent,
   ITicketCommandMeta,
   ICorrectWorklogCommand,
@@ -464,6 +465,97 @@ export class TicketCommandService implements ITicketCommandService {
     return warnings.length
       ? { ok: true, value: updated, code: "CompletedWithWarnings", warning: `Ticket đã hiệu chỉnh, nhưng còn: ${warnings.join(", ")}.` }
       : { ok: true, value: updated };
+  }
+
+  public async updateMetadata(command: IUpdateTicketMetadataCommand): Promise<ITicketCommandResult<ITicketReadModel>> {
+    const current = await this.store.getById(command.ticketId);
+    if (!current) return this.failure("NotFound", `Ticket #${command.ticketId} was not found.`);
+
+    const isAllowedStatus = current.status === "New" || current.status === "Triage" || current.status === "Assigned";
+    if (!isAllowedStatus) {
+      return this.failure("ValidationFailed", "Chỉ được phép chỉnh sửa thông tin khi phiếu ở trạng thái Mới tạo, Đã phân loại hoặc Đã phân công.");
+    }
+
+    const isScopeAttempted =
+      (command.customerId !== undefined && command.customerId !== current.customerId) ||
+      (command.projectId !== undefined && command.projectId !== current.projectId) ||
+      (command.deviceId !== undefined && command.deviceId !== current.deviceId) ||
+      (command.serialNumber !== undefined && command.serialNumber.trim() !== (current.serialNumber || "").trim());
+
+    if (current.status !== "New" && isScopeAttempted) {
+      return this.failure("ValidationFailed", "Chỉ được phép thay đổi Khách hàng, Dự án và Thiết bị khi phiếu ở trạng thái Mới tạo.");
+    }
+    if (!command.summary || !command.summary.trim()) {
+      return this.failure("ValidationFailed", "Tiêu đề yêu cầu không được để trống.");
+    }
+    if (!command.description || !command.description.trim()) {
+      return this.failure("ValidationFailed", "Mô tả yêu cầu không được để trống.");
+    }
+    if (!command.reason || !command.reason.trim()) {
+      return this.failure("ValidationFailed", "Lý do chỉnh sửa là bắt buộc.");
+    }
+
+    let snapshot: Awaited<ReturnType<ITicketMasterDataGateway["validateAndSnapshot"]>> | undefined;
+    if (current.status === "New" && (command.customerId !== undefined || command.projectId !== undefined || command.deviceId !== undefined)) {
+      try {
+        snapshot = await this.masterData.validateAndSnapshot({
+          customerId: command.customerId ?? current.customerId,
+          projectId: command.projectId ?? current.projectId,
+          deviceId: command.deviceId,
+        });
+      } catch (error) {
+        const classification = classifyTicketMasterDataError(error);
+        return this.failure(classification.code, error instanceof Error ? error.message : "Không thể xác minh quan hệ Khách hàng - Dự án - Thiết bị.", classification.context);
+      }
+    }
+
+    const updated = await this.store.update(command.ticketId, {
+      subject: command.summary.trim(),
+      description: command.description.trim(),
+      requesterName: command.requesterName?.trim() || undefined,
+      requesterEmail: command.requesterEmail?.trim() || undefined,
+      source: command.source?.trim() || current.source,
+      customerId: current.status === "New"
+        ? (snapshot ? snapshot.customerId : (command.customerId ?? current.customerId))
+        : current.customerId,
+      projectId: current.status === "New"
+        ? (snapshot ? snapshot.projectId : (command.projectId ?? current.projectId))
+        : current.projectId,
+      deviceId: current.status === "New"
+        ? (snapshot ? snapshot.deviceId : (command.deviceId !== undefined ? command.deviceId : current.deviceId))
+        : current.deviceId,
+      serialNumber: current.status === "New"
+        ? (snapshot?.serialNumber || command.serialNumber || current.serialNumber)
+        : current.serialNumber,
+      customerSnapshot: current.status === "New" && snapshot
+        ? { id: snapshot.customerId, code: snapshot.customerCode, name: snapshot.customerName }
+        : current.customerSnapshot,
+      projectSnapshot: current.status === "New" && snapshot
+        ? { id: snapshot.projectId, code: snapshot.projectCode, name: snapshot.projectName }
+        : current.projectSnapshot,
+      deviceSnapshot: current.status === "New" && snapshot?.deviceId
+        ? { id: snapshot.deviceId, code: snapshot.deviceCode, name: snapshot.deviceName, serialNumber: snapshot.serialNumber }
+        : current.deviceSnapshot,
+      version: nextTicketVersion(current),
+    }, current.version);
+
+    try {
+      await this.appendActivity(
+        updated.id,
+        "MetadataUpdated",
+        command,
+        current,
+        updated,
+        command.reason.trim(),
+        undefined,
+        undefined,
+        `metadata-updated:${updated.id}:${command.occurredAt?.getTime() || Date.now()}`
+      );
+    } catch (error) {
+      ticketDiagnosticWarn("[TKT_METADATA_UPDATE_ACTIVITY_FAILED]", { ticketId: updated.id, error });
+    }
+
+    return { ok: true, value: updated };
   }
 
   public async triage(command: ITriageTicketCommand): Promise<ITicketCommandResult<ITicketReadModel>> {

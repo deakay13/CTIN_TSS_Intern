@@ -58,4 +58,54 @@ describe("DropdownField", () => {
 
     renderer.unmount();
   });
+
+  it("renders status badge in option rows and trigger button when selected", () => {
+    const onChange = jest.fn();
+    const options = [
+      { value: "prj1", label: "Dự án Metro 5G" },
+      { value: "prj2", label: "Dự án Metro HCM 2020", badge: "Hết hạn" },
+    ];
+
+    const renderer = create(
+      <DropdownField
+        label="Dự án"
+        options={options}
+        value="prj2"
+        onChange={onChange}
+      />,
+      {
+        createNodeMock: (element) => {
+          if (element.type === "div") {
+            return { clientWidth: 320 };
+          }
+          return null;
+        },
+      },
+    );
+
+    // Verify badge in selected trigger button
+    const toggleButton = renderer.root.findByType("button");
+    const json = JSON.stringify(renderer.toJSON());
+    expect(json).toContain("Dự án Metro HCM 2020");
+    expect(json).toContain("Hết hạn");
+
+    // Open dropdown to verify option rows
+    act(() => {
+      toggleButton.props.onClick();
+    });
+
+    const callout = renderer.root.findByType("fluent-callout");
+    expect(callout).toBeDefined();
+
+    // Verify both items rendered
+    const optionButtons = callout.findAll((el) => el.props.role === "option");
+    expect(optionButtons).toHaveLength(2);
+
+    // Verify callout contains label and badge
+    const calloutJson = JSON.stringify(renderer.toJSON());
+    expect(calloutJson).toContain("Dự án Metro HCM 2020");
+    expect(calloutJson).toContain("Hết hạn");
+
+    renderer.unmount();
+  });
 });

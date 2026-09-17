@@ -190,7 +190,11 @@ export const TicketScopeCorrectionForm: React.FC<ITicketScopeCorrectionFormProps
           disabled={isSubmitting || !customerId || isLoadingProjects}
           label="Dự án"
           onChange={handleProjectChange}
-          options={projects.map((project) => ({ value: String(project.id), label: project.label }))}
+          options={projects.map((project) => ({
+            value: String(project.id),
+            label: project.label,
+            badge: project.isActive === false ? "Hết hạn" : undefined,
+          }))}
           placeholder={isLoadingProjects ? "Đang tải Dự án..." : "Chọn Dự án..."}
           required
           searchable

@@ -2,6 +2,7 @@ import * as React from "react";
 import { Callout, DirectionalHint, Icon } from "@fluentui/react";
 
 import { cx } from "@core/helper/cx";
+import { useDebounce } from "@core/hooks";
 import controlStyles from "@core/ui/styles/FormControls.module.scss";
 import type { ITicketDeviceOption } from "./TicketScopeFields";
 import styles from "../../styles/TicketForm.module.scss";
@@ -92,32 +93,32 @@ export const TicketSerialPicker: React.FC<ITicketSerialPickerProps> = ({
   const controlRef = React.useRef<HTMLButtonElement>(null);
   loadOptionsRef.current = loadOptions;
   const inputIdRef = React.useRef(`ticket-serial-${Math.random().toString(36).slice(2)}`);
+  // Below the minimum length the result list clears instantly (no network call to
+  // wait on); only a search long enough to actually query SharePoint is debounced.
+  const debouncedSearchTerm = useDebounce(searchTerm, searchTerm.trim().length >= MIN_SEARCH_LENGTH ? 300 : 0);
 
   React.useEffect(() => {
     const requestId = ++requestRef.current;
-    const keyword = searchTerm.trim();
+    const keyword = debouncedSearchTerm.trim();
     if (!isOpen || disabled || keyword.length < MIN_SEARCH_LENGTH) {
       setOptions([]);
       setIsLoading(false);
       setLoadError(undefined);
       return;
     }
-    const timer = window.setTimeout(() => {
-      setIsLoading(true);
-      setLoadError(undefined);
-      void loadOptionsRef.current(keyword).then((loaded) => {
-        if (requestRef.current === requestId) setOptions(loaded.slice(0, MAX_RESULT_COUNT));
-      }).catch(() => {
-        if (requestRef.current === requestId) {
-          setOptions([]);
-          setLoadError("Không thể tải danh sách số sê-ri. Vui lòng thử lại.");
-        }
-      }).finally(() => {
-        if (requestRef.current === requestId) setIsLoading(false);
-      });
-    }, 300);
-    return () => window.clearTimeout(timer);
-  }, [disabled, isOpen, reloadToken, searchTerm]);
+    setIsLoading(true);
+    setLoadError(undefined);
+    void loadOptionsRef.current(keyword).then((loaded) => {
+      if (requestRef.current === requestId) setOptions(loaded.slice(0, MAX_RESULT_COUNT));
+    }).catch(() => {
+      if (requestRef.current === requestId) {
+        setOptions([]);
+        setLoadError("Không thể tải danh sách số sê-ri. Vui lòng thử lại.");
+      }
+    }).finally(() => {
+      if (requestRef.current === requestId) setIsLoading(false);
+    });
+  }, [disabled, isOpen, reloadToken, debouncedSearchTerm]);
 
   const commit = (serialNumber: string, label?: string): void => {
     const normalized = serialNumber.trim();

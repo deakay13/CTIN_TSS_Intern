@@ -138,4 +138,18 @@ describe("IntakeFilter", () => {
     expect(dropdown.props["data-field-label"]).toBeUndefined();
     expect(dropdown.props["data-field-placeholder"]).toBe("Tất cả kênh tiếp nhận");
   });
+
+  it("declares desktop, intermediate desktop, tablet and mobile responsive layout checkpoints with paired date fields", () => {
+    const fs = require("fs");
+    const path = require("path");
+    const scssPath = path.resolve(__dirname, "../../../../src/features/intakeRequest/components/IntakeFilter/IntakeFilter.module.scss");
+    const scss = fs.readFileSync(scssPath, "utf8");
+
+    expect(scss).toContain("@media (min-width: 1025px) and (max-width: 1279px)");
+    expect(scss).toContain("@media (min-width: 769px) and (max-width: 1024px)");
+    expect(scss).toContain("@media (max-width: 768px)");
+    expect(scss).toContain("calc(50% - 6px)");
+    expect(scss).toContain("calc(50% - 5px)");
+    expect(scss).toContain("white-space: nowrap");
+  });
 });

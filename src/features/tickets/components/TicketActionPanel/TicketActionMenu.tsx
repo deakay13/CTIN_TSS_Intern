@@ -22,6 +22,7 @@ export interface ITicketActionMenuProps {
   canUpdateResolutionContent: boolean;
   canMilestone: boolean;
   canCorrectScope: boolean;
+  canEditMetadata?: boolean;
   onSelectAction(action: TicketActionType): void;
   onRunStatusAction(action: TicketStatusAction): void;
 }
@@ -44,6 +45,7 @@ export const TicketActionMenu: React.FC<ITicketActionMenuProps> = ({
   canUpdateResolutionContent,
   canMilestone,
   canCorrectScope,
+  canEditMetadata,
   onSelectAction,
   onRunStatusAction,
 }) => (
@@ -110,5 +112,6 @@ export const TicketActionMenu: React.FC<ITicketActionMenuProps> = ({
     {canUpdateResolutionContent && <ActionButton iconName="EditNote" label="Cập nhật nội dung xử lý" onClick={() => onSelectAction("resolutionContent")} variant="full" />}
     {canMilestone && <ActionButton iconName="Completed" label="Ghi nhận mốc SLA" onClick={() => onSelectAction("milestone")} variant="full" />}
     {canCorrectScope && <ActionButton iconName="Edit" label="Hiệu chỉnh phạm vi" onClick={() => onSelectAction("correctScope")} variant="full" />}
+    {canEditMetadata && <ActionButton iconName="Edit" label="Chỉnh sửa thông tin phiếu" onClick={() => onSelectAction("editMetadata")} variant="full" />}
   </div>
 );

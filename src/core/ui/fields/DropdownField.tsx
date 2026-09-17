@@ -140,6 +140,7 @@ const DropdownField: React.FC<IDropdownFieldProps> = ({
           >
             {selectedOption?.label || (!value ? placeholder : value)}
           </span>
+          {selectedOption?.badge && <span className={styles.dropdownBadge}>{selectedOption.badge}</span>}
           <Icon iconName="ChevronDown" className={arrowClassName} />
         </button>
 
@@ -285,7 +286,13 @@ const DropdownField: React.FC<IDropdownFieldProps> = ({
                       role="option"
                       aria-selected={option.value === value}
                     >
-                      {option.label}
+                      <div className={styles.dropdownOptionRow}>
+                        <span className={styles.dropdownOptionLabel}>{option.label}</span>
+                        {option.badge && <span className={styles.dropdownBadge}>{option.badge}</span>}
+                      </div>
+                      {option.subtitle && (
+                        <span className={styles.dropdownOptionSubtitle}>{option.subtitle}</span>
+                      )}
                     </button>
                   );
                 })}

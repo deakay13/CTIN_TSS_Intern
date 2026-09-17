@@ -82,6 +82,10 @@ jest.mock("@features/tickets/components/TicketActionPanel/TicketCloseForm", () =
 jest.mock("@features/tickets/components/TicketActionPanel/TicketReasonActionForm", () => ({ TicketReasonActionForm: (): null => null }));
 jest.mock("@features/tickets/components/TicketActionPanel/TicketWorklogForm", () => ({ TicketWorklogForm: (): null => null }));
 jest.mock("@features/tickets/components/TicketActionPanel/TicketMilestoneForm", () => ({ TicketMilestoneForm: (): null => null }));
+jest.mock("@features/tickets/components/TicketActionPanel/TicketMetadataEditForm", () => {
+  const ReactRenderer = require("react");
+  return { TicketMetadataEditForm: (props: unknown) => ReactRenderer.createElement("metadata-edit-form", { "data-component": "metadata-edit-form", ...(props as object) }) };
+});
 
 import { TicketActionPanel } from "@features/tickets/components/TicketActionPanel/TicketActionPanel";
 import type { ITicket } from "@features/tickets/models/ITicket";
@@ -368,6 +372,25 @@ describe("TicketActionPanel workflow feedback", () => {
     const json = JSON.stringify(renderer.toJSON());
     expect(json).toContain("Đã phân loại");
     expect(json).toContain("CircleFill");
+    renderer.unmount();
+  });
+
+  it("opens metadata edit form directly for an Assigned ticket when initialAction is editMetadata", () => {
+    const assignedTicket: ITicket = {
+      ...ticket,
+      status: "Assigned" as any,
+      assigneeEmail: "agent@ctin.vn",
+      assignedTeamId: 2,
+    };
+    const renderer = create(React.createElement(TicketActionPanel, {
+      isOpen: true,
+      ticket: assignedTicket,
+      initialAction: "editMetadata",
+      onClose: jest.fn(),
+      onUpdateMetadata: jest.fn(),
+    }));
+    expect(renderer.root.findAllByProps({ "data-component": "metadata-edit-form" })).toHaveLength(1);
+    expect(renderer.root.findAllByProps({ "data-component": "action-menu" })).toHaveLength(0);
     renderer.unmount();
   });
 });

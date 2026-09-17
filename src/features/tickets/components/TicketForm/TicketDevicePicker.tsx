@@ -2,6 +2,7 @@ import * as React from "react";
 import { Callout, DirectionalHint, Icon } from "@fluentui/react";
 
 import { cx } from "@core/helper/cx";
+import { useDebounce } from "@core/hooks";
 import controlStyles from "@core/ui/styles/FormControls.module.scss";
 import type { ITicketDeviceOption } from "./TicketScopeFields";
 
@@ -78,23 +79,26 @@ export const TicketDevicePicker: React.FC<ITicketDevicePickerProps> = ({
   const controlRef = React.useRef<HTMLButtonElement>(null);
   const inputIdRef = React.useRef(`ticket-device-${Math.random().toString(36).slice(2)}`);
   loadOptionsRef.current = loadOptions;
+  // An empty search (e.g. clearing the box) restores the initial page and should not
+  // wait out a debounce; only an active keystroke search is throttled.
+  const debouncedSearchTerm = useDebounce(searchTerm, searchTerm ? 300 : 0);
 
   const loadFirstPage = React.useCallback(async (mode: Exclude<DevicePickerLoadMode, "load_more">): Promise<void> => {
     const requestVersion = ++requestVersionRef.current;
     const requestId = ++requestSequenceRef.current;
     const startedAt = Date.now();
-    logDevicePickerLoad({ phase: "start", mode, requestId, projectId, keyword: searchTerm });
+    logDevicePickerLoad({ phase: "start", mode, requestId, projectId, keyword: debouncedSearchTerm });
     setIsLoading(true);
     setLoadError(undefined);
     try {
-      const page = await loadOptionsRef.current(searchTerm);
+      const page = await loadOptionsRef.current(debouncedSearchTerm);
       const isCurrent = requestVersion === requestVersionRef.current;
       logDevicePickerLoad({
         phase: isCurrent ? "success" : "stale",
         mode,
         requestId,
         projectId,
-        keyword: searchTerm,
+        keyword: debouncedSearchTerm,
         returnedCount: page.options.length,
         resultingNextLink: page.nextLink,
         durationMs: Date.now() - startedAt,
@@ -108,7 +112,7 @@ export const TicketDevicePicker: React.FC<ITicketDevicePickerProps> = ({
         mode,
         requestId,
         projectId,
-        keyword: searchTerm,
+        keyword: debouncedSearchTerm,
         durationMs: Date.now() - startedAt,
         error: reason instanceof Error ? reason.message : String(reason),
       });
@@ -120,7 +124,7 @@ export const TicketDevicePicker: React.FC<ITicketDevicePickerProps> = ({
     } finally {
       if (requestVersion === requestVersionRef.current) setIsLoading(false);
     }
-  }, [projectId, searchTerm]);
+  }, [projectId, debouncedSearchTerm]);
 
   React.useEffect(() => {
     requestVersionRef.current += 1;
@@ -136,10 +140,9 @@ export const TicketDevicePicker: React.FC<ITicketDevicePickerProps> = ({
 
   React.useEffect(() => {
     if (!isOpen || disabled) return;
-    const mode: Exclude<DevicePickerLoadMode, "load_more"> = searchTerm ? "search" : "initial";
-    const timer = window.setTimeout(() => { void loadFirstPage(mode); }, searchTerm ? 300 : 0);
-    return () => window.clearTimeout(timer);
-  }, [disabled, isOpen, loadFirstPage, searchTerm]);
+    const mode: Exclude<DevicePickerLoadMode, "load_more"> = debouncedSearchTerm ? "search" : "initial";
+    void loadFirstPage(mode);
+  }, [disabled, isOpen, loadFirstPage, debouncedSearchTerm]);
 
   const loadNextPage = React.useCallback(async (): Promise<void> => {
     if (!nextLink || isLoading || isLoadingMore || isLoadingMoreRef.current) return;
@@ -147,17 +150,17 @@ export const TicketDevicePicker: React.FC<ITicketDevicePickerProps> = ({
     const requestId = ++requestSequenceRef.current;
     const startedAt = Date.now();
     isLoadingMoreRef.current = true;
-    logDevicePickerLoad({ phase: "start", mode: "load_more", requestId, projectId, keyword: searchTerm, nextLink });
+    logDevicePickerLoad({ phase: "start", mode: "load_more", requestId, projectId, keyword: debouncedSearchTerm, nextLink });
     setIsLoadingMore(true);
     try {
-      const page = await loadOptionsRef.current(searchTerm, nextLink);
+      const page = await loadOptionsRef.current(debouncedSearchTerm, nextLink);
       const isCurrent = requestVersion === requestVersionRef.current;
       logDevicePickerLoad({
         phase: isCurrent ? "success" : "stale",
         mode: "load_more",
         requestId,
         projectId,
-        keyword: searchTerm,
+        keyword: debouncedSearchTerm,
         nextLink,
         returnedCount: page.options.length,
         resultingNextLink: page.nextLink,
@@ -172,7 +175,7 @@ export const TicketDevicePicker: React.FC<ITicketDevicePickerProps> = ({
         mode: "load_more",
         requestId,
         projectId,
-        keyword: searchTerm,
+        keyword: debouncedSearchTerm,
         nextLink,
         durationMs: Date.now() - startedAt,
         error: reason instanceof Error ? reason.message : String(reason),
@@ -184,7 +187,7 @@ export const TicketDevicePicker: React.FC<ITicketDevicePickerProps> = ({
       isLoadingMoreRef.current = false;
       if (requestVersion === requestVersionRef.current) setIsLoadingMore(false);
     }
-  }, [isLoading, isLoadingMore, nextLink, projectId, searchTerm]);
+  }, [isLoading, isLoadingMore, nextLink, projectId, debouncedSearchTerm]);
 
   const handleScroll = (event: React.UIEvent<HTMLDivElement>): void => {
     const container = event.currentTarget;

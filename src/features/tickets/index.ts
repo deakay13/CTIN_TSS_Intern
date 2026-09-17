@@ -64,6 +64,7 @@ export {
   type ITicketDeviceSnapshot,
   type ITicketSlaSnapshot,
   type ITicketWorkflowCapabilities,
+  type IUpdateTicketMetadataCommand,
 } from "./contracts/ITicketContracts";
 export {
   TICKET_PERMISSION_ACTION_CODES,

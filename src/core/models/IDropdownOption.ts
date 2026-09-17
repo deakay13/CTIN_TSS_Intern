@@ -2,6 +2,8 @@ export interface IDropdownOption {
   value: string;
   label: string;
   subtitle?: string;
+  /** Short status tag rendered next to the label as a pill (e.g. "Hết hạn") */
+  badge?: string;
   disabled?: boolean;
   level?: number;
   hasChildren?: boolean;

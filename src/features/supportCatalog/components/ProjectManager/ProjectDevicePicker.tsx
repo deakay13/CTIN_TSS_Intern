@@ -2,6 +2,7 @@ import * as React from "react";
 import { Callout, DirectionalHint, Icon } from "@fluentui/react";
 import styles from "@core/ui/styles/FormControls.module.scss";
 import { cx } from "@core/helper/cx";
+import { useDebounce } from "@core/hooks";
 import { removeVietnameseTones } from "../useFeatureDropdown";
 import { DropdownMenuSearchInput } from "../DropdownMenuSearchInput";
 
@@ -72,8 +73,12 @@ export const ProjectDevicePicker: React.FC<IProjectDevicePickerProps> = ({
     });
   }, [options]);
 
+  // An empty search restores the initial page immediately; only an active
+  // keystroke search is throttled before hitting the remote lookup.
+  const debouncedSearchTerm = useDebounce(searchTerm, searchTerm ? 300 : 0);
+
   React.useEffect(() => {
-    const keyword = searchTerm.trim();
+    const keyword = debouncedSearchTerm.trim();
     const requestId = ++searchRequestRef.current;
     if (!loadOptions) {
       setLoadError(undefined);
@@ -89,31 +94,28 @@ export const ProjectDevicePicker: React.FC<IProjectDevicePickerProps> = ({
     setIsLoading(true);
     setLoadError(undefined);
     setNextLink(undefined);
-    const timer = window.setTimeout(() => {
-      loadOptions(keyword, valueRef.current)
-        .then((page) => {
-          if (requestId !== searchRequestRef.current) return;
-          const mapped: IProjectDeviceOption[] = page.options.map((option) => ({ key: String(option.value), text: option.label }));
-          setLoadedOptions(mapped);
-          setNextLink(page.nextLink);
-        })
-        .catch(() => {
-          if (requestId === searchRequestRef.current) {
-            setLoadError("Không thể tải danh sách thiết bị.");
-          }
-        })
-        .finally(() => {
-          if (requestId === searchRequestRef.current) setIsLoading(false);
-        });
-    }, searchTerm ? 300 : 0);
-    return () => window.clearTimeout(timer);
-  }, [loadOptions, retryKey, searchTerm]);
+    loadOptions(keyword, valueRef.current)
+      .then((page) => {
+        if (requestId !== searchRequestRef.current) return;
+        const mapped: IProjectDeviceOption[] = page.options.map((option) => ({ key: String(option.value), text: option.label }));
+        setLoadedOptions(mapped);
+        setNextLink(page.nextLink);
+      })
+      .catch(() => {
+        if (requestId === searchRequestRef.current) {
+          setLoadError("Không thể tải danh sách thiết bị.");
+        }
+      })
+      .finally(() => {
+        if (requestId === searchRequestRef.current) setIsLoading(false);
+      });
+  }, [loadOptions, retryKey, debouncedSearchTerm]);
 
   const loadNextPage = React.useCallback(() => {
     if (!loadOptions || !nextLink || isLoadingMore) return;
     setIsLoadingMore(true);
     const requestId = searchRequestRef.current;
-    loadOptions(searchTerm.trim(), valueRef.current, nextLink)
+    loadOptions(debouncedSearchTerm.trim(), valueRef.current, nextLink)
       .then((page) => {
         if (requestId !== searchRequestRef.current) return;
         const mapped: IProjectDeviceOption[] = page.options.map((option) => ({ key: String(option.value), text: option.label }));
@@ -130,7 +132,7 @@ export const ProjectDevicePicker: React.FC<IProjectDevicePickerProps> = ({
         }
       })
       .finally(() => setIsLoadingMore(false));
-  }, [isLoadingMore, loadOptions, nextLink, searchTerm]);
+  }, [isLoadingMore, loadOptions, nextLink, debouncedSearchTerm]);
 
   const normalizedSearchTerm = searchTerm.trim();
   const requiresMoreCharacters = normalizedSearchTerm.length > 0 && normalizedSearchTerm.length < 2;

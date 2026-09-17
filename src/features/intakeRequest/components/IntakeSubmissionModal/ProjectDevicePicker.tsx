@@ -2,6 +2,7 @@ import * as React from "react";
 import { Callout, DirectionalHint, Icon } from "@fluentui/react";
 
 import { cx } from "@core/helper/cx";
+import { useDebounce } from "@core/hooks";
 import styles from "@core/ui/styles/FormControls.module.scss";
 
 export interface IProjectDeviceOption {
@@ -55,12 +56,16 @@ export const ProjectDevicePicker: React.FC<IProjectDevicePickerProps> = ({
   const controlRef = React.useRef<HTMLButtonElement>(null);
   const inputIdRef = React.useRef(`intake-project-device-${Math.random().toString(36).slice(2)}`);
 
+  // An empty search restores the initial page immediately; only an active
+  // keystroke search is throttled before hitting the remote lookup.
+  const debouncedSearchTerm = useDebounce(searchTerm, searchTerm ? 300 : 0);
+
   const loadFirstPage = React.useCallback(async (): Promise<void> => {
     const requestVersion = ++requestVersionRef.current;
     setIsLoading(true);
     setError(undefined);
     try {
-      const page = await loadOptions(searchTerm);
+      const page = await loadOptions(debouncedSearchTerm);
       if (requestVersion !== requestVersionRef.current) return;
       setOptions(page.options);
       setNextLink(page.nextLink);
@@ -73,7 +78,7 @@ export const ProjectDevicePicker: React.FC<IProjectDevicePickerProps> = ({
     } finally {
       if (requestVersion === requestVersionRef.current) setIsLoading(false);
     }
-  }, [loadOptions, searchTerm]);
+  }, [loadOptions, debouncedSearchTerm]);
 
   React.useEffect(() => {
     requestVersionRef.current += 1;
@@ -90,9 +95,8 @@ export const ProjectDevicePicker: React.FC<IProjectDevicePickerProps> = ({
 
   React.useEffect(() => {
     if (!isOpen || disabled) return;
-    const timer = window.setTimeout(() => { void loadFirstPage(); }, searchTerm ? 300 : 0);
-    return () => window.clearTimeout(timer);
-  }, [disabled, isOpen, loadFirstPage, searchTerm]);
+    void loadFirstPage();
+  }, [disabled, isOpen, loadFirstPage]);
 
   const loadNextPage = React.useCallback(async (): Promise<void> => {
     if (!nextLink || isLoading || isLoadingMore) return;
@@ -100,7 +104,7 @@ export const ProjectDevicePicker: React.FC<IProjectDevicePickerProps> = ({
     const requestVersion = requestVersionRef.current;
     setIsLoadingMore(true);
     try {
-      const page = await loadOptions(searchTerm, nextLink);
+      const page = await loadOptions(debouncedSearchTerm, nextLink);
       if (requestVersion !== requestVersionRef.current) return;
       setOptions((current) => mergeOptions(current, page.options));
       setNextLink(page.nextLink);
@@ -111,7 +115,7 @@ export const ProjectDevicePicker: React.FC<IProjectDevicePickerProps> = ({
     } finally {
       if (requestVersion === requestVersionRef.current) setIsLoadingMore(false);
     }
-  }, [isLoading, isLoadingMore, loadOptions, nextLink, searchTerm]);
+  }, [isLoading, isLoadingMore, loadOptions, nextLink, debouncedSearchTerm]);
 
   const handleScroll = (event: React.UIEvent<HTMLDivElement>) => {
     const container = event.currentTarget;

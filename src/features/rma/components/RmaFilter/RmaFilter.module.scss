@@ -26,6 +26,11 @@
   flex: 1 1 280px;
   min-width: 220px;
   max-width: 420px;
+
+  :global([class*="searchBox"]) {
+    max-width: 100%;
+    width: 100%;
+  }
 }
 
 .selectCol {
@@ -39,6 +44,7 @@
 
   :global(div[class*="fieldGroup"]) {
     gap: 0 !important;
+    min-width: 0 !important;
   }
 }
 
@@ -62,8 +68,13 @@
   align-items: center;
   gap: 8px;
   cursor: pointer;
-  white-space: nowrap;
+  white-space: nowrap !important;
+  flex-shrink: 0;
   transition: all 0.15s ease;
+
+  span {
+    white-space: nowrap !important;
+  }
 
   &:hover {
     background: #eff6ff;
@@ -115,6 +126,7 @@
   font-size: 13px;
   font-weight: 600;
   color: #475569;
+  white-space: nowrap;
 }
 
 .chipTag {
@@ -268,6 +280,72 @@
       width: 100%;
       justify-content: center;
     }
+  }
+}
+
+@media (min-width: 1025px) and (max-width: 1279px) {
+  .searchCol {
+    flex: 1 1 100%;
+    width: 100%;
+    min-width: 100%;
+    max-width: 100%;
+  }
+
+  .selectCol {
+    flex: 1 1 180px;
+    min-width: 160px;
+  }
+
+  .actionCol {
+    margin-left: auto;
+    flex: 0 0 auto;
+  }
+}
+
+@media (min-width: 1025px) and (max-width: 1120px) {
+  .selectCol {
+    flex: 1 1 180px;
+    min-width: 0;
+    max-width: 100%;
+    box-sizing: border-box;
+  }
+
+  .actionCol {
+    flex: 1 1 100%;
+    width: 100%;
+    margin-left: 0;
+  }
+
+  .advancedFilterBtn {
+    width: 100%;
+    justify-content: center;
+  }
+}
+
+@media (min-width: 769px) and (max-width: 1024px) {
+  .searchCol {
+    flex: 1 1 100%;
+    width: 100%;
+    min-width: 100%;
+    max-width: 100%;
+  }
+
+  .selectCol {
+    flex: 1 1 180px;
+    min-width: 0;
+    max-width: 100%;
+    box-sizing: border-box;
+  }
+
+  .actionCol {
+    flex: 1 1 100%;
+    width: 100%;
+    margin-left: 0;
+  }
+
+  .advancedFilterBtn {
+    width: 100%;
+    justify-content: center;
   }
 }
 

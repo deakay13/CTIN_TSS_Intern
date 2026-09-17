@@ -107,4 +107,17 @@ describe("RmaFilter component", () => {
     expect(jsonStr).not.toContain("Bộ lọc nâng cao");
     expect(jsonStr).not.toContain("Mở bảng chọn bộ lọc");
   });
+
+  test("declares desktop, intermediate desktop, tablet and mobile responsive layout checkpoints", () => {
+    const fs = require("fs");
+    const path = require("path");
+    const scssPath = path.resolve(__dirname, "../../../../src/features/rma/components/RmaFilter/RmaFilter.module.scss");
+    const scss = fs.readFileSync(scssPath, "utf8");
+
+    expect(scss).toContain("@media (min-width: 1025px) and (max-width: 1279px)");
+    expect(scss).toContain("@media (min-width: 1025px) and (max-width: 1120px)");
+    expect(scss).toContain("@media (min-width: 769px) and (max-width: 1024px)");
+    expect(scss).toContain("@media (max-width: 768px)");
+    expect(scss).toContain("white-space: nowrap !important");
+  });
 });

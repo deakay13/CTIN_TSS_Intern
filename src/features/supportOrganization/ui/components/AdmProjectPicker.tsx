@@ -1,5 +1,6 @@
 import * as React from "react";
 import { Callout, DirectionalHint, Icon } from "@fluentui/react";
+import { useDebounce } from "@core/hooks";
 
 export interface IAdmProjectPickerItem {
   readonly id: number;
@@ -104,12 +105,16 @@ export const AdmProjectPicker: React.FC<IAdmProjectPickerProps> = ({
     removeVietnameseTones("ap dung cho moi du an").includes(normalizedSearch) ||
     removeVietnameseTones("tat ca du an").includes(normalizedSearch);
 
+  // An empty search restores the initial page immediately; only an active
+  // keystroke search is throttled before hitting the remote lookup.
+  const debouncedSearchTerm = useDebounce(searchTerm, searchTerm ? SEARCH_DEBOUNCE_MS : 0);
+
   const loadFirstPage = React.useCallback(async (): Promise<void> => {
     const requestVersion = ++requestVersionRef.current;
     setIsLoading(true);
     setLoadError(undefined);
     try {
-      const page = await loadOptionsRef.current(searchTerm);
+      const page = await loadOptionsRef.current(debouncedSearchTerm);
       if (requestVersion !== requestVersionRef.current) return;
       setOptions(page.items.slice());
       setNextLink(page.nextLink);
@@ -121,13 +126,12 @@ export const AdmProjectPicker: React.FC<IAdmProjectPickerProps> = ({
     } finally {
       if (requestVersion === requestVersionRef.current) setIsLoading(false);
     }
-  }, [searchTerm]);
+  }, [debouncedSearchTerm]);
 
   React.useEffect(() => {
     if (!isOpen || disabled) return;
-    const timer = window.setTimeout(() => { void loadFirstPage(); }, searchTerm ? SEARCH_DEBOUNCE_MS : 0);
-    return () => window.clearTimeout(timer);
-  }, [disabled, isOpen, loadFirstPage, searchTerm]);
+    void loadFirstPage();
+  }, [disabled, isOpen, loadFirstPage]);
 
   const loadNextPage = React.useCallback(async (): Promise<void> => {
     if (!nextLink || isLoading || isLoadingMore || isLoadingMoreRef.current) return;
@@ -135,7 +139,7 @@ export const AdmProjectPicker: React.FC<IAdmProjectPickerProps> = ({
     isLoadingMoreRef.current = true;
     setIsLoadingMore(true);
     try {
-      const page = await loadOptionsRef.current(searchTerm, nextLink);
+      const page = await loadOptionsRef.current(debouncedSearchTerm, nextLink);
       if (requestVersion !== requestVersionRef.current) return;
       setOptions((current) => mergeOptions(current, page.items));
       setNextLink(page.nextLink);
@@ -147,7 +151,7 @@ export const AdmProjectPicker: React.FC<IAdmProjectPickerProps> = ({
       isLoadingMoreRef.current = false;
       if (requestVersion === requestVersionRef.current) setIsLoadingMore(false);
     }
-  }, [isLoading, isLoadingMore, nextLink, searchTerm]);
+  }, [isLoading, isLoadingMore, nextLink, debouncedSearchTerm]);
 
   const handleDismiss = React.useCallback(() => {
     requestVersionRef.current += 1;

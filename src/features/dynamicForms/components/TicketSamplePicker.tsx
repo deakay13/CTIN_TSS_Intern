@@ -1,6 +1,7 @@
 import * as React from "react";
 import { DefaultButton, Dropdown, Icon, MessageBar, MessageBarType, Spinner, SpinnerSize, TextField } from "@fluentui/react";
 import type { ICalloutProps, IDropdownStyles } from "@fluentui/react";
+import { useDebounce } from "@core/hooks";
 import type { IFrmTicketSample, ITicketSampleQueryPort } from "../contracts/ITicketSampleQueryPort";
 import styles from "../styles/DynamicForms.module.scss";
 
@@ -39,13 +40,14 @@ export const TicketSamplePicker: React.FC<ITicketSamplePickerProps> = ({
   const [error, setError] = React.useState<string>();
   const [reloadToken, setReloadToken] = React.useState(0);
   const pageSize = 25;
+  const debouncedSearch = useDebounce(search, 300);
 
   React.useEffect(() => {
     let active = true;
     setIsLoading(true);
     setError(undefined);
     setSamples([]);
-    void query.listSamples({ search: search.trim() || undefined, page: 1, pageSize })
+    void query.listSamples({ search: debouncedSearch.trim() || undefined, page: 1, pageSize })
       .then((items) => {
         if (!active) return;
         setSamples(items);
@@ -63,7 +65,7 @@ export const TicketSamplePicker: React.FC<ITicketSamplePickerProps> = ({
         if (active) setIsLoading(false);
       });
     return () => { active = false; };
-  }, [autoSelectFirst, onChange, query, reloadToken, search, selectedId]);
+  }, [autoSelectFirst, debouncedSearch, onChange, query, reloadToken, selectedId]);
 
   const options = samples.map((sample) => ({
     key: String(sample.id),
