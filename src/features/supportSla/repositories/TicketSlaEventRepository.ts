@@ -235,6 +235,14 @@ export default class TicketSlaEventRepository extends ListRepository implements 
   }
 
   private parseJsonNote(value: string): unknown {
+    const decodeNumericEntity = (_match: string, code: string): string => {
+      const radix = code.charAt(0).toLowerCase() === "x" ? 16 : 10;
+      const digits = radix === 16 ? code.slice(1) : code;
+      const number = Number.parseInt(digits, radix);
+      return Number.isInteger(number) && number >= 0 && number <= 0x10ffff
+        ? String.fromCodePoint(number)
+        : _match;
+    };
     const decodeEntities = (input: string): string => {
       let decoded = input;
       for (let pass = 0; pass < 5; pass += 1) {
@@ -251,6 +259,11 @@ export default class TicketSlaEventRepository extends ListRepository implements 
           .replace(/&#x7d;/gi, "}")
           .replace(/&#x5b;/gi, "[")
           .replace(/&#x5d;/gi, "]")
+          // SharePoint rich-text Notes may encode punctuation such as ':'
+          // as a numeric entity (for example `&#58;`). Decode the remaining
+          // decimal/hex entities so the JSON can be parsed and its event type
+          // restored during SLA read-back.
+          .replace(/&#(x[0-9a-f]+|[0-9]+);/gi, decodeNumericEntity)
           .replace(/&amp;/gi, "&");
         if (next === decoded) break;
         decoded = next;

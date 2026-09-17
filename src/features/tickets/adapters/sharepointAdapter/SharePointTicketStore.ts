@@ -95,9 +95,37 @@ export default class SharePointTicketStore extends ListRepository implements ITi
       ? await this.ensureUser(changes.primaryAssigneeId)
       : undefined;
     const payload = serializeTicketUpdate(changes, primaryAssigneeUserId);
-    await this.updateWithEtag(id, payload, versionToUse);
+    console.info("[TKT_SHAREPOINT_TICKET_UPDATE_REQUEST]", JSON.stringify({
+      ticketId: id,
+      expectedVersion: versionToUse,
+      changeKeys: Object.keys(changes),
+      payloadKeys: Object.keys(payload),
+      status: changes.status,
+      firstResponseAt: changes.firstResponseAt?.toISOString(),
+      assignedTeamId: changes.assignedTeamId,
+      hasPrimaryAssignee: Boolean(changes.primaryAssigneeId),
+    }));
+    try {
+      await this.updateWithEtag(id, payload, versionToUse);
+    } catch (error) {
+      console.error("[TKT_SHAREPOINT_TICKET_UPDATE_FAILED]", JSON.stringify({
+        ticketId: id,
+        expectedVersion: versionToUse,
+        payloadKeys: Object.keys(payload),
+        error: error instanceof Error ? error.message : String(error),
+      }));
+      throw error;
+    }
     const updated = await this.getById(id);
     if (!updated) throw new Error(`Ticket #${id} was not found after update.`);
+    console.info("[TKT_SHAREPOINT_TICKET_UPDATE_READBACK]", JSON.stringify({
+      ticketId: id,
+      status: updated.status,
+      version: updated.version,
+      firstResponseAt: updated.firstResponseAt?.toISOString(),
+      assignedTeamId: updated.assignedTeamId,
+      hasPrimaryAssignee: Boolean(updated.primaryAssigneeId),
+    }));
     return updated;
   }
 

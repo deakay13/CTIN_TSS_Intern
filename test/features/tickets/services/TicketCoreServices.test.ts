@@ -1,7 +1,12 @@
 import { BusinessHoursSlaCalendar, SlaClockService, type ISlaCalendar, TicketNumberService, type ITicketNumberRepository, type ITicketNumberCounterRepository } from "@features/tickets";
 import { TicketAssignmentCoordinator } from "@features/tickets/services/TicketAssignmentCoordinator";
 import { TicketPostCommitEffects } from "@features/tickets/services/TicketPostCommitEffects";
-import { TicketSlaTransitionCoordinator, operationKey, parsePayload } from "@features/tickets/services/TicketSlaTransitionCoordinator";
+import {
+  TicketSlaTransitionCoordinator,
+  operationKey,
+  parsePayload,
+  ticketAlreadyHasChanges,
+} from "@features/tickets/services/TicketSlaTransitionCoordinator";
 import TicketCatalogValidationService from "@features/tickets/services/TicketCatalogValidationService";
 import type { ISupportCatalogManagement } from "@features/supportCatalog";
 
@@ -387,6 +392,19 @@ describe("Tickets - Core Services Suite", () => {
         slaEventKey: "ticket-sla:3:Resolve:corr-1",
         changes: { status: "Resolved" },
       }))).toBeDefined();
+    });
+
+    it("accepts SharePoint read-back timestamps rounded to whole seconds", () => {
+      const ticket = {
+        firstResponseAt: new Date("2026-09-17T07:33:02.000Z"),
+      } as any;
+
+      expect(ticketAlreadyHasChanges(ticket, {
+        firstResponseAt: new Date("2026-09-17T07:33:02.708Z"),
+      })).toBe(true);
+      expect(ticketAlreadyHasChanges(ticket, {
+        firstResponseAt: new Date("2026-09-17T07:33:03.001Z"),
+      })).toBe(false);
     });
 
     it("keeps workflow transitions valid when a Ticket has an explicit NotConfigured SLA snapshot", async () => {

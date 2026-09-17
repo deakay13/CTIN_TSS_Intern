@@ -57,7 +57,7 @@ export class SharePointTicketWorkflowCapabilities implements ITicketWorkflowCapa
       const hasCompleteAssignment = Boolean(ticket.assignedTeamId && ticket.primaryAssigneeId);
       return {
         canTriage: grants[TICKET_PERMISSION_ACTION_CODES.triage] && (ticket.status === "New" || ticket.status === "Triage"),
-        canAssign: assignment && (ticket.status === "Triage" || ticket.status === "Assigned"),
+        canAssign: assignment && (ticket.status === "Triage" || ticket.status === "Assigned" || ticket.status === "InProgress"),
         canWork: grants[TICKET_PERMISSION_ACTION_CODES.statusUpdate]
           && hasCompleteAssignment
           && (ticket.status === "Assigned" || ticket.status === "InProgress" || ticket.status === "Waiting"),
