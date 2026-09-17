@@ -244,14 +244,14 @@ implements ISlaTicketAdministrationWorkspace {
     const pause = snapshot.activePause;
     if (pause?.status === "Approved") {
       const waitingReason = pause.ticketStatus === "ApprovedHold" ? "ApprovedHold" : "Customer";
-      if (ticket.status !== "Waiting") {
-        await this.tickets.updateStatus(snapshot.ticketId, "Waiting", waitingReason);
+      if (ticket.status === "InProgress") {
+        await this.tickets.updateStatus(snapshot.ticketId, "Waiting", waitingReason, ticket.status);
       }
       return;
     }
 
     if (!pause && !snapshot.projection?.pauseReason && ticket.status === "Waiting") {
-      await this.tickets.updateStatus(snapshot.ticketId, "InProgress");
+      await this.tickets.updateStatus(snapshot.ticketId, "InProgress", undefined, ticket.status);
     }
   }
 

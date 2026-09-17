@@ -23,10 +23,17 @@ import { SlaControlPanel } from "../events/SlaControlPanel";
 import { SlaNotificationLogPanel } from "../events/SlaNotificationLogPanel";
 import { SlaNotificationPreviewModal } from "../events/SlaNotificationPreviewModal";
 import { SlaQuickActionPanel, type SlaQuickAction } from "../events/SlaQuickActionPanel";
-import { SlaMobileCardList } from "../layout/SlaMobileCardList";
+import { SlaMobileCardList, SlaStatusDotBadge, type SlaStatusDotTone } from "../layout/SlaMobileCardList";
 import { SlaReviewGrid } from "../flow/SlaReviewGrid";
 import { SlaOverflowActions } from "../SlaOverflowActions";
 import styles from "../../styles/SlaManagementPage.module.scss";
+
+const getTicketSlaStateTone = (state: TicketSlaLifecycleState): SlaStatusDotTone => {
+  if (state === "Met" || state === "OnTrack") return "success";
+  if (state === "AtRisk") return "warning";
+  if (state === "Breached") return "danger";
+  return "neutral";
+};
 
 const FILTER_STATES: TicketSlaLifecycleState[] = [
   "NotStarted", "OnTrack", "AtRisk", "Breached", "Met",
@@ -455,20 +462,26 @@ export const SlaEventsSection: React.FC<{
                     title: readModel.ticketCode,
                     subtitle: aggregate.snapshot.projectName || aggregate.snapshot.projectCode || aggregate.snapshot.projectId || "—",
                     status: (
-                      <span className={styles.statusPill} data-status={readModel.state} aria-label={slaStateLabel(readModel.state)}>
-                        {slaStateLabel(readModel.state)}
-                      </span>
-                    ),
-                    actions: (
-                      <SlaOverflowActions
-                        ariaLabel={`Thao tác với ${readModel.ticketCode}`}
-                        actions={[
-                          ...quickActions(aggregate),
-                          { key: "controls", text: "Hoàn tất phiếu yêu cầu", iconName: "Completed", onClick: () => { vm.selectTicketSla(aggregate); setActivePage("controls"); } },
-                          { key: "history", text: "Lịch sử sự kiện", iconName: "History", onClick: () => { vm.selectTicketSla(aggregate); setActivePage("history"); } },
-                        ]}
+                      <SlaStatusDotBadge
+                        label={slaStateLabel(readModel.state)}
+                        tone={getTicketSlaStateTone(readModel.state)}
                       />
                     ),
+                    footerActions: [
+                      {
+                        key: "history",
+                        label: "Lịch sử",
+                        iconName: "History",
+                        onClick: () => { vm.selectTicketSla(aggregate); setActivePage("history"); },
+                      },
+                      {
+                        key: "controls",
+                        label: "Hoàn tất",
+                        iconName: "Completed",
+                        isPrimary: true,
+                        onClick: () => { vm.selectTicketSla(aggregate); setActivePage("controls"); },
+                      },
+                    ],
                     fields: [
                       { label: "Mức độ", value: slaSeverityLabel(aggregate.snapshot.severity) },
                       { label: "Bản chụp SLA", value: readModel.policyCode || "Chưa cấu hình" },

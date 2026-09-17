@@ -2,6 +2,9 @@ import * as React from "react";
 import SearchBox from "@core/ui/SearchBox/SearchBox";
 import DropdownField2 from "../FeatureDropdownField2";
 import DateField from "@core/ui/DateField/DateField";
+import ActionButton from "@core/ui/buttons/ActionButton";
+import { SidePanel } from "@core/ui/SidePanel/SidePanel";
+import { Icon } from "@fluentui/react/lib/Icon";
 import formControlStyles from "@core/ui/styles/FormControls.module.scss";
 import toolbarStyles from "../../styles/CatalogFilterToolbar.module.scss";
 import { MdmContextFilter, type IMdmContextFilterProps } from "../../ui/MdmContextFilter";
@@ -36,7 +39,38 @@ export const AssetFilterBar: React.FC<IAssetFilterBarProps> = ({
   selectedVendorSupportStatus, setSelectedVendorSupportStatus,
   STATUS_LABELS, onClearAll, contextFilter, actionButtons
 }) => {
-  const hasActiveFilters = !!searchTerm.trim() || (selectedVendor && selectedVendor !== "all") || selectedStatus !== "all" || !!startDate || !!endDate || (selectedVendorSupportStatus && selectedVendorSupportStatus !== "all");
+  const [isAdvancedFilterOpen, setIsAdvancedFilterOpen] = React.useState(false);
+
+  const advancedFilterCount = (
+    (selectedVendorSupportStatus && selectedVendorSupportStatus !== "all" ? 1 : 0) +
+    (startDate ? 1 : 0) +
+    (endDate ? 1 : 0)
+  );
+
+  const mobileTotalFilterCount = advancedFilterCount +
+    (selectedVendor && selectedVendor !== "all" ? 1 : 0) +
+    (selectedStatus !== "all" ? 1 : 0);
+
+  const vendorSupportStatusOptions = React.useMemo(() => [
+    { value: "all", label: "Tất cả cảnh báo hãng" },
+    { value: "ACTIVE", label: "Đang hiệu lực" },
+    { value: "WARNING", label: "Sắp hết hạn" },
+    { value: "EXPIRED", label: "Đã hết hạn" },
+    { value: "SERVICE NOT PURCHASED", label: "Chưa mua dịch vụ" }
+  ], []);
+
+  const handleResetAdvancedFilters = React.useCallback(() => {
+    setSelectedVendorSupportStatus?.("all");
+    setStartDate("");
+    setEndDate("");
+  }, [setSelectedVendorSupportStatus, setStartDate, setEndDate]);
+
+  const hasActiveFilters = !!searchTerm.trim() ||
+    (selectedVendor && selectedVendor !== "all") ||
+    selectedStatus !== "all" ||
+    !!startDate ||
+    !!endDate ||
+    (selectedVendorSupportStatus && selectedVendorSupportStatus !== "all");
 
   return (
     <>
@@ -45,46 +79,142 @@ export const AssetFilterBar: React.FC<IAssetFilterBarProps> = ({
           <SearchBox value={searchTerm} onChange={setSearchTerm} placeholder="Mã, tên thiết bị, S/N, P/N, vị trí..." />
         </div>
 
-        {vendorOptions.length > 0 && (
-          <div className={toolbarStyles.filterField} style={{ flex: isMobile ? "1 1 100%" : "0 0 150px", minWidth: isMobile ? "100%" : "145px" }}>
+        {/* Dropdown Hãng (chỉ hiển thị trên Desktop / Tablet) */}
+        {!isMobile && vendorOptions.length > 0 && (
+          <div className={toolbarStyles.filterField} style={{ flex: "0 0 160px", minWidth: "150px" }}>
             <DropdownField2 label="Hãng" searchable value={selectedVendor} options={vendorOptions} onChange={setSelectedVendor} />
           </div>
         )}
-        
-        {setSelectedVendorSupportStatus && (
-          <div className={toolbarStyles.filterField} style={{ flex: isMobile ? "1 1 100%" : "0 0 200px", minWidth: isMobile ? "100%" : "195px" }}>
-            <DropdownField2
-              label="Cảnh báo Hãng"
-              searchable
-              value={selectedVendorSupportStatus || "all"}
-              options={[
-                { value: "all", label: "Tất cả cảnh báo hãng" },
-                { value: "ACTIVE", label: "Đang hiệu lực" },
-                { value: "WARNING", label: "Sắp hết hạn" },
-                { value: "EXPIRED", label: "Đã hết hạn" },
-                { value: "SERVICE NOT PURCHASED", label: "Chưa mua dịch vụ" }
-              ]}
-              onChange={setSelectedVendorSupportStatus}
-            />
+
+        {/* Dropdown Trạng thái (chỉ hiển thị trên Desktop / Tablet) */}
+        {!isMobile && (
+          <div className={toolbarStyles.filterField} style={{ flex: "0 0 170px", minWidth: "160px" }}>
+            <DropdownField2 label="Trạng thái" searchable value={selectedStatus} options={statusOptions} onChange={setSelectedStatus} />
           </div>
         )}
 
-        <div className={toolbarStyles.filterField} style={{ flex: isMobile ? "1 1 100%" : "0 0 175px", minWidth: isMobile ? "100%" : "170px" }}>
-          <DropdownField2 label="Trạng thái" searchable value={selectedStatus} options={statusOptions} onChange={setSelectedStatus} />
-        </div>
-        <div className={`${toolbarStyles.dateCol} ${toolbarStyles.dateFromCol}`} style={{ flex: isMobile ? "1 1 100%" : "0 0 180px", minWidth: isMobile ? "100%" : "175px" }}>
-          <DateField label="Từ ngày" value={startDate} onChange={setStartDate} />
-        </div>
-        <div className={`${toolbarStyles.dateCol} ${toolbarStyles.dateToCol}`} style={{ flex: isMobile ? "1 1 100%" : "0 0 180px", minWidth: isMobile ? "100%" : "175px" }}>
-          <DateField label="Đến ngày" value={endDate} onChange={setEndDate} />
-        </div>
+        {/* Nút Bộ lọc nâng cao (Desktop / Tablet) */}
+        {!isMobile && (
+          <div className={toolbarStyles.filterField} style={{ flex: "0 0 auto" }}>
+            <button
+              type="button"
+              className={`${toolbarStyles.advancedFilterBtn} ${advancedFilterCount > 0 ? toolbarStyles.hasActiveFilter : ""}`}
+              onClick={() => setIsAdvancedFilterOpen(true)}
+              aria-label="Mở bộ lọc nâng cao"
+            >
+              <Icon iconName="Filter" style={{ fontSize: "14px", color: advancedFilterCount > 0 ? "#0078d4" : "#64748b" }} />
+              <span>Bộ lọc nâng cao</span>
+              {advancedFilterCount > 0 && (
+                <span className={toolbarStyles.filterBadge}>{advancedFilterCount}</span>
+              )}
+            </button>
+          </div>
+        )}
 
-        {actionButtons && (
+        {/* Cụm nút Thao tác trên Desktop/Tablet */}
+        {!isMobile && actionButtons && (
           <div className={toolbarStyles.actionButtonsWrapper}>
             {actionButtons}
           </div>
         )}
+
+        {/* Hàng điều khiển Mobile: Nút Bộ lọc + Nút Thêm mới */}
+        {isMobile && (
+          <div className={toolbarStyles.mobileControlsRow}>
+            <button
+              type="button"
+              className={`${toolbarStyles.advancedFilterBtn} ${mobileTotalFilterCount > 0 ? toolbarStyles.hasActiveFilter : ""}`}
+              onClick={() => setIsAdvancedFilterOpen(true)}
+              aria-label="Mở bộ lọc thiết bị"
+            >
+              <Icon iconName="Filter" style={{ fontSize: "14px", color: mobileTotalFilterCount > 0 ? "#0078d4" : "#64748b" }} />
+              <span>Bộ lọc</span>
+              {mobileTotalFilterCount > 0 && (
+                <span className={toolbarStyles.filterBadge}>{mobileTotalFilterCount}</span>
+              )}
+            </button>
+            {actionButtons && (
+              <div className={toolbarStyles.actionButtonsWrapper}>
+                {actionButtons}
+              </div>
+            )}
+          </div>
+        )}
       </div>
+
+      {/* SidePanel Bộ lọc nâng cao / Bộ lọc Mobile */}
+      <SidePanel
+        isOpen={isAdvancedFilterOpen}
+        onClose={() => setIsAdvancedFilterOpen(false)}
+        title={isMobile ? "Bộ lọc thiết bị" : "Bộ lọc nâng cao"}
+        headerIcon="Filter"
+        width="narrow"
+        footer={
+          <div className={toolbarStyles.panelFooterActions}>
+            <ActionButton
+              variant="ghost"
+              iconName="ClearFilter"
+              label={isMobile ? "Xóa bộ lọc" : "Đặt lại"}
+              onClick={() => {
+                if (isMobile) {
+                  setSelectedVendor("all");
+                  setSelectedStatus("all");
+                }
+                handleResetAdvancedFilters();
+              }}
+            />
+            <ActionButton
+              variant="full"
+              iconName="Accept"
+              label="Áp dụng"
+              onClick={() => setIsAdvancedFilterOpen(false)}
+            />
+          </div>
+        }
+      >
+        <div className={toolbarStyles.panelBodyContent}>
+          {isMobile && vendorOptions.length > 0 && (
+            <div className={formControlStyles.fieldGroup}>
+              <label className={formControlStyles.fieldLabel} style={{ fontWeight: 600, color: "#323130", marginBottom: "4px", display: "block" }}>Hãng</label>
+              <DropdownField2 label="Hãng" searchable value={selectedVendor} options={vendorOptions} onChange={setSelectedVendor} />
+            </div>
+          )}
+
+          {isMobile && (
+            <div className={formControlStyles.fieldGroup}>
+              <label className={formControlStyles.fieldLabel} style={{ fontWeight: 600, color: "#323130", marginBottom: "4px", display: "block" }}>Trạng thái</label>
+              <DropdownField2 label="Trạng thái" searchable value={selectedStatus} options={statusOptions} onChange={setSelectedStatus} />
+            </div>
+          )}
+
+          {setSelectedVendorSupportStatus && (
+            <div className={formControlStyles.fieldGroup}>
+              <label className={formControlStyles.fieldLabel} style={{ fontWeight: 600, color: "#323130", marginBottom: "4px", display: "block" }}>Cảnh báo Hãng</label>
+              <DropdownField2
+                label="Cảnh báo Hãng"
+                searchable
+                value={selectedVendorSupportStatus || "all"}
+                options={vendorSupportStatusOptions}
+                onChange={setSelectedVendorSupportStatus}
+              />
+            </div>
+          )}
+
+          <div>
+            <label className={formControlStyles.fieldLabel} style={{ fontWeight: 600, color: "#323130", marginBottom: "6px", display: "block" }}>
+              Thời hạn bảo hành
+            </label>
+            <div className={toolbarStyles.panelDateGrid}>
+              <div>
+                <DateField label="Từ ngày" value={startDate} onChange={setStartDate} />
+              </div>
+              <div>
+                <DateField label="Đến ngày" value={endDate} onChange={setEndDate} />
+              </div>
+            </div>
+          </div>
+        </div>
+      </SidePanel>
 
       {contextFilter && <MdmContextFilter {...contextFilter} />}
 

@@ -62,6 +62,105 @@
   }
 }
 
+.topRow {
+  align-items: center;
+  display: flex;
+  gap: 12px;
+  width: 100%;
+
+  .searchField {
+    flex: 1 1 auto;
+    min-width: 200px;
+  }
+
+  .actionButtonsWrapper {
+    flex: 0 0 auto;
+    margin-left: auto;
+    width: auto;
+  }
+
+  @media (min-width: 1280px) {
+    display: contents;
+
+    .searchField {
+      order: 1;
+      flex: 1 1 240px;
+      min-width: 200px;
+    }
+
+    .actionButtonsWrapper {
+      order: 10;
+      margin-left: auto;
+      flex-shrink: 0;
+    }
+  }
+
+  @media (max-width: 768px) {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 10px;
+
+    .searchField {
+      flex: 1 1 100%;
+      min-width: 100%;
+      width: 100%;
+    }
+
+    .actionButtonsWrapper {
+      margin-left: 0;
+      width: 100%;
+      justify-content: stretch;
+
+      :global(button) {
+        width: 100%;
+      }
+    }
+  }
+}
+
+.filterRow {
+  align-items: center;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  width: 100%;
+
+  .filterField,
+  .dateCol {
+    flex: 1 1 160px;
+    min-width: 140px;
+  }
+
+  @media (min-width: 1280px) {
+    display: contents;
+
+    .filterField {
+      order: 2;
+      flex: 0 0 175px;
+      min-width: 170px;
+    }
+
+    .dateCol {
+      order: 3;
+      flex: 0 0 180px;
+      min-width: 175px;
+    }
+  }
+
+  @media (max-width: 768px) {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 10px;
+
+    .filterField,
+    .dateCol {
+      flex: 1 1 100%;
+      min-width: 100%;
+      width: 100%;
+    }
+  }
+}
+
 .searchField {
   flex: 1 1 240px;
   min-width: 200px;
@@ -69,6 +168,7 @@
   @media (max-width: 768px) {
     flex: 1 1 100%;
     min-width: 100%;
+    width: 100%;
   }
 }
 
@@ -160,3 +260,132 @@
     }
   }
 }
+
+.advancedFilterBtn {
+  align-items: center;
+  background-color: #ffffff;
+  border: 1px solid #cbd5e1;
+  border-radius: 8px;
+  box-sizing: border-box;
+  color: #334155;
+  cursor: pointer;
+  display: inline-flex;
+  font-size: 13px;
+  font-weight: 500;
+  gap: 6px;
+  height: 40px;
+  min-height: 40px;
+  padding: 0 12px;
+  transition: all 0.15s ease-in-out;
+  white-space: nowrap;
+
+  &:hover {
+    background-color: #f1f5f9;
+    border-color: #94a3b8;
+    color: #0f172a;
+  }
+
+  &:focus-visible {
+    outline: 2px solid #0078d4;
+    outline-offset: 1px;
+  }
+}
+
+.hasActiveFilter {
+  background-color: #eff6ff !important;
+  border-color: #93c5fd !important;
+  color: #0078d4 !important;
+  font-weight: 600 !important;
+
+  &:hover {
+    background-color: #dbeafe !important;
+    border-color: #60a5fa !important;
+  }
+}
+
+.filterBadge {
+  align-items: center;
+  background-color: #0078d4;
+  border-radius: 999px;
+  color: #ffffff;
+  display: inline-flex;
+  font-size: 11px;
+  font-weight: 700;
+  height: 18px;
+  justify-content: center;
+  min-width: 18px;
+  padding: 0 5px;
+}
+
+.mobileControlsRow {
+  display: flex;
+  gap: 8px;
+  width: 100%;
+  align-items: center;
+
+  > * {
+    flex: 1 1 0;
+  }
+
+  .advancedFilterBtn {
+    width: 100%;
+    justify-content: center;
+  }
+
+  .actionButtonsWrapper {
+    width: 100%;
+    margin-left: 0;
+
+    :global(button) {
+      width: 100%;
+    }
+  }
+}
+
+.panelBodyContent {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  padding: 8px 0;
+}
+
+.panelDateGrid {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.panelFooterActions {
+  align-items: center;
+  display: flex;
+  justify-content: space-between;
+  width: 100%;
+}
+
+@media (min-width: 1025px) and (max-width: 1279px) {
+  .searchField {
+    min-width: 180px;
+  }
+}
+
+@media (min-width: 769px) and (max-width: 1024px) {
+  .searchField {
+    min-width: 160px;
+  }
+}
+
+@media (min-width: 1025px) and (max-width: 1279px) {
+  .filterField {
+    flex: 1 1 160px;
+    min-width: 140px;
+  }
+}
+
+@media (min-width: 769px) and (max-width: 1024px) {
+  .filterField {
+    flex: 1 1 160px;
+    min-width: 140px;
+  }
+}
+
+

@@ -116,27 +116,116 @@ export default class SlaTicketGatewayAdapter {
     return aggregate ? this.toGatewaySnapshot(aggregate.snapshot) : undefined;
   }
 
-  public async signalMilestone(ticketId: number, milestone: string, occurredAt: Date): Promise<void> {
+  public async signalMilestone(
+    ticketId: number,
+    milestone: string,
+    occurredAt: Date,
+    operationKey?: string,
+    correlationId?: string,
+  ): Promise<void> {
     const aggregate = await this.load(ticketId);
     const actor = "TKT";
     const calendar = this.calendar(aggregate);
+    if (milestone === "FirstResponse") {
+      console.info("[TKT_SLA_FIRST_RESPONSE_SIGNAL]", JSON.stringify({
+        ticketId,
+        operationKey,
+        correlationId,
+        occurredAt: occurredAt.toISOString(),
+        before: {
+          firstResponseAt: aggregate.snapshot.actuals.firstResponseAt?.toISOString(),
+          responseMinutesActual: aggregate.snapshot.actuals.responseMinutesActual,
+          eventCount: aggregate.events.length,
+          firstResponseEventCount: aggregate.events.filter((event) => event.type === "FIRST_RESPONSE_RECORDED").length,
+        },
+      }));
+    }
     let updated: ITicketSlaAggregate;
-    switch (milestone) {
-      case "FirstResponse":
-        updated = await this.integration.recordFirstResponse(aggregate, occurredAt, actor, calendar);
-        break;
-      case "Resolved":
-        updated = await this.integration.recordResolved(aggregate, occurredAt, actor, calendar);
-        break;
-      case "Onsite":
-      case "Workaround":
-      case "Closed":
-      case "Reopen":
-      case "Cancel":
-        updated = await this.integration.recordMilestone(aggregate, milestone, occurredAt, actor, calendar);
-        break;
-      default:
-        throw new Error(`Unsupported SLA milestone '${milestone}'.`);
+    try {
+      switch (milestone) {
+        case "FirstResponse":
+          updated = await this.integration.recordFirstResponse(aggregate, occurredAt, actor, calendar);
+          break;
+        case "Resolved":
+          updated = await this.integration.recordResolved(aggregate, occurredAt, actor, calendar);
+          break;
+        case "Onsite":
+        case "Workaround":
+        case "Closed":
+        case "Reopen":
+        case "Cancel":
+          updated = await this.integration.recordMilestone(aggregate, milestone, occurredAt, actor, calendar);
+          break;
+        default:
+          throw new Error(`Unsupported SLA milestone '${milestone}'.`);
+      }
+    } catch (error) {
+      if (milestone === "FirstResponse") {
+        console.error("[TKT_SLA_FIRST_RESPONSE_SIGNAL_FAILED]", JSON.stringify({
+          ticketId,
+          operationKey,
+          correlationId,
+          occurredAt: occurredAt.toISOString(),
+          error: error instanceof Error ? error.message : String(error),
+        }));
+      }
+      throw error;
+    }
+
+    // Assignment/status transitions write the Ticket-owned status and actual
+    // milestone after this SLA step. Validate the SLA-owned snapshot/event
+    // here, without requiring FirstResponseAt to already exist on the Ticket.
+    // SharePoint DateTime values are second-precision, so compare persisted
+    // timestamps with a one-second tolerance.
+    if (milestone === "FirstResponse") {
+      if (updated === aggregate) {
+        console.info("[TKT_SLA_FIRST_RESPONSE_READBACK]", JSON.stringify({
+          ticketId,
+          operationKey,
+          correlationId,
+          outcome: "idempotent",
+          ticketActualAt: aggregate.snapshot.actuals.firstResponseAt?.toISOString(),
+          responseMinutesActual: aggregate.snapshot.actuals.responseMinutesActual,
+          firstResponseEventCount: aggregate.events.filter((event) => event.type === "FIRST_RESPONSE_RECORDED").length,
+        }));
+        return;
+      }
+
+      const persisted = await this.load(ticketId);
+      const actual = persisted.snapshot.actuals.firstResponseAt;
+      const firstResponseEvent = persisted.events.find((event) => event.type === "FIRST_RESPONSE_RECORDED");
+      const eventOccurredAt = firstResponseEvent?.occurredAt;
+      const timestampMatches = (value: Date | undefined): boolean =>
+        !!value && Math.abs(value.getTime() - occurredAt.getTime()) <= 1000;
+      const ticketActualMatches = !actual || timestampMatches(actual);
+      const eventMatches = timestampMatches(eventOccurredAt);
+      const hasResponseMinutes = typeof persisted.snapshot.actuals.responseMinutesActual === "number";
+      const readBack = {
+        ticketId,
+        operationKey,
+        correlationId,
+        occurredAt: occurredAt.toISOString(),
+        ticketActualAt: actual?.toISOString(),
+        eventOccurredAt: eventOccurredAt?.toISOString(),
+        responseMinutesActual: persisted.snapshot.actuals.responseMinutesActual,
+        eventType: firstResponseEvent?.type,
+        ticketActualMatches,
+        eventMatches,
+        hasResponseMinutes,
+      };
+      console.info("[TKT_SLA_FIRST_RESPONSE_READBACK]", JSON.stringify(readBack));
+      if (!hasResponseMinutes || !firstResponseEvent || !eventMatches || !ticketActualMatches) {
+        console.error("[TKT_SLA_FIRST_RESPONSE_READBACK_MISMATCH]", JSON.stringify({
+          ...readBack,
+          reason: [
+            !hasResponseMinutes ? "ResponseMinutesActual_missing" : undefined,
+            !firstResponseEvent ? "FIRST_RESPONSE_RECORDED_event_missing" : undefined,
+            firstResponseEvent && !eventMatches ? "event_timestamp_mismatch" : undefined,
+            actual && !ticketActualMatches ? "Ticket_FirstResponseAt_mismatch" : undefined,
+          ].filter(Boolean),
+        }));
+        throw new Error("SLA FirstResponse read-back chưa khớp; cần đối soát trước khi bắt đầu xử lý Ticket.");
+      }
     }
     void updated;
   }

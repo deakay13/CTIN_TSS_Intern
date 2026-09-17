@@ -52,38 +52,43 @@ export const ProjectFilterBar: React.FC<IProjectFilterBarProps> = ({
   return (
     <>
       <div className={toolbarStyles.toolbar}>
-        <div className={toolbarStyles.searchField}>
-          <SearchBox
-            value={searchTerm}
-            onChange={setSearchTerm}
-            placeholder="Mã dự án, tên, thiết bị, PO..."
-          />
-        </div>
-        <div className={toolbarStyles.filterField} style={{ flex: isMobile ? "1 1 100%" : "0 0 175px", minWidth: isMobile ? "100%" : "170px" }}>
-          <FeatureDropdownField
-            searchable
-            label="Cảnh báo Khách hàng"
-            value={selectedStatus}
-            options={statusOptions}
-            onChange={setSelectedStatus}
-          />
-        </div>
-        {setStartDate && (
-          <div className={`${toolbarStyles.dateCol} ${toolbarStyles.dateFromCol}`} style={{ flex: isMobile ? "1 1 100%" : "0 0 180px", minWidth: isMobile ? "100%" : "175px" }}>
-            <DateField label="Từ ngày" value={startDate || ""} onChange={setStartDate} />
+        <div className={toolbarStyles.topRow}>
+          <div className={toolbarStyles.searchField}>
+            <SearchBox
+              value={searchTerm}
+              onChange={setSearchTerm}
+              placeholder="Mã dự án, tên, thiết bị, PO..."
+            />
           </div>
-        )}
-        {setEndDate && (
-          <div className={`${toolbarStyles.dateCol} ${toolbarStyles.dateToCol}`} style={{ flex: isMobile ? "1 1 100%" : "0 0 180px", minWidth: isMobile ? "100%" : "175px" }}>
-            <DateField label="Đến ngày" value={endDate || ""} onChange={setEndDate} />
-          </div>
-        )}
 
-        {actionButtons && (
-          <div className={toolbarStyles.actionButtonsWrapper}>
-            {actionButtons}
+          {actionButtons && (
+            <div className={toolbarStyles.actionButtonsWrapper}>
+              {actionButtons}
+            </div>
+          )}
+        </div>
+
+        <div className={toolbarStyles.filterRow}>
+          <div className={toolbarStyles.filterField}>
+            <FeatureDropdownField
+              searchable
+              label="Trạng thái"
+              value={selectedStatus}
+              options={statusOptions}
+              onChange={setSelectedStatus}
+            />
           </div>
-        )}
+          {setStartDate && (
+            <div className={`${toolbarStyles.dateCol} ${toolbarStyles.dateFromCol}`}>
+              <DateField label="Từ ngày" value={startDate || ""} onChange={setStartDate} />
+            </div>
+          )}
+          {setEndDate && (
+            <div className={`${toolbarStyles.dateCol} ${toolbarStyles.dateToCol}`}>
+              <DateField label="Đến ngày" value={endDate || ""} onChange={setEndDate} />
+            </div>
+          )}
+        </div>
       </div>
 
       {contextFilter && <MdmContextFilter {...contextFilter} />}

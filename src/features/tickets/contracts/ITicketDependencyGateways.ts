@@ -70,13 +70,13 @@ export interface ITicketCatalogGateway {
   }): Promise<{ email: string; displayName: string; customerCode?: string }>;
   getProjects(customerId: number): Promise<readonly { id: number; customerId: number; code: string; name: string; region?: string; isActive: boolean }[]>;
   getAllProjects?(): Promise<readonly { id: number; customerId: number; code: string; name: string; region?: string; isActive: boolean }[]>;
-  getDevices(projectId: number): Promise<readonly { id: number; projectId: number; code: string; name?: string; serialNumber: string; isActive: boolean }[]>;
+  getDevices(projectId: number): Promise<readonly { id: number; projectId: number; code: string; name?: string; serialNumber: string; isActive: boolean; supportEndAt?: string }[]>;
   getDevicePage?(
     projectId: number,
     keyword: string,
     nextLink?: string,
   ): Promise<{
-    items: readonly { id: number; projectId: number; code: string; name?: string; serialNumber: string; isActive: boolean }[];
+    items: readonly { id: number; projectId: number; code: string; name?: string; serialNumber: string; isActive: boolean; supportEndAt?: string }[];
     nextLink?: string;
   }>;
   searchDevicesBySerial?(serialPrefix: string): Promise<readonly {
@@ -85,6 +85,7 @@ export interface ITicketCatalogGateway {
     name?: string;
     serialNumber: string;
     isActive: boolean;
+    supportEndAt?: string;
   }[]>;
   resolveDeviceBySerial(serialNumber: string): Promise<{
     id: number;
@@ -93,6 +94,7 @@ export interface ITicketCatalogGateway {
     code: string;
     name?: string;
     serialNumber: string;
+    supportEndAt?: string;
     projects?: readonly {
       id: number;
       customerId: number;

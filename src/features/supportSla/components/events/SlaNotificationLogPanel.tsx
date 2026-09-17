@@ -15,9 +15,16 @@ import {
   slaWarningMilestoneLabel,
 } from "../SlaUiLabels";
 import { SlaMetricStrip } from "../layout/SlaMetricStrip";
-import { SlaMobileCardList } from "../layout/SlaMobileCardList";
+import { SlaMobileCardList, SlaStatusDotBadge, type SlaStatusDotTone } from "../layout/SlaMobileCardList";
 import { SlaOverflowActions } from "../SlaOverflowActions";
 import styles from "../../styles/SlaManagementPage.module.scss";
+
+const getDeliveryStatusTone = (status: string): SlaStatusDotTone => {
+  if (status === "Sent") return "success";
+  if (status === "DeadLetter") return "danger";
+  if (status === "Retrying") return "warning";
+  return "neutral";
+};
 
 interface IReplayCommand {
   key: string;
@@ -258,24 +265,27 @@ export const SlaNotificationLogPanel: React.FC<{
       {isCompactViewport && (
         <SlaMobileCardList
           cards={pagination.paginatedItems.map((log) => {
-            const actions = [] as React.ComponentProps<typeof SlaOverflowActions>["actions"];
-            if (vm.canManageNotifications && log.status === "DeadLetter") {
-              actions.push({
-                key: "replay",
-                text: "Đưa lại vào hàng đợi",
-                iconName: "Refresh",
-                disabled: isReplaying,
-                onClick: () => openReplayConfirmation(log),
-              });
-            }
+            const canReplay = vm.canManageNotifications && log.status === "DeadLetter";
             return {
               key: log.idempotencyKey,
               title: log.ticketCode,
               subtitle: slaWarningActionLabel(log.action),
-              status: <span className={styles.deliveryStatus}>{slaNotificationStatusLabel(log.status)}</span>,
-              actions: vm.canManageNotifications
-                ? <SlaOverflowActions ariaLabel={`Thao tác với ${log.ticketCode}`} actions={actions} />
-                : <span title="Bạn chỉ có quyền xem">Chỉ xem</span>,
+              status: (
+                <SlaStatusDotBadge
+                  label={slaNotificationStatusLabel(log.status)}
+                  tone={getDeliveryStatusTone(log.status)}
+                />
+              ),
+              footerActions: canReplay ? [
+                {
+                  key: "replay",
+                  label: "Đưa lại vào hàng đợi",
+                  iconName: "Refresh",
+                  disabled: isReplaying,
+                  onClick: () => openReplayConfirmation(log),
+                  isPrimary: true,
+                },
+              ] : undefined,
               fields: [
                 { label: "Mốc SLA", value: slaWarningMilestoneLabel(log.target) },
                 { label: "Kênh gửi", value: slaNotificationChannelLabel(log.channel) },

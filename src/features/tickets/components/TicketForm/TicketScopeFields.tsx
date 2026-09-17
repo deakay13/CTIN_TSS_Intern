@@ -22,6 +22,7 @@ export interface ITicketDeviceOption {
   serial?: string;
   serialNumber?: string;
   supportProjectId?: number;
+  supportEndAt?: string;
 }
 
 export interface ITicketScopeValues {

@@ -142,9 +142,88 @@
 .mobileCards { display: none; }
 .desktopTable {
   display: block;
+  width: 100%;
+  max-width: 100%;
+  min-width: 0;
+  overflow-x: auto;
+
   table {
     td {
       vertical-align: middle !important;
+    }
+  }
+
+  :global([class*="tableWrapper"]) {
+    overflow-x: auto !important;
+    scrollbar-width: thin !important;
+    scrollbar-color: #cbd5e1 transparent !important;
+
+    &::-webkit-scrollbar {
+      display: block !important;
+      height: 6px !important;
+      width: 6px !important;
+    }
+
+    &::-webkit-scrollbar-track {
+      background: #f8fafc !important;
+      border-radius: 4px !important;
+    }
+
+    &::-webkit-scrollbar-thumb {
+      background: #cbd5e1 !important;
+      border-radius: 4px !important;
+
+      &:hover {
+        background: #94a3b8 !important;
+      }
+    }
+  }
+}
+
+.paginationWrapper {
+  margin-top: 16px;
+  width: 100%;
+  box-sizing: border-box;
+
+  :global([class*="paginationContainer"]) {
+    box-sizing: border-box;
+    width: 100%;
+  }
+
+  @media (max-width: 1024px) {
+    :global([class*="paginationContainer"]) {
+      flex-wrap: wrap;
+      row-gap: 10px;
+      column-gap: 12px;
+      padding: 10px 14px;
+      justify-content: center;
+    }
+
+    :global([class*="paginationInfo"]) {
+      width: 100%;
+      text-align: center;
+      margin-bottom: 2px;
+    }
+
+    :global([class*="paginationControls"]) {
+      margin: 0 auto;
+    }
+
+    :global([class*="pageSizeSelector"]) {
+      margin-left: auto;
+    }
+  }
+
+  @media (max-width: 640px) {
+    :global([class*="paginationContainer"]) {
+      flex-direction: column;
+      align-items: center;
+      gap: 8px;
+    }
+
+    :global([class*="pageSizeSelector"]) {
+      margin-left: 0;
+      margin-top: 2px;
     }
   }
 }

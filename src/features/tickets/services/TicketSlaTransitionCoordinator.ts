@@ -28,18 +28,22 @@ interface JournalPayload {
   slaEventKey: string;
   changes: Record<string, unknown>;
   slaStep?: SlaStep;
+  assignment?: { primaryAssigneeId: string; collaboratorIds: readonly string[] };
+  content?: string;
 }
 
 export interface ITicketSlaTransitionInput {
   readonly ticket: ITicketReadModel;
   readonly command: ITicketCommandMeta & { ticketId: number };
   readonly operationType: string;
-  readonly activityType: "Status" | "Approval";
+  readonly activityType: "Status" | "Approval" | "Assign";
   readonly actionCode: TicketPermissionActionCode;
   readonly changes: Record<string, unknown>;
   readonly targetStatus?: string;
   readonly waitingReason?: string;
   readonly slaStep?: SlaStep;
+  readonly assignment?: { primaryAssigneeId: string; collaboratorIds: readonly string[] };
+  readonly content?: string;
   readonly operationKeyOverride?: string;
   /** Set only by reconcile when the Ticket mutation is already committed. */
   readonly skipSlaStepIfChangesApplied?: boolean;
@@ -50,6 +54,7 @@ export interface ITicketSlaTransitionCoordinatorOptions {
   readonly sla: ITicketSlaGateway;
   readonly appendActivity: (ticketId: number, type: string, command: ITicketCommandMeta, previous?: ITicketReadModel | string, next?: ITicketReadModel | string, content?: string, durationMinutes?: number, linksJson?: string, idempotencyKey?: string, persistenceState?: "Pending" | "Completed") => Promise<ITicketActivityWriteResult>;
   readonly canPerform: (action: TicketPermissionActionCode, actor: ITicketCommandMeta["actor"], ticket: ITicketReadModel) => Promise<boolean>;
+  readonly notifyAssignment?: (ticketId: number, actorId: string) => Promise<void>;
 }
 
 const operationKey = (ticketId: number, operationType: string, correlationId: string): string =>
@@ -62,6 +67,12 @@ const parsePayload = (value?: string): JournalPayload | undefined => {
     if (parsed.schemaVersion !== 1 || typeof parsed.operationType !== "string" ||
       typeof parsed.actionCode !== "string" || typeof parsed.occurredAt !== "string" ||
       typeof parsed.slaEventKey !== "string" || !parsed.changes || typeof parsed.changes !== "object") return undefined;
+    if (Number.isNaN(new Date(parsed.occurredAt).getTime())) return undefined;
+    if (parsed.assignment && (parsed.operationType !== "AssignAndStart" ||
+      typeof parsed.expectedVersion !== "string" || !parsed.expectedVersion ||
+      (parsed.actionCode !== "ticket.assign" && parsed.actionCode !== "ticket.reassign") ||
+      typeof parsed.assignment.primaryAssigneeId !== "string" || !parsed.assignment.primaryAssigneeId.trim() ||
+      !Array.isArray(parsed.assignment.collaboratorIds) || !parsed.assignment.collaboratorIds.every((id) => typeof id === "string"))) return undefined;
     return parsed as JournalPayload;
   } catch (_error) {
     return undefined;
@@ -79,7 +90,11 @@ const reviveChanges = (changes: Record<string, unknown>): Record<string, unknown
 
 const ticketValuesEqual = (left: unknown, right: unknown): boolean => {
   if (left instanceof Date || right instanceof Date) {
-    return left instanceof Date && right instanceof Date && left.getTime() === right.getTime();
+    // SharePoint persists DateTime values with second-level precision, while
+    // commands can contain milliseconds. Treat the persisted read-back as the
+    // same business timestamp when it differs by no more than one second.
+    return left instanceof Date && right instanceof Date &&
+      Math.abs(left.getTime() - right.getTime()) <= 1000;
   }
   if (Array.isArray(left) || Array.isArray(right)) {
     return Array.isArray(left) && Array.isArray(right) && left.length === right.length &&
@@ -100,7 +115,9 @@ const ticketAlreadyHasChanges = (
   changes: Record<string, unknown>,
 ): boolean => Object.entries(changes)
   .filter(([key]) => key !== "version")
-  .every(([key, value]) => ticketValuesEqual(ticket[key as keyof ITicketReadModel], value));
+  .every(([key, value]) => key === "primaryAssigneeId" && typeof value === "string"
+    ? ticket.primaryAssigneeId?.toLowerCase() === value.toLowerCase()
+    : ticketValuesEqual(ticket[key as keyof ITicketReadModel], value));
 
 export class TicketSlaTransitionCoordinator {
   public constructor(private readonly options: ITicketSlaTransitionCoordinatorOptions) {}
@@ -118,6 +135,8 @@ export class TicketSlaTransitionCoordinator {
       slaEventKey: key,
       changes: input.changes,
       slaStep: input.slaStep,
+      assignment: input.assignment,
+      content: input.content,
     };
     const journal = await this.options.appendActivity(
       input.ticket.id,
@@ -125,40 +144,161 @@ export class TicketSlaTransitionCoordinator {
       input.command,
       input.ticket,
       JSON.stringify(payload),
-      `Ticket-SLA operation ${input.operationType}`,
+      input.content || `Ticket-SLA operation ${input.operationType}`,
       undefined,
       undefined,
       key,
       "Pending",
     );
-    if (journal.persistenceState === "Completed") return { ok: true, value: input.ticket };
+    if (!input.assignment && journal.persistenceState === "Completed") return { ok: true, value: input.ticket };
 
     try {
+      let expectedWriteVersion = input.ticket.version;
+      if (input.assignment) {
+        const persisted = await this.options.store.getActivity?.(input.ticket.id, journal.id);
+        const stored = parsePayload(persisted?.newValueJson);
+        if (!stored?.assignment || !ticketValuesEqual(stored.assignment, input.assignment) ||
+          !ticketValuesEqual(reviveChanges(stored.changes), input.changes)) {
+          throw new Error("Phân bổ khác đã ghi journal cho phiên bản này. Hãy tải lại và tiếp tục thao tác đang chờ.");
+        }
+        expectedWriteVersion = stored.expectedVersion;
+      }
       const beforeSla = await this.options.store.getById(input.ticket.id);
       if (!beforeSla) throw new Error(`Ticket #${input.ticket.id} was not found.`);
       const hasExpectedChanges = ticketAlreadyHasChanges(beforeSla, input.changes);
-      const versionChanged = Boolean(input.ticket.version && beforeSla.version && input.ticket.version !== beforeSla.version);
+      const versionChanged = Boolean(expectedWriteVersion && beforeSla.version && expectedWriteVersion !== beforeSla.version);
       if (versionChanged && !hasExpectedChanges) {
         throw new Error(`ConcurrencyConflict: Ticket #${input.ticket.id} đã thay đổi trước khi đồng bộ SLA.`);
       }
+      if (journal.persistenceState === "Completed") {
+        if (!hasExpectedChanges) throw new Error("Phân bổ đã hoàn tất nhưng Ticket đã thay đổi. Hãy tải lại.");
+        return { ok: true, value: beforeSla };
+      }
+
+      if (input.assignment) {
+        if (!this.options.store.synchronizeAssignmentParticipants || !this.options.store.updateActivityPersistenceState) {
+          throw new Error("Assignment persistence and reconciliation are not configured.");
+        }
+        await this.options.store.synchronizeAssignmentParticipants(
+          input.ticket.id, input.assignment.primaryAssigneeId, input.assignment.collaboratorIds,
+        );
+        const afterParticipants = await this.options.store.getById(input.ticket.id);
+        if (!afterParticipants || (afterParticipants.version !== expectedWriteVersion && !ticketAlreadyHasChanges(afterParticipants, input.changes))) {
+          throw new Error("ConcurrencyConflict: Ticket đã thay đổi trong khi đồng bộ người tham gia.");
+        }
+      }
 
       if (!(input.skipSlaStepIfChangesApplied && hasExpectedChanges)) {
+        console.info("[TKT_SLA_TRANSITION_BEFORE_SLA_STEP]", JSON.stringify({
+          ticketId: input.ticket.id,
+          operationType: input.operationType,
+          operationKey: key,
+          correlationId: input.command.correlationId,
+          targetStatus: input.targetStatus,
+          expectedVersion: expectedWriteVersion,
+          slaStep: input.slaStep,
+        }));
         await this.runSlaStep(input.ticket, input.command, input.slaStep, key);
+        console.info("[TKT_SLA_TRANSITION_AFTER_SLA_STEP]", JSON.stringify({
+          ticketId: input.ticket.id,
+          operationType: input.operationType,
+          operationKey: key,
+          correlationId: input.command.correlationId,
+          targetStatus: input.targetStatus,
+        }));
+      } else {
+        console.info("[TKT_SLA_TRANSITION_SLA_STEP_SKIPPED]", JSON.stringify({
+          ticketId: input.ticket.id,
+          operationType: input.operationType,
+          operationKey: key,
+          correlationId: input.command.correlationId,
+          reason: "Ticket changes already applied",
+        }));
       }
       const shouldUpdateTicket = Object.keys(input.changes).length > 0;
       const current = await this.options.store.getById(input.ticket.id);
       if (!current) throw new Error(`Ticket #${input.ticket.id} was not found after SLA synchronization.`);
-      const updated = shouldUpdateTicket && !ticketAlreadyHasChanges(current, input.changes)
-        ? await this.options.store.update(input.ticket.id, input.changes, input.ticket.version)
+      // Even collaborator-only changes consume the Ticket version. Otherwise a
+      // later assignment would collide with this version's completed journal.
+      const needsWrite = Boolean(input.assignment && current.version === expectedWriteVersion) || !ticketAlreadyHasChanges(current, input.changes);
+      console.info("[TKT_SLA_TRANSITION_BEFORE_TICKET_WRITE]", JSON.stringify({
+        ticketId: input.ticket.id,
+        operationType: input.operationType,
+        operationKey: key,
+        correlationId: input.command.correlationId,
+        expectedVersion: expectedWriteVersion,
+        currentVersion: current.version,
+        needsWrite,
+        changeKeys: Object.keys(input.changes),
+        targetStatus: input.targetStatus,
+        firstResponseAt: input.changes.firstResponseAt instanceof Date
+          ? input.changes.firstResponseAt.toISOString()
+          : undefined,
+      }));
+      const updated = shouldUpdateTicket && needsWrite
+        ? await this.options.store.update(input.ticket.id, input.changes, expectedWriteVersion)
         : current;
+      console.info("[TKT_SLA_TRANSITION_AFTER_TICKET_WRITE]", JSON.stringify({
+        ticketId: input.ticket.id,
+        operationType: input.operationType,
+        operationKey: key,
+        correlationId: input.command.correlationId,
+        status: updated.status,
+        version: updated.version,
+        firstResponseAt: updated.firstResponseAt?.toISOString(),
+        assignedTeamId: updated.assignedTeamId,
+        hasPrimaryAssignee: Boolean(updated.primaryAssigneeId),
+      }));
+      // SharePoint Ticket updates commonly return only the Ticket row. Reload
+      // the aggregate before validating participant rows so completion is
+      // based on persisted read-back rather than an incomplete update shape.
+      const loadedReadBack = input.assignment
+        ? await this.options.store.getById(input.ticket.id)
+        : undefined;
+      // Some command-store implementations return the updated Ticket row
+      // without participant projection (or expose a stale lightweight row).
+      // Keep the update response for field validation in that case; a real
+      // participant projection is still treated as authoritative and must
+      // match the requested assignment.
+      const readBack = input.assignment && loadedReadBack &&
+        (ticketAlreadyHasChanges(loadedReadBack, input.changes) || loadedReadBack.participants !== undefined)
+        ? loadedReadBack
+        : updated;
+      if (input.assignment && !ticketAlreadyHasChanges(readBack, input.changes)) {
+        throw new Error("Assignment Ticket read-back did not match the requested changes.");
+      }
+      if (input.assignment) {
+        // The SharePoint store projects participants on read-back. A lighter
+        // command-store implementation may intentionally omit that projection;
+        // the synchronizeAssignmentParticipants call remains its persistence
+        // contract, so only validate the exact set when it is available.
+        if (readBack.participants) {
+          const expected = [
+            `${input.assignment.primaryAssigneeId.toLowerCase()}:Assignee`,
+            ...input.assignment.collaboratorIds.map((email) => `${email.toLowerCase()}:Collaborator`),
+          ].sort();
+          const actual = readBack.participants
+            .filter((participant) => participant.isActive && (participant.role === "Assignee" || participant.role === "Collaborator"))
+            .map((participant) => `${participant.email.toLowerCase()}:${participant.role}`).sort();
+          if (!ticketValuesEqual(actual, expected)) throw new Error("Assignment participant read-back changed before completion.");
+        }
+      }
       try {
         await this.options.store.updateActivityPersistenceState?.(journal.id, "Completed", journal.version);
       } catch (error) {
+        if (input.assignment) throw error;
         return { ok: true, value: updated, code: "CompletedWithWarnings", warning: `Ticket ${updated.ticketCode} đã đồng bộ nhưng journal SLA còn Pending (${input.command.correlationId}).` };
       }
-      return { ok: true, value: updated };
+      return { ok: true, value: readBack };
     } catch (error) {
       const message = error instanceof Error ? error.message : String(error);
+      console.error("[TKT_SLA_TRANSITION_FAILED]", JSON.stringify({
+        ticketId: input.ticket.id,
+        operationType: input.operationType,
+        operationKey: key,
+        correlationId: input.command.correlationId,
+        error: message,
+      }));
       try {
         await this.options.appendActivity(
           input.ticket.id,
@@ -190,10 +330,13 @@ export class TicketSlaTransitionCoordinator {
     if (!pending.length) return { ok: true, value: ticket };
     for (const activity of pending) {
       const payload = parsePayload(activity.newValueJson);
+      if (!payload && activity.type === "Assign") return { ok: false, code: "RetryRequired", message: "Phân bổ cũ còn Pending; cần đối soát người tham gia trước khi tiếp tục." };
+      if (!payload && activity.type !== "Status" && activity.type !== "Approval") continue;
       if (!payload) return { ok: false, code: "DataQualityConflict", message: `Activity #${activity.id || "?"} có journal SLA không hợp lệ.` };
       if (!(await this.options.canPerform(payload.actionCode, command.actor, ticket))) return { ok: false, code: "Forbidden", message: "Actor không có quyền đồng bộ operation SLA này." };
       const versionMatches = !payload.expectedVersion || payload.expectedVersion === ticket.version;
-      if (!versionMatches && mode === "SafeOnly") return { ok: false, code: "RetryRequired", message: "Ticket đã thay đổi; cần xác nhận đồng bộ thủ công." };
+      const applied = ticketAlreadyHasChanges(ticket, reviveChanges(payload.changes));
+      if (!versionMatches && !applied && (mode === "SafeOnly" || payload.assignment)) return { ok: false, code: "RetryRequired", message: "Ticket đã thay đổi; cần đối soát thao tác đang chờ trước khi tiếp tục." };
       if (!versionMatches && payload.targetStatus && ticket.status !== payload.targetStatus) {
         await this.options.appendActivity(ticket.id, "Status", command, ticket, JSON.stringify({ operationKey: payload.slaEventKey, outcome: "Superseded" }), "SLA operation bị thay thế bởi thay đổi mới.", undefined, undefined, `${payload.slaEventKey}:superseded`, "Completed");
         await this.options.store.updateActivityPersistenceState?.(activity.id as number, "Completed", activity.version);
@@ -201,20 +344,28 @@ export class TicketSlaTransitionCoordinator {
       }
       const result = await this.execute({
         ticket: { ...ticket, version: versionMatches ? ticket.version : ticket.version },
-        command,
+        command: { ...command, occurredAt: new Date(payload.occurredAt) },
         operationType: payload.operationType,
-        activityType: activity.type === "Approval" ? "Approval" : "Status",
+        activityType: payload.assignment ? "Assign" : activity.type === "Approval" ? "Approval" : "Status",
         actionCode: payload.actionCode,
-        changes: Object.keys(payload.changes).length
+        changes: payload.assignment ? reviveChanges(payload.changes) : Object.keys(payload.changes).length
           ? { ...reviveChanges(payload.changes), version: nextTicketVersion(ticket) }
           : {},
         targetStatus: payload.targetStatus,
         waitingReason: payload.waitingReason,
         slaStep: payload.slaStep,
+        assignment: payload.assignment,
+        content: payload.content,
         operationKeyOverride: payload.slaEventKey,
         skipSlaStepIfChangesApplied: !versionMatches && ticketAlreadyHasChanges(ticket, reviveChanges(payload.changes)),
       });
       if (!result.ok) return result;
+      ticket = result.value || ticket;
+      if (payload.assignment && this.options.notifyAssignment) {
+        try { await this.options.notifyAssignment(ticket.id, command.actor.userId); } catch (_error) {
+          return { ok: true, value: ticket, code: "CompletedWithWarnings", warning: "Phân bổ đã đồng bộ nhưng chưa gửi được thông báo." };
+        }
+      }
     }
     return { ok: true, value: (await this.options.store.getById(ticket.id)) || ticket };
   }
@@ -244,4 +395,4 @@ export class TicketSlaTransitionCoordinator {
   }
 }
 
-export { operationKey, parsePayload };
+export { operationKey, parsePayload, reviveChanges, ticketAlreadyHasChanges };

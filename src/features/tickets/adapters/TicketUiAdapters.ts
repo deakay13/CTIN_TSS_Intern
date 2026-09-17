@@ -644,6 +644,7 @@ export class TicketCatalogAdapter {
         label: exact.name || exact.code,
         serial: exact.serialNumber,
         serialNumber: exact.serialNumber,
+        supportEndAt: exact.supportEndAt,
       }] : [];
     }
     const devices = await this.runtime.catalogGateway.searchDevicesBySerial(normalized);
@@ -654,6 +655,7 @@ export class TicketCatalogAdapter {
         label: device.name || device.code,
         serial: device.serialNumber,
         serialNumber: device.serialNumber,
+        supportEndAt: device.supportEndAt,
       }));
   }
 
@@ -670,6 +672,7 @@ export class TicketCatalogAdapter {
         serial: resolved.serialNumber,
         serialNumber: resolved.serialNumber,
         supportProjectId: resolved.projectId,
+        supportEndAt: resolved.supportEndAt,
       },
       projects: (resolved.projects || [{
         id: resolved.projectId,
@@ -686,7 +689,7 @@ export class TicketCatalogAdapter {
   }
 
   private mapDeviceOptions(
-    devices: readonly { id: number; projectId: number; code: string; name?: string; serialNumber: string; isActive: boolean }[],
+    devices: readonly { id: number; projectId: number; code: string; name?: string; serialNumber: string; isActive: boolean; supportEndAt?: string }[],
   ): readonly ITicketDeviceOption[] {
     return devices
       .filter((device) => device.isActive !== false)
@@ -696,6 +699,7 @@ export class TicketCatalogAdapter {
         serial: device.serialNumber,
         serialNumber: device.serialNumber,
         supportProjectId: device.projectId,
+        supportEndAt: device.supportEndAt,
       }));
   }
 

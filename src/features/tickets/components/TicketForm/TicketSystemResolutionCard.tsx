@@ -4,6 +4,7 @@ import type { ITicketRoutingRecommendation } from "../../contracts/ITicketDepend
 import type { TicketScopeResolutionState, TicketScopeStatus } from "../../contracts/ITicketContracts";
 import { TicketRoutingRecommendation } from "./TicketRoutingRecommendation";
 import type { ITicketRoutingPresentation } from "../../viewmodels/ticketRoutingRecommendationPresentation";
+import { getVendorSupportStatus, getVendorSupportStatusPresentation } from "@features/supportCatalog/helpers/VendorSupportStatus";
 import styles from "../../styles/TicketForm.module.scss";
 
 export interface ITicketSystemResolutionValues {
@@ -13,6 +14,7 @@ export interface ITicketSystemResolutionValues {
   projectName?: string;
   deviceName?: string;
   serialNumber?: string;
+  vendorSupportEndAt?: string;
   slaName?: string;
   firstResponseTarget?: string;
   resolutionTarget?: string;
@@ -98,6 +100,33 @@ export const TicketSystemResolutionCard: React.FC<ITicketSystemResolutionCardPro
   const cleanTargetText = (target?: string): string => {
     if (!target) return "Chưa cấu hình";
     return target.replace(/^Hạn\s+/i, "");
+  };
+
+  const renderVendorSupportBadge = (): React.ReactNode => {
+    const parsedEndAt = resolution.vendorSupportEndAt ? new Date(resolution.vendorSupportEndAt) : undefined;
+    const status = getVendorSupportStatus(parsedEndAt && !Number.isNaN(parsedEndAt.getTime()) ? parsedEndAt : undefined);
+    const presentation = getVendorSupportStatusPresentation(status);
+    return (
+      <div className={styles.itemValue} style={{ display: "flex", alignItems: "center", gap: 8 }}>
+        <span>
+          {parsedEndAt && !Number.isNaN(parsedEndAt.getTime()) ? parsedEndAt.toLocaleDateString("vi-VN") : "—"}
+        </span>
+        <span
+          style={{
+            display: "inline-block",
+            padding: "2px 8px",
+            borderRadius: "12px",
+            fontSize: "11px",
+            fontWeight: 600,
+            color: presentation.color,
+            backgroundColor: presentation.backgroundColor,
+            whiteSpace: "nowrap",
+          }}
+        >
+          {presentation.label}
+        </span>
+      </div>
+    );
   };
 
   const renderSlaBadge = (): React.ReactNode => {
@@ -207,6 +236,12 @@ export const TicketSystemResolutionCard: React.FC<ITicketSystemResolutionCardPro
               ) : null}
             </div>
           </div>
+          {scopeState !== "OutOfScope" && resolution.deviceName ? (
+            <div className={styles.resolutionItem}>
+              <span className={styles.itemLabel}>Hạn hỗ trợ hãng</span>
+              {renderVendorSupportBadge()}
+            </div>
+          ) : null}
         </div>
 
         {/* Panel 2: Cam kết SLA & Điều phối tự động */}

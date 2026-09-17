@@ -607,6 +607,7 @@ export const useTicketFormVM = ({
       projectName: proj?.label,
       deviceName: dev?.label,
       serialNumber: values.serial,
+      vendorSupportEndAt: dev?.supportEndAt,
       slaName: slaResolution?.policyCode,
       slaNotConfigured: slaResolution?.state === "NotConfigured",
       firstResponseTarget: formatTarget(slaResolution?.responseMinutes, slaResolution?.responseDueAt),

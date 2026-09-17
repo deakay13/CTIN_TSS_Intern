@@ -197,8 +197,8 @@ export const useSharePointTssRuntime = (
       startOutOfScope: (ticket, slaCode) => outOfScopeGateway.startOutOfScope(ticket, slaCode),
       startCorrected: (ticket, projectId, severityId, occurredAt) => outOfScopeGateway.startCorrected(ticket, projectId, severityId, occurredAt),
       get: (ticketId) => gateway.get(ticketId) as Promise<ITicketSlaSnapshot | undefined>,
-      signalMilestone: (ticketId, milestone, occurredAt) =>
-        gateway.signalMilestone(ticketId, milestone, occurredAt),
+      signalMilestone: (ticketId, milestone, occurredAt, operationKey, correlationId) =>
+        gateway.signalMilestone(ticketId, milestone, occurredAt, operationKey, correlationId),
       pause: (ticketId, reason, occurredAt) =>
         gateway.pause(ticketId, reason, occurredAt),
       resume: (ticketId, occurredAt) =>

@@ -56,18 +56,18 @@ export class SharePointTicketActivityQuery
 
   public async listPending(ticketId: number): Promise<readonly ITicketActivityRecord[]> {
     if (!Number.isInteger(ticketId) || ticketId <= 0) return [];
-    const result = await this.getItems<IActivityRow>(this.listTitle(), {
+    const result = await this.getAllItems<IActivityRow>(this.listTitle(), {
       select: [
         "Id", "ActivityType", "Content", "PreviousValueJson", "NewValueJson",
         "DurationMinutes", "OccurredAt", "LinksJson", "PersistenceState", "IdempotencyKey",
         "Author/EMail", "Author/Title", "TicketId/Id", "Created", "OData__UIVersionString",
       ],
       expand: ["Author", "TicketId"],
-      filter: `TicketIdId eq ${ticketId} and PersistenceState eq 'Pending' and (ActivityType eq 'Status' or ActivityType eq 'Approval')`,
+      filter: `TicketIdId eq ${ticketId} and PersistenceState eq 'Pending' and (ActivityType eq 'Status' or ActivityType eq 'Approval' or ActivityType eq 'Assign')`,
       orderBy: [{ field: "OccurredAt", ascending: false }],
       top: 200,
     });
-    return result.items.map((item) => this.mapActivity(item));
+    return result.map((item) => this.mapActivity(item));
   }
 
   public async listPage(ticketId: number, pageSize = 200, continuationToken?: string): Promise<ITicketActivityPage> {

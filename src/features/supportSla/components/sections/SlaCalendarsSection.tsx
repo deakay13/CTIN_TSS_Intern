@@ -22,12 +22,18 @@ import type { SlaAdministrationVM } from "../SlaAdministrationUiTypes";
 import { slaCatalogStatusLabel } from "../SlaUiLabels";
 import { BusinessCalendarFlow } from "../forms";
 import { SlaMetricStrip } from "../layout/SlaMetricStrip";
-import { SlaMobileCardList } from "../layout/SlaMobileCardList";
+import { SlaMobileCardList, SlaStatusDotBadge, type SlaStatusDotTone } from "../layout/SlaMobileCardList";
 import { SlaOverflowActions } from "../SlaOverflowActions";
 import styles from "../../styles/SlaManagementPage.module.scss";
 
 const calendarStatus = (calendar: IBusinessCalendar): string =>
   calendar.status || (calendar.isActive ? "Published" : "Draft");
+
+const getCalendarStatusTone = (status: string): SlaStatusDotTone => {
+  if (status === "Published" || status === "Active") return "success";
+  if (status === "Draft") return "neutral";
+  return "danger";
+};
 
 const WEEKDAY_LABELS: Readonly<Record<BusinessWeekday, string>> = {
   Monday: "Thứ Hai",
@@ -300,29 +306,37 @@ export const SlaCalendarsSection: React.FC<{
         />
       </div>}
       {isCompactViewport && <SlaMobileCardList
-        cards={filteredCalendars.map((calendar) => ({
-          key: String(calendar.id),
-          title: calendar.code || "Chưa cấu hình",
-          subtitle: calendar.name || "Chưa cấu hình",
-          status: (
-            <span className={styles.statusBadge} data-status={calendarStatus(calendar)}>
-              {slaCatalogStatusLabel(calendarStatus(calendar))}
-            </span>
-          ),
-          actions: vm.canManageCalendar ? (
-            <SlaOverflowActions
-              ariaLabel={`Thao tác với ${calendar.code}`}
-              actions={[{ key: "edit", text: "Chỉnh sửa", iconName: "Edit", onClick: () => { setSeed(calendar); setFormOpen(true); } }]}
-            />
-          ) : <span title="Bạn chỉ có quyền xem">Chỉ xem</span>,
-          fields: [
-            { label: "Múi giờ", value: calendar.timeZone },
-            { label: "Khung giờ hoạt động", value: renderLines(workingPeriodLines(calendar), "Chưa cấu hình") },
-            { label: "Ngày nghỉ", value: renderLines(exceptionDayLines(calendar.holidays), "Không có") },
-            { label: "Ngày làm bù", value: renderLines(exceptionDayLines(calendar.specialWorkdays || []), "Không có") },
-          ],
-          item: calendar,
-        }))}
+        cards={filteredCalendars.map((calendar) => {
+          const status = calendarStatus(calendar);
+          const hasDifferentName = Boolean(calendar.name && calendar.name.trim() !== (calendar.code || "").trim());
+          return {
+            key: String(calendar.id),
+            title: calendar.code || "Chưa cấu hình",
+            subtitle: hasDifferentName ? calendar.name : undefined,
+            status: (
+              <SlaStatusDotBadge
+                label={slaCatalogStatusLabel(status)}
+                tone={getCalendarStatusTone(status)}
+              />
+            ),
+            footerActions: vm.canManageCalendar ? [
+              {
+                key: "edit",
+                label: "Chỉnh sửa",
+                iconName: "Edit",
+                isPrimary: true,
+                onClick: () => { setSeed(calendar); setFormOpen(true); },
+              },
+            ] : undefined,
+            fields: [
+              { label: "Múi giờ", value: calendar.timeZone },
+              { label: "Khung giờ hoạt động", value: renderLines(workingPeriodLines(calendar), "Chưa cấu hình") },
+              { label: "Ngày nghỉ", value: renderLines(exceptionDayLines(calendar.holidays), "Không có") },
+              { label: "Ngày làm bù", value: renderLines(exceptionDayLines(calendar.specialWorkdays || []), "Không có") },
+            ],
+            item: calendar,
+          };
+        })}
       />}
 
       <BusinessCalendarFlow

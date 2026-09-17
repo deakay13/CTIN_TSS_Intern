@@ -17,9 +17,15 @@ import type { SlaAdministrationVM } from "../SlaAdministrationUiTypes";
 import { CalendarExceptionFlow } from "../forms";
 import { slaCatalogStatusLabel } from "../SlaUiLabels";
 import { SlaMetricStrip } from "../layout/SlaMetricStrip";
-import { SlaMobileCardList } from "../layout/SlaMobileCardList";
+import { SlaMobileCardList, SlaStatusDotBadge, type SlaStatusDotTone } from "../layout/SlaMobileCardList";
 import { SlaOverflowActions } from "../SlaOverflowActions";
 import styles from "../../styles/SlaManagementPage.module.scss";
+
+const getExceptionStatusTone = (status: string): SlaStatusDotTone => {
+  if (status === "Published") return "success";
+  if (status === "Draft") return "neutral";
+  return "danger";
+};
 
 const dayTypeLabel = (value: ICalendarException["dayType"]): string =>
   value === "Holiday" ? "Ngày nghỉ lễ" : "Ngày làm bù";
@@ -260,19 +266,25 @@ export const CalendarExceptionsSection: React.FC<{
         <SlaMobileCardList
           cards={pagination.paginatedItems.map((exception) => ({
             key: String(exception.id),
-            title: exception.name,
-            subtitle: `${exception.code} · ${formatDateRange(exception)}`,
+            title: exception.code || exception.name,
+            subtitle: exception.code && exception.code !== exception.name
+              ? `${exception.name} · ${formatDateRange(exception)}`
+              : formatDateRange(exception),
             status: (
-              <span className={styles.statusBadge} data-status={exception.status}>
-                {slaCatalogStatusLabel(exception.status)}
-              </span>
-            ),
-            actions: vm.canManageCalendar ? (
-              <SlaOverflowActions
-                ariaLabel={`Thao tác với ${exception.code}`}
-                actions={[{ key: "edit", text: "Chỉnh sửa", iconName: "Edit", onClick: () => { setSeed(exception); setFormOpen(true); } }]}
+              <SlaStatusDotBadge
+                label={slaCatalogStatusLabel(exception.status)}
+                tone={getExceptionStatusTone(exception.status)}
               />
-            ) : <span title="Bạn chỉ có quyền xem">Chỉ xem</span>,
+            ),
+            footerActions: vm.canManageCalendar ? [
+              {
+                key: "edit",
+                label: "Chỉnh sửa",
+                iconName: "Edit",
+                isPrimary: true,
+                onClick: () => { setSeed(exception); setFormOpen(true); },
+              },
+            ] : undefined,
             fields: [
               { label: "Loại ngày", value: dayTypeLabel(exception.dayType) },
               { label: "Khoảng ngày", value: formatDateRange(exception) },
