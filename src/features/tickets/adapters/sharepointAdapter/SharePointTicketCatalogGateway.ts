@@ -61,6 +61,7 @@ interface IDeviceRow {
   DeviceName?: unknown;
   SerialNumberNormalized?: unknown;
   Status?: unknown;
+  SupportEndAt?: unknown;
 }
 interface ITicketSerialHistoryRow {
   Id?: unknown;
@@ -256,8 +257,8 @@ export class SharePointTicketCatalogGateway
       .filter((item) => customerId <= 0 || item.customerId === customerId);
   }
 
-  public async getDevices(projectId: number): Promise<readonly { id: number; projectId: number; code: string; name?: string; serialNumber: string; isActive: boolean }[]> {
-    const devices: { id: number; projectId: number; code: string; name?: string; serialNumber: string; isActive: boolean }[] = [];
+  public async getDevices(projectId: number): Promise<readonly { id: number; projectId: number; code: string; name?: string; serialNumber: string; isActive: boolean; supportEndAt?: string }[]> {
+    const devices: { id: number; projectId: number; code: string; name?: string; serialNumber: string; isActive: boolean; supportEndAt?: string }[] = [];
     let nextLink: string | undefined;
     do {
       const page = await this.getDevicePage(projectId, "", nextLink);
@@ -272,7 +273,7 @@ export class SharePointTicketCatalogGateway
     keyword: string,
     nextLink?: string,
   ): Promise<{
-    items: readonly { id: number; projectId: number; code: string; name?: string; serialNumber: string; isActive: boolean }[];
+    items: readonly { id: number; projectId: number; code: string; name?: string; serialNumber: string; isActive: boolean; supportEndAt?: string }[];
     nextLink?: string;
   }> {
     if (!Number.isInteger(projectId) || projectId <= 0) return { items: [] };
@@ -295,14 +296,14 @@ export class SharePointTicketCatalogGateway
     const offset = Number(nextLink);
     let nextOffset = Number.isInteger(offset) && offset > 0 ? offset : 0;
     const normalizedKeyword = this.normalizeDeviceSearchText(keyword);
-    const items: { id: number; projectId: number; code: string; name?: string; serialNumber: string; isActive: boolean }[] = [];
+    const items: { id: number; projectId: number; code: string; name?: string; serialNumber: string; isActive: boolean; supportEndAt?: string }[] = [];
     const pageSize = 50;
 
     while (nextOffset < deviceIds.length && items.length < pageSize) {
       const requestedIds = deviceIds.slice(nextOffset, nextOffset + pageSize);
       nextOffset += requestedIds.length;
       const page = await this.getItems<IDeviceRow>(deviceList, {
-        select: ["Id", "DeviceCode", "DeviceName", "SerialNumberNormalized", "Status"],
+        select: ["Id", "DeviceCode", "DeviceName", "SerialNumberNormalized", "Status", "SupportEndAt"],
         // Query only the selective Id predicate. Status matches well over the live
         // list-view threshold and is filtered from this bounded result below.
         filter: `(${requestedIds.map((id) => `Id eq ${id}`).join(" or ")})`,
@@ -319,7 +320,7 @@ export class SharePointTicketCatalogGateway
         const serialNumber = this.optionalText(device.SerialNumberNormalized) || "";
         const searchableText = this.normalizeDeviceSearchText(`${code} ${name} ${serialNumber}`);
         if (normalizedKeyword && !searchableText.includes(normalizedKeyword)) return;
-        items.push({ id, projectId, code, name, serialNumber, isActive: true });
+        items.push({ id, projectId, code, name, serialNumber, isActive: true, supportEndAt: this.optionalText(device.SupportEndAt) });
       });
     }
 
@@ -361,6 +362,7 @@ export class SharePointTicketCatalogGateway
     name?: string;
     serialNumber: string;
     isActive: boolean;
+    supportEndAt?: string;
   }[]> {
     const normalized = serialPrefix.trim().toUpperCase();
     if (normalized.length < 3) return [];
@@ -369,7 +371,7 @@ export class SharePointTicketCatalogGateway
     let devices: readonly IDeviceRow[];
     try {
       const page = await this.getItems<IDeviceRow>(deviceList, {
-        select: ["Id", "DeviceCode", "DeviceName", "SerialNumberNormalized", "Status"],
+        select: ["Id", "DeviceCode", "DeviceName", "SerialNumberNormalized", "Status", "SupportEndAt"],
         // SharePoint REST uses substringof (OData v3).  This deliberately searches
         // the complete normalized serial so users can find a device by characters
         // in the middle or at the end, not only by its prefix.
@@ -392,7 +394,7 @@ export class SharePointTicketCatalogGateway
       });
       const upperBound = this.serialPrefixUpperBound(normalized).replace(/'/g, "''");
       const page = await this.getItems<IDeviceRow>(deviceList, {
-        select: ["Id", "DeviceCode", "DeviceName", "SerialNumberNormalized", "Status"],
+        select: ["Id", "DeviceCode", "DeviceName", "SerialNumberNormalized", "Status", "SupportEndAt"],
         filter: `SerialNumberNormalized ge '${escaped}' and SerialNumberNormalized lt '${upperBound}'`,
         top: 20,
         orderBy: [{ field: "SerialNumberNormalized", ascending: true }],
@@ -408,6 +410,7 @@ export class SharePointTicketCatalogGateway
         name: this.optionalText(item.DeviceName),
         serialNumber: this.requiredText(item.SerialNumberNormalized, "SerialNumberNormalized"),
         isActive: true,
+        supportEndAt: this.optionalText(item.SupportEndAt),
       }))
       // Keep an exact serial at the top of the picker while still returning
       // contains matches for characters in the middle or at the end.
@@ -442,6 +445,7 @@ export class SharePointTicketCatalogGateway
     code: string;
     name?: string;
     serialNumber: string;
+    supportEndAt?: string;
     projects?: readonly {
       id: number;
       customerId: number;
@@ -458,7 +462,7 @@ export class SharePointTicketCatalogGateway
     let devices: IDeviceRow[];
     try {
       devices = await this.getAllItems<IDeviceRow>(deviceList, {
-        select: ["Id", "DeviceCode", "DeviceName", "SerialNumberNormalized", "Status"],
+        select: ["Id", "DeviceCode", "DeviceName", "SerialNumberNormalized", "Status", "SupportEndAt"],
         // Keep the server filter to the selective indexed serial only. Combining it
         // with Status can still be throttled on large lists; status is checked below.
         filter: `SerialNumberNormalized eq '${escaped}'`,
@@ -541,6 +545,7 @@ export class SharePointTicketCatalogGateway
       code: this.requiredText(device.DeviceCode, "DeviceCode"),
       name: this.optionalText(device.DeviceName),
       serialNumber: this.requiredText(device.SerialNumberNormalized, "SerialNumberNormalized"),
+      supportEndAt: this.optionalText(device.SupportEndAt),
       projects: eligibleProjects.map((project) => ({
         id: this.requiredId(project.Id, "Project"),
         customerId: this.requiredLookupId(project.CustomerId, project.CustomerIdId, "Project.CustomerId"),

@@ -721,7 +721,7 @@ export const RmaListPageContent: React.FC<IRmaListPageContentProps> = ({ actor, 
               {vm.isEmpty && <PageState kind="empty" message="Chưa có hồ sơ RMA phù hợp." />}
             </div>
 
-            <div style={{ marginTop: 16 }}>
+            <div className={styles.paginationWrapper}>
               <PaginationControls
                 mode="cursor"
                 currentPage={vm.currentPage}

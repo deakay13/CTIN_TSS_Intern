@@ -20,7 +20,7 @@ import {
   slaWarningMilestoneLabel,
   slaWarningRecipientTargetLabel,
 } from "../SlaUiLabels";
-import { SlaMobileCardList } from "../layout/SlaMobileCardList";
+import { SlaMobileCardList, SlaStatusDotBadge, type SlaStatusDotTone } from "../layout/SlaMobileCardList";
 import styles from "../../styles/SlaManagementPage.module.scss";
 
 const previewStatusLabel = (status: SlaNotificationPreviewItemStatus): string => ({
@@ -29,8 +29,8 @@ const previewStatusLabel = (status: SlaNotificationPreviewItemStatus): string =>
   Blocked: "Chưa thể gửi",
 }[status]);
 
-const previewStatusTone = (status: SlaNotificationPreviewItemStatus): string =>
-  status === "Blocked" ? "Breached" : status === "Existing" ? "OnTrack" : "NotStarted";
+const previewStatusTone = (status: SlaNotificationPreviewItemStatus): SlaStatusDotTone =>
+  status === "Blocked" ? "danger" : status === "Existing" ? "success" : "neutral";
 
 const identityLabel = (identity: { email: string; displayName?: string }): string =>
   identity.displayName ? `${identity.displayName} (${identity.email})` : identity.email;
@@ -224,9 +224,10 @@ export const SlaNotificationPreviewModal: React.FC<ISlaNotificationPreviewModalP
     key: item.idempotencyKey,
     title: item.ticketCode,
     status: (
-      <span className={styles.statusPill} data-status={previewStatusTone(item.status)}>
-        {previewStatusLabel(item.status)}
-      </span>
+      <SlaStatusDotBadge
+        label={previewStatusLabel(item.status)}
+        tone={previewStatusTone(item.status)}
+      />
     ),
     actions: (
       <CustomCheckbox

@@ -828,6 +828,7 @@ describe("TicketForm", () => {
             projectName: "Dự án kiểm thử CTIN",
             deviceName: "SFP GE module - ONS Family",
             serialNumber: "AGM1903J0CX",
+            vendorSupportEndAt: "2027-08-18T00:00:00.000Z",
             slaName: "VNPT-CRITICAL",
             firstResponseTarget: "Hạn 17:29:03 23/8/2026",
             resolutionTarget: "Hạn 18:00:00 7/10/2026",
@@ -858,6 +859,8 @@ describe("TicketForm", () => {
       expect(json).toContain("Cam kết SLA & Điều phối");
       expect(json).toContain("VNPT-CRITICAL");
       expect(json).toContain("Đang hoạt động");
+      expect(json).toContain("Hạn hỗ trợ hãng");
+      expect(json).not.toContain("Hạn hỗ trợ hãng:");
       expect(json).toContain("Chưa khớp tiêu chí tự động cụ thể. Đề xuất Đội mặc định để quản trị viên điều phối thủ công.");
     });
 

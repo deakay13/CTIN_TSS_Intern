@@ -12,17 +12,14 @@ export const AssetActionButtons: React.FC<IAssetActionButtonsProps> = ({
   hasManageRole,
   onAddClick,
 }) => {
-  if (isMobile) return null;
   if (!hasManageRole) return null;
 
   return (
-    <>
-      <ActionButton
-        variant="full"
-        iconName="Add"
-        label="Thêm thiết bị mới"
-        onClick={onAddClick}
-      />
-    </>
+    <ActionButton
+      variant="full"
+      iconName="Add"
+      label={isMobile ? "Thêm mới" : "Thêm thiết bị mới"}
+      onClick={onAddClick}
+    />
   );
 };

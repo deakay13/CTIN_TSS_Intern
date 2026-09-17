@@ -24,7 +24,7 @@ import {
 } from "../SlaUiLabels";
 import { SlaWarningFlow } from "../forms";
 import { SlaMetricStrip } from "../layout/SlaMetricStrip";
-import { SlaMobileCardList } from "../layout/SlaMobileCardList";
+import { SlaMobileCardList, SlaStatusDotBadge } from "../layout/SlaMobileCardList";
 import { SlaOverflowActions } from "../SlaOverflowActions";
 import { SlaWarningImportModal } from "../import/SlaExcelImportModal";
 import styles from "../../styles/SlaManagementPage.module.scss";
@@ -267,8 +267,21 @@ export const SlaWarningsSection: React.FC<{
               key: String(warning.id),
               title: vm.policies.find((item) => item.id === warning.slaDefinitionId)?.code || String(warning.slaDefinitionId),
               subtitle: slaWarningMilestoneLabel(warning.milestone),
-              status: <span className={styles.statusBadge} data-status={status}>{slaCatalogStatusLabel(status)}</span>,
-              actions: vm.canManageNotifications ? <SlaOverflowActions ariaLabel="Thao tác với chính sách cảnh báo" actions={[{ key: "edit", text: "Chỉnh sửa", iconName: "Edit", onClick: () => { setSeed(warning); setFormOpen(true); } }]} /> : <span title="Bạn chỉ có quyền xem">Chỉ xem</span>,
+              status: (
+                <SlaStatusDotBadge
+                  label={slaCatalogStatusLabel(status)}
+                  tone={warning.isActive ? "success" : "danger"}
+                />
+              ),
+              footerActions: vm.canManageNotifications ? [
+                {
+                  key: "edit",
+                  label: "Chỉnh sửa",
+                  iconName: "Edit",
+                  isPrimary: true,
+                  onClick: () => { setSeed(warning); setFormOpen(true); },
+                },
+              ] : undefined,
               fields: [
                 { label: "Ngưỡng cảnh báo", value: formatSlaThreshold(warning.thresholdMinutes) },
                 { label: "Hành động", value: slaWarningActionLabel(warning.action) },

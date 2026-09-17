@@ -28,10 +28,17 @@ import type { SlaAdministrationVM } from "../SlaAdministrationUiTypes";
 import { slaCatalogStatusLabel } from "../SlaUiLabels";
 import { SlaDefinitionFlow } from "../forms";
 import { SlaMetricStrip } from "../layout/SlaMetricStrip";
-import { SlaMobileCardList } from "../layout/SlaMobileCardList";
+import { SlaMobileCardList, SlaStatusDotBadge, type SlaStatusDotTone } from "../layout/SlaMobileCardList";
 import { SlaOverflowActions } from "../SlaOverflowActions";
 import { SlaDefinitionImportModal } from "../import/SlaExcelImportModal";
 import styles from "../../styles/SlaManagementPage.module.scss";
+
+const getPolicyStatusTone = (status: string): SlaStatusDotTone => {
+  if (status === "Published") return "success";
+  if (status === "Retired" || status === "Archived") return "danger";
+  if (status === "Review") return "warning";
+  return "neutral";
+};
 
 const formatMinutes = (value?: number): string =>
   typeof value === "number" && Number.isFinite(value) && value > 0
@@ -372,19 +379,26 @@ export const SlaDefinitionsSection: React.FC<{
             title: policy.code,
             subtitle: formatSlaInstant(policy.effectiveFrom),
             status: (
-              <span className={styles.statusBadge} data-status={policy.status}>
-                {slaCatalogStatusLabel(policy.status)}
-              </span>
-            ),
-            actions: (
-              <SlaOverflowActions
-                ariaLabel={`Thao tác với ${policy.code}`}
-                actions={[
-                  { key: "history", text: "Xem lịch sử phiên bản", iconName: "History", onClick: () => { void vm.openPolicyHistory(policy); } },
-                  ...(vm.canManageCatalog && policy.status !== "Archived" ? [{ key: "update", text: "Cập nhật", iconName: "Edit", onClick: () => { setSeed(policy); setFormOpen(true); } }] : []),
-                ]}
+              <SlaStatusDotBadge
+                label={slaCatalogStatusLabel(policy.status)}
+                tone={getPolicyStatusTone(policy.status)}
               />
             ),
+            footerActions: [
+              {
+                key: "history",
+                label: "Xem lịch sử",
+                iconName: "History",
+                onClick: () => { void vm.openPolicyHistory(policy); },
+              },
+              ...(vm.canManageCatalog && policy.status !== "Archived" ? [{
+                key: "update",
+                label: "Cập nhật",
+                iconName: "Edit",
+                isPrimary: true,
+                onClick: () => { setSeed(policy); setFormOpen(true); },
+              }] : []),
+            ],
             fields: [
               { label: "Lịch chính sách", value: vm.calendars.find((item) => item.id === policy.businessCalendarId)?.name || "-" },
               { label: "Mức độ sự cố", value: policy.severity || "-" },

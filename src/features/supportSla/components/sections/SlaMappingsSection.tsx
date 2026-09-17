@@ -26,7 +26,7 @@ import type { SlaAdministrationVM } from "../SlaAdministrationUiTypes";
 import { SlaMappingFlow } from "../forms";
 import { slaSeverityLabel } from "../SlaUiLabels";
 import { SlaMetricStrip } from "../layout/SlaMetricStrip";
-import { SlaMobileCardList } from "../layout/SlaMobileCardList";
+import { SlaMobileCardList, SlaStatusDotBadge, type SlaStatusDotTone } from "../layout/SlaMobileCardList";
 import { SlaOverflowActions } from "../SlaOverflowActions";
 import styles from "../../styles/SlaManagementPage.module.scss";
 
@@ -42,6 +42,13 @@ const LINK_STATUS_LABELS: Record<SlaProjectLinkStatus, string> = {
   Expired: "Hết hạn",
   NotStarted: "Chưa hiệu lực",
   ConfigurationError: "Lỗi cấu hình",
+};
+
+const getLinkStatusTone = (status: SlaProjectLinkStatus): SlaStatusDotTone => {
+  if (status === "Active") return "success";
+  if (status === "Expired" || status === "ConfigurationError") return "danger";
+  if (status === "NotStarted") return "info";
+  return "neutral";
 };
 
 export const SlaMappingsSection: React.FC<{
@@ -311,26 +318,38 @@ export const SlaMappingsSection: React.FC<{
           />
         </div>}
         {isCompactViewport && <SlaMobileCardList
-          cards={mappingPagination.paginatedItems.map((mapping) => ({
-            key: String(mapping.id),
-            title: formatProjectName(projectLabel(mapping.projectId)),
-            subtitle: slaSeverityLabel(mapping.severity),
-            status: renderStatus(mapping),
-            actions: vm.canManageMapping ? (
-              <SlaOverflowActions
-                ariaLabel={`Thao tác với liên kết ${mapping.projectId}`}
-                actions={[{ key: "edit", text: "Chỉnh sửa", iconName: "Edit", onClick: () => { setSeed(mapping); setFormOpen(true); } }]}
-              />
-            ) : <span title="Bạn chỉ có quyền xem">Chỉ xem</span>,
-            fields: [
-              { label: "Mức độ", value: slaSeverityLabel(mapping.severity) },
-              { label: "Áp dụng SLA", value: vm.policies.find((item) => item.id === mapping.slaDefinitionId)?.code || "Không tìm thấy SLA" },
-              { label: "Mức độ ưu tiên dự án", value: String(mapping.priority) },
-              { label: "Hiệu lực từ", value: mapping.effectiveFrom },
-              { label: "Hiệu lực đến", value: getEffectiveTo(mapping) || "Không giới hạn" },
-            ],
-            item: mapping,
-          }))}
+          cards={mappingPagination.paginatedItems.map((mapping) => {
+            const projection = projectionByMappingId.get(mapping.id);
+            const status = projection?.status || "ConfigurationError";
+            return {
+              key: String(mapping.id),
+              title: formatProjectName(projectLabel(mapping.projectId)),
+              subtitle: slaSeverityLabel(mapping.severity),
+              status: (
+                <SlaStatusDotBadge
+                  label={LINK_STATUS_LABELS[status]}
+                  tone={getLinkStatusTone(status)}
+                />
+              ),
+              footerActions: vm.canManageMapping ? [
+                {
+                  key: "edit",
+                  label: "Chỉnh sửa",
+                  iconName: "Edit",
+                  isPrimary: true,
+                  onClick: () => { setSeed(mapping); setFormOpen(true); },
+                },
+              ] : undefined,
+              fields: [
+                { label: "Mức độ", value: slaSeverityLabel(mapping.severity) },
+                { label: "Áp dụng SLA", value: vm.policies.find((item) => item.id === mapping.slaDefinitionId)?.code || "Không tìm thấy SLA" },
+                { label: "Mức độ ưu tiên dự án", value: String(mapping.priority) },
+                { label: "Hiệu lực từ", value: mapping.effectiveFrom },
+                { label: "Hiệu lực đến", value: getEffectiveTo(mapping) || "Không giới hạn" },
+              ],
+              item: mapping,
+            };
+          })}
         />}
         <PaginationControls
           className={styles.catalogPagination}
