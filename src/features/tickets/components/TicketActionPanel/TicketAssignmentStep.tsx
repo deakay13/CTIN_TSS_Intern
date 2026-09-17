@@ -151,7 +151,7 @@ export const TicketAssignmentStep: React.FC<ITicketAssignmentStepProps> = (props
           {isOutOfScope && (
             <div className={styles.fullWidth}>
               <InlineAlert type="info"
-                message="Phiếu ngoài phạm vi vẫn cần chọn Lĩnh vực để tìm nhân sự phù hợp. Việc phân bổ không thay đổi phạm vi hoặc SLA." />
+                message="Phiếu ngoài phạm vi vẫn cần chọn Lĩnh vực để tìm nhân sự phù hợp. Khi phân bổ thành công, phiếu bắt đầu xử lý và ghi nhận phản hồi đầu tiên." />
             </div>
           )}
           <div className={styles.fullWidth}>
@@ -417,6 +417,9 @@ export const TicketAssignmentStep: React.FC<ITicketAssignmentStepProps> = (props
       {isConfirmOpen && (
         <Modal isOpen onClose={() => setIsConfirmOpen(false)} title="Xác nhận phân bổ nhân sự" size="medium">
           <div style={{ padding: "8px 4px" }}>
+            <InlineAlert type="info" message={(ticket.status as string) === "InProgress"
+              ? "Phiếu tiếp tục ở trạng thái Đang xử lý. Mốc phản hồi đầu tiên được giữ nguyên."
+              : "Phân bổ thành công sẽ bắt đầu xử lý phiếu và ghi nhận phản hồi đầu tiên nếu chưa có."} />
             <dl className={styles.confirmDetails}>
               <div className={styles.confirmRow}><dt>Mã phiếu:</dt><dd>{ticket.ticketNumber || `#${ticket.id}`}</dd></div>
               <div className={styles.confirmRow}><dt>Phạm vi định tuyến:</dt><dd>{selectedScopeLabel}</dd></div>

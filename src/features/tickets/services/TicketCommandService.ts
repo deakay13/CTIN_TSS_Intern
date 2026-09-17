@@ -79,6 +79,14 @@ export class TicketCommandService implements ITicketCommandService {
       this.notifications,
       (ticketId, type, command, previous, next, content) => this.appendActivity(ticketId, type, command, previous, next, content),
     );
+    this.slaTransitionCoordinator = new TicketSlaTransitionCoordinator({
+      store: this.store,
+      sla: this.sla,
+      appendActivity: (ticketId, type, command, previous, next, content, durationMinutes, linksJson, idempotencyKey, persistenceState) =>
+        this.appendActivity(ticketId, type, command, previous, next, content, durationMinutes, linksJson, idempotencyKey, persistenceState),
+      canPerform: (action, actor, ticket) => this.isActionAllowed(actor, ticket, action),
+      notifyAssignment: (ticketId, actorId) => this.postCommitEffects.notify(ticketId, "Assigned", actorId),
+    });
     this.assignmentCoordinator = new TicketAssignmentCoordinator(
       this.store,
       this.access,
@@ -87,14 +95,8 @@ export class TicketCommandService implements ITicketCommandService {
       (ticketId, type, command, previous, next, content, durationMinutes, linksJson, idempotencyKey, persistenceState) =>
         this.appendActivity(ticketId, type, command, previous, next, content, durationMinutes, linksJson, idempotencyKey, persistenceState),
       nextTicketVersion,
+      this.slaTransitionCoordinator,
     );
-    this.slaTransitionCoordinator = new TicketSlaTransitionCoordinator({
-      store: this.store,
-      sla: this.sla,
-      appendActivity: (ticketId, type, command, previous, next, content, durationMinutes, linksJson, idempotencyKey, persistenceState) =>
-        this.appendActivity(ticketId, type, command, previous, next, content, durationMinutes, linksJson, idempotencyKey, persistenceState),
-      canPerform: (action, actor, ticket) => this.isActionAllowed(actor, ticket, action),
-    });
   }
 
   private readonly routing?: ITicketRoutingGateway;

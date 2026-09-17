@@ -184,6 +184,45 @@ describe("SlaTicketGatewayAdapter", () => {
     );
   });
 
+  it("validates the persisted SLA event before the Ticket-owned actual is written", async () => {
+    const before = aggregate();
+    const occurredAt = new Date("2026-08-12T14:00:00.081Z");
+    const persisted: ITicketSlaAggregate = {
+      ...before,
+      snapshot: {
+        ...before.snapshot,
+        actuals: { responseMinutesActual: 1 },
+      },
+      events: [{
+        id: 1,
+        eventKey: "839:FIRST_RESPONSE_RECORDED:response:1.0",
+        ticketSlaId: 769,
+        ticketId: 839,
+        ticketCode: "TSS-202608-0013",
+        projectId: 7,
+        type: "FIRST_RESPONSE_RECORDED",
+        occurredAt: new Date("2026-08-12T14:00:00.000Z"),
+        actor: "TKT",
+        state: "OnTrack",
+      }],
+    };
+    const integration = {
+      recordFirstResponse: jest.fn(async () => ({ ...before })),
+    };
+    const loadByTicketId = jest.fn()
+      .mockResolvedValueOnce(before)
+      .mockResolvedValueOnce(persisted);
+    const gateway = new SlaTicketGatewayAdapter(
+      {} as any,
+      integration as any,
+      { loadByTicketId },
+    );
+
+    await expect(gateway.signalMilestone(839, "FirstResponse", occurredAt, "assignment:839:1", "corr-1"))
+      .resolves.toBeUndefined();
+    expect(loadByTicketId).toHaveBeenCalledTimes(2);
+  });
+
   it("rechecks the SharePoint action and project scope before pausing", async () => {
     const persisted: ITicketSlaAggregate[] = [];
     const isResourceAllowed = jest.fn(() => false);

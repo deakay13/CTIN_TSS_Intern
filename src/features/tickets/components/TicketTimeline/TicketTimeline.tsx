@@ -178,7 +178,7 @@ const pendingActivityMessage = (event: ITicketEvent): string | undefined => {
     return "Attachment đang chờ hoàn tất.";
   }
   if (event.activityType === "Assign" || event.type === "Assigned") {
-    return "Phân công đang chờ đồng bộ người tham gia.";
+    return "Phân công đang chờ đồng bộ người tham gia. SLA hoặc trạng thái phiếu cũng chưa hoàn tất đồng bộ.";
   }
   return "Hoạt động đang chờ hoàn tất đồng bộ.";
 };

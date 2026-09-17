@@ -7,6 +7,7 @@ import {
   ENV_TSS_CUSTOMERS_LIST_TITLE,
 } from "@config/EnvConfig";
 import ListRepository from "@core/repositories/ListRepository";
+import { fetchWithRetryAndTimeout } from "@core/helper/httpHelper";
 import {
   TICKET_SEVERITIES,
   type TicketSeverity,
@@ -74,7 +75,7 @@ export interface ISlaTicketReader {
     },
   ): Promise<void>;
   /** Runtime adapter used when an approved SLA pause changes Ticket workflow state. */
-  updateStatus?(ticketId: number, status: "Waiting" | "InProgress", waitingReason?: string): Promise<void>;
+  updateStatus?(ticketId: number, status: "Waiting" | "InProgress", waitingReason?: string, expectedStatus?: string): Promise<void>;
 }
 
 const FIELDS = {
@@ -192,11 +193,28 @@ implements ISlaTicketReader {
     ticketId: number,
     status: "Waiting" | "InProgress",
     waitingReason?: string,
+    expectedStatus?: string,
   ): Promise<void> {
-    await this.updateItem(this.listTitle(), ticketId, {
-      [FIELDS.status]: status,
-      WaitingReason: status === "Waiting" ? waitingReason : undefined,
-    });
+    const item = await this.getItemById<Record<string, unknown>>(this.listTitle(), ticketId, { select: ["Id", FIELDS.status] });
+    const sourceStatus = status === "Waiting" ? "InProgress" : "Waiting";
+    if (!item || item[FIELDS.status] !== (expectedStatus || sourceStatus) || item[FIELDS.status] !== sourceStatus) {
+      throw new Error("ConcurrencyConflict: Ticket không còn ở trạng thái cho phép đồng bộ tạm dừng SLA.");
+    }
+    const metadata = item.__metadata as { etag?: string } | undefined;
+    const etag = metadata?.etag || item["@odata.etag"] || item["odata.etag"];
+    if (typeof etag !== "string" || !etag || etag === "*") throw new Error("Ticket ETag is required for SLA status synchronization.");
+    const entityType = await this.ensureListItemEntityType(this.listTitle());
+    const response = await fetchWithRetryAndTimeout(this.context.spHttpClient,
+      this.buildListItemEndpoint(this.listTitle(), ticketId), "POST", {
+        headers: {
+          Accept: "application/json;odata=verbose", "Content-Type": "application/json;odata=verbose",
+          "OData-Version": "3.0", "IF-MATCH": etag, "X-HTTP-Method": "MERGE",
+        },
+        body: JSON.stringify({ __metadata: { type: entityType }, [FIELDS.status]: status,
+          WaitingReason: status === "Waiting" ? waitingReason : null }),
+      });
+    if (response.status === 412) throw new Error("ConcurrencyConflict: Ticket đã thay đổi trong khi đồng bộ SLA.");
+    if (!response.ok) throw new Error(`SLA Ticket status update failed (${response.status}).`);
   }
 
   private async map(

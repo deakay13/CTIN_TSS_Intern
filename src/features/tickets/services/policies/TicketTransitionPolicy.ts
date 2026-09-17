@@ -2,7 +2,7 @@ import type { TktStatus, TktWaitingReason } from "../../contracts/ITicketContrac
 
 const TRANSITIONS: Record<TktStatus, readonly TktStatus[]> = {
   New: ["Triage", "Cancelled"],
-  Triage: ["Assigned", "Cancelled"],
+  Triage: ["Assigned", "InProgress", "Cancelled"],
   Assigned: ["InProgress", "Cancelled"],
   InProgress: ["Waiting", "Resolved", "Cancelled"],
   Waiting: ["InProgress", "Cancelled"],

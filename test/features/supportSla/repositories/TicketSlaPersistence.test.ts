@@ -138,6 +138,26 @@ describe("Ticket SLA SharePoint persistence", () => {
     }));
   });
 
+  it("restores a milestone event type from SharePoint rich-text numeric entities", async () => {
+    const repository = new TicketSlaEventRepository({} as never);
+    jest.spyOn(repository, "getAllItems").mockResolvedValue([{
+      Id: 128,
+      Title: "99:FIRST_RESPONSE_RECORDED:response:2.0",
+      TicketId: { Id: 99, TicketCode: "TSS-99" },
+      TicketSLAId: { Id: 44, Title: "TSS-99" },
+      EventType: "MET",
+      IdempotencyKey: "99:FIRST_RESPONSE_RECORDED:response:2.0",
+      OccurredAt: "2026-08-12T14:00:00Z",
+      PreviousValueJson: "<div class=\"ExternalClass\">&#123;&quot;state&quot;&#58;&quot;OnTrack&quot;&#125;</div>",
+      NewValueJson: "<div class=\"ExternalClass\">&#123;&quot;event&quot;&#58;&#123;&quot;type&quot;&#58;&quot;FIRST_RESPONSE_RECORDED&quot;&#44;&quot;actor&quot;&#58;&quot;TKT&quot;&#125;&#125;</div>",
+      Created: "2026-08-12T14:00:01Z",
+    }] as any);
+
+    const [event] = await repository.getByTicketSlaId(44, 99);
+
+    expect(event.type).toBe("FIRST_RESPONSE_RECORDED");
+  });
+
   it("rejects invalid lookup IDs before issuing a SharePoint query", async () => {
     const repository = new TicketSlaEventRepository({} as never);
     const getAllItems = jest.spyOn(repository, "getAllItems");
