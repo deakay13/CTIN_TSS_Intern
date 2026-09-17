@@ -13,6 +13,7 @@ import type {
   ITicketAssignmentEligibilityDecision,
   ITicketAssignmentEligibilityGateway,
   ITicketRoutingGateway,
+  ITicketRoutingRecommendation,
 } from "../../contracts/ITicketDependencyGateways";
 
 interface ITeamRow { Id?: unknown; IsActive?: unknown; }
@@ -38,17 +39,34 @@ implements ITicketAssignmentEligibilityGateway {
     readonly routingSpecializationKey?: string;
     readonly routingTechnologyKey?: string;
   }): Promise<ITicketAssignmentEligibilityDecision> {
-    const teams = await this.getItems<ITeamRow>(this.list(ENV_TSS_SUPPORT_TEAMS_LIST_TITLE, "TSS_SUPPORT_TEAMS_LIST_TITLE"), {
-      select: ["Id", "IsActive"], filter: `Id eq ${input.teamId} and IsActive eq 1`, top: 2,
-    });
+    const hasRoutingContext = Boolean(input.routingRegion && input.routingDomainKey);
+
+    // These reads/checks are independent of each other, so fetch them concurrently
+    // instead of one SharePoint round-trip at a time.
+    const [teams, members, activeEmployees, capabilityDecision, recommendation] = await Promise.all([
+      this.getItems<ITeamRow>(this.list(ENV_TSS_SUPPORT_TEAMS_LIST_TITLE, "TSS_SUPPORT_TEAMS_LIST_TITLE"), {
+        select: ["Id", "IsActive"], filter: `Id eq ${input.teamId} and IsActive eq 1`, top: 2,
+      }),
+      this.getAllItems<IMemberRow>(this.list(ENV_TSS_TEAM_MEMBERS_LIST_TITLE, "TSS_TEAM_MEMBERS_LIST_TITLE"), {
+        select: ["EmployeeId/EMail"], expand: ["EmployeeId"], filter: `TeamIdId eq ${input.teamId}`, top: 200,
+      }),
+      this.getAllItems<IEmployeeRow>(this.list(ENV_TSS_EMPLOYEES_LIST_TITLE, "TSS_EMPLOYEES_LIST_TITLE"), {
+        select: ["Email", "IsTssActive"], filter: "IsTssActive eq 1", top: 200,
+      }),
+      validateAssignmentCapability(this.routingGateway, input),
+      hasRoutingContext && this.routingGateway
+        ? this.routingGateway.suggestTeam({
+          region: input.routingRegion,
+          projectKey: input.routingProjectKey,
+          domainKey: input.routingDomainKey,
+          specializationKey: input.routingSpecializationKey,
+          technologyKey: input.routingTechnologyKey,
+        })
+        : Promise.resolve<ITicketRoutingRecommendation | undefined>(undefined),
+    ]);
+
     if (teams.items.length !== 1) return { allowed: false, reason: "Assigned Team is inactive or unavailable." };
 
-    const members = await this.getAllItems<IMemberRow>(this.list(ENV_TSS_TEAM_MEMBERS_LIST_TITLE, "TSS_TEAM_MEMBERS_LIST_TITLE"), {
-      select: ["EmployeeId/EMail"], expand: ["EmployeeId"], filter: `TeamIdId eq ${input.teamId}`, top: 200,
-    });
-    const activeEmployees = await this.getAllItems<IEmployeeRow>(this.list(ENV_TSS_EMPLOYEES_LIST_TITLE, "TSS_EMPLOYEES_LIST_TITLE"), {
-      select: ["Email", "IsTssActive"], filter: "IsTssActive eq 1", top: 200,
-    });
     const active = new Set(activeEmployees
       .filter((employee) => employee.IsTssActive === true)
       .map((employee) => this.email(employee.Email))
@@ -61,20 +79,11 @@ implements ITicketAssignmentEligibilityGateway {
     const invalid = requested.find((email) => !eligible.has(email));
     if (invalid) return { allowed: false, reason: `Assignment user '${invalid}' is not an active member of the selected Team.` };
 
-    const capabilityDecision = await validateAssignmentCapability(this.routingGateway, input);
     if (capabilityDecision) return capabilityDecision;
-    const hasRoutingContext = Boolean(input.routingRegion && input.routingDomainKey);
     if (hasRoutingContext) {
-      if (!this.routingGateway) {
+      if (!this.routingGateway || !recommendation) {
         return { allowed: false, reason: "Nguồn định tuyến để kiểm tra Chuyên môn Ticket chưa được cấu hình." };
       }
-      const recommendation = await this.routingGateway.suggestTeam({
-        region: input.routingRegion,
-        projectKey: input.routingProjectKey,
-        domainKey: input.routingDomainKey,
-        specializationKey: input.routingSpecializationKey,
-        technologyKey: input.routingTechnologyKey,
-      });
       if (recommendation.requiresManualDispatch) return { allowed: false, reason: recommendation.conflictReason || "Chưa xác minh được năng lực theo tiêu chí đã chọn." };
       const match = recommendation.rankedTeams.find((team) => team.teamId === input.teamId);
       if (!match || !match.eligibleMemberIds?.length) {
