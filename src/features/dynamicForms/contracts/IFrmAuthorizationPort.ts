@@ -10,6 +10,7 @@ export interface IFrmAuthorizationScopeReference {
 }
 
 export interface IFrmRuntimeAuthorizationContext {
+  authorizationScope?: IFrmAuthorizationScopeReference;
   customerKey?: string;
   projectKey?: string;
   ticketTypeKey?: string;

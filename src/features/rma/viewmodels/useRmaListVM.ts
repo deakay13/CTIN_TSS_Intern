@@ -1,5 +1,6 @@
 import * as React from "react";
 
+import { useDebounce } from "@core/hooks";
 import type { IRmaActor } from "../domain/RmaCommands";
 import type { IRmaCaseListItem, IRmaListQuery, RmaOutcome, RmaStatus } from "../domain/RmaTypes";
 import { getRmaSubmittedDays, type IRmaOperationalSummary } from "../policies/RmaOperationalSummaryPolicy";
@@ -117,15 +118,14 @@ export const useRmaListVM = ({ actor, service, pageSize: initialPageSize = 50, s
     void loadSummary();
   }, [loadSummary]);
 
+  const debouncedKeyword = useDebounce(filters.keyword, searchDelayMs);
+
   React.useEffect(() => {
-    if (filters.keyword === appliedFilters.keyword) return undefined;
-    const timer = setTimeout(() => {
-      setAppliedFilters((current) => ({ ...current, keyword: filters.keyword }));
-      setCursorHistory([undefined]);
-      setCursorIndex(0);
-    }, searchDelayMs);
-    return () => clearTimeout(timer);
-  }, [appliedFilters.keyword, filters.keyword, searchDelayMs]);
+    if (debouncedKeyword === appliedFilters.keyword) return;
+    setAppliedFilters((current) => ({ ...current, keyword: debouncedKeyword }));
+    setCursorHistory([undefined]);
+    setCursorIndex(0);
+  }, [appliedFilters.keyword, debouncedKeyword]);
 
   const setFilter = React.useCallback(<K extends keyof IRmaListFilters>(field: K, value: IRmaListFilters[K]): void => {
     setFilters((current) => ({ ...current, [field]: value }));

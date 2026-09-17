@@ -170,6 +170,20 @@ export interface IUpdateTicketResolutionContentCommand extends ITicketCommandMet
   readonly ticketId: number;
 }
 
+export interface IUpdateTicketMetadataCommand extends ITicketCommandMeta {
+  readonly ticketId: number;
+  readonly summary: string;
+  readonly description: string;
+  readonly requesterName?: string;
+  readonly requesterEmail?: string;
+  readonly source?: string;
+  readonly customerId?: number;
+  readonly projectId?: number;
+  readonly deviceId?: number;
+  readonly serialNumber?: string;
+  readonly reason: string;
+}
+
 export interface IResolveTicketCommand extends ITicketCommandMeta, ITicketResolutionContent {
   readonly ticketId: number;
   readonly resolution: string;
@@ -431,6 +445,7 @@ export interface ITicketCommandService {
   reconcilePendingSla(command: IReconcilePendingSlaCommand): Promise<ITicketCommandResult<ITicketReadModel>>;
   assign(command: IAssignTicketCommand): Promise<ITicketCommandResult<ITicketReadModel>>;
   updateResolutionContent(command: IUpdateTicketResolutionContentCommand): Promise<ITicketCommandResult<ITicketReadModel>>;
+  updateMetadata(command: IUpdateTicketMetadataCommand): Promise<ITicketCommandResult<ITicketReadModel>>;
   resolve(command: IResolveTicketCommand): Promise<ITicketCommandResult<ITicketReadModel>>;
   approveResolution(command: IApprovalCommand): Promise<ITicketCommandResult<ITicketReadModel>>;
   rejectResolution(command: IApprovalCommand): Promise<ITicketCommandResult<ITicketReadModel>>;

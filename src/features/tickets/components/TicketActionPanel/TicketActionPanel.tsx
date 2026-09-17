@@ -34,6 +34,7 @@ import { TicketWorklogForm } from "./TicketWorklogForm";
 import { TicketMilestoneForm, type TicketManualMilestone } from "./TicketMilestoneForm";
 import { TicketResolutionContentForm } from "./TicketResolutionContentForm";
 import { TicketScopeCorrectionForm, type ITicketScopeCorrectionValues } from "./TicketScopeCorrectionForm";
+import { TicketMetadataEditForm, type IUpdateTicketMetadataValues } from "./TicketMetadataEditForm";
 import type { ITicketResolutionContent } from "../../contracts/ITicketContracts";
 import styles from "../../styles/TicketActionPanel.module.scss";
 
@@ -59,7 +60,7 @@ const SUCCESS_MESSAGE_TIMEOUT_MS = 3000;
 const ASSIGNMENT_SUCCESS_CLOSE_DELAY_MS = 1500;
 const EMPTY_TEAM_MEMBERS: readonly ITeamMemberWorkload[] = [];
 
-export type TicketActionType = "menu" | "triage" | "assign" | "status" | "resolve" | "resolutionContent" | "correctScope" | "close" | "approve" | "reject" | "reopen" | "cancel" | "escalate" | "worklog" | "milestone";
+export type TicketActionType = "menu" | "triage" | "assign" | "status" | "resolve" | "resolutionContent" | "correctScope" | "editMetadata" | "close" | "approve" | "reject" | "reopen" | "cancel" | "escalate" | "worklog" | "milestone";
 export interface ITicketAssignmentSubmissionResult { readonly warning?: string; }
 
 export interface ITicketActionPanelProps {
@@ -110,6 +111,7 @@ export interface ITicketActionPanelProps {
   onWorklog?(ticketId: number | string, input: ITicketWorklogInput, expectedVersion?: string): Promise<string | void> | string | void;
   onMilestone?(ticketId: number | string, milestone: TicketManualMilestone, expectedVersion?: string): Promise<void> | void;
   onCorrectScope?(ticketId: number | string, values: ITicketScopeCorrectionValues, expectedVersion?: string): Promise<void> | void;
+  onUpdateMetadata?(ticketId: number | string, values: IUpdateTicketMetadataValues, expectedVersion?: string): Promise<void> | void;
   closureFormGateway?: ITicketWorkflowFormGateway;
 }
 
@@ -148,6 +150,7 @@ export const TicketActionPanel: React.FC<ITicketActionPanelProps> = ({
   onWorklog,
   onMilestone,
   onCorrectScope,
+  onUpdateMetadata,
   closureFormGateway,
 }) => {
   const [activeAction, setActiveAction] = React.useState<TicketActionType>(initialAction);
@@ -508,6 +511,7 @@ export const TicketActionPanel: React.FC<ITicketActionPanelProps> = ({
           canUpdateResolutionContent={effectiveCanUpdateResolutionContent}
           canMilestone={effectiveCanMilestone}
           canCorrectScope={Boolean(onCorrectScope) && allows("canCorrectScope")}
+          canEditMetadata={Boolean(onUpdateMetadata) && (ticket.status === "New" || (ticket.status as string) === "Triage" || ticket.status === "Triaged" || ticket.status === "Assigned")}
           onSelectAction={(action) => {
             if (action === "triage") setCurrentWizardStep(1);
             if (action === "assign") setCurrentWizardStep(2);
@@ -606,6 +610,17 @@ export const TicketActionPanel: React.FC<ITicketActionPanelProps> = ({
           onBack={handleBack}
           onError={setError}
           onSubmit={(values, expectedVersion) => onCorrectScope(ticket.id, values, expectedVersion)}
+          onSuccess={(message) => { setSuccessMessage(message); onClose(); }}
+          ticket={ticket}
+        />
+      )}
+
+      {activeAction === "editMetadata" && onUpdateMetadata && (
+        <TicketMetadataEditForm
+          catalogAdapter={catalogAdapter}
+          onBack={handleBack}
+          onError={setError}
+          onSubmit={(values, expectedVersion) => onUpdateMetadata(ticket.id, values, expectedVersion)}
           onSuccess={(message) => { setSuccessMessage(message); onClose(); }}
           ticket={ticket}
         />

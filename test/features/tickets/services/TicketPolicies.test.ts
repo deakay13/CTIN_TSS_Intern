@@ -179,6 +179,22 @@ describe("Tickets - Policies Suite", () => {
       expect(hasTicketActionCapability("status", { status: "Waiting" } as any, { canWait: true })).toBe(false);
     });
 
+    it("allows editMetadata for New, Triage, Triaged, and Assigned statuses while rejecting others", () => {
+      expect(hasTicketActionCapability("editMetadata", { status: "New" } as any, undefined)).toBe(true);
+      expect(hasTicketActionCapability("editMetadata", { status: "Triage" } as any, undefined)).toBe(true);
+      expect(hasTicketActionCapability("editMetadata", { status: "Triaged" } as any, undefined)).toBe(true);
+      expect(hasTicketActionCapability("editMetadata", { status: "Assigned" } as any, undefined)).toBe(true);
+      expect(hasTicketActionCapability("editMetadata", { status: "InProgress" } as any, undefined)).toBe(false);
+      expect(hasTicketActionCapability("editMetadata", { status: "Waiting" } as any, undefined)).toBe(false);
+      expect(hasTicketActionCapability("editMetadata", { status: "PendingCustomer" } as any, undefined)).toBe(false);
+      expect(hasTicketActionCapability("editMetadata", { status: "PendingVendor" } as any, undefined)).toBe(false);
+      expect(hasTicketActionCapability("editMetadata", { status: "PendingChange" } as any, undefined)).toBe(false);
+      expect(hasTicketActionCapability("editMetadata", { status: "PendingApproval" } as any, undefined)).toBe(false);
+      expect(hasTicketActionCapability("editMetadata", { status: "Resolved" } as any, undefined)).toBe(false);
+      expect(hasTicketActionCapability("editMetadata", { status: "Closed" } as any, undefined)).toBe(false);
+      expect(hasTicketActionCapability("editMetadata", { status: "Cancelled" } as any, undefined)).toBe(false);
+    });
+
     it("maps only triage and assignment to catalog modes", () => {
       expect(getTicketActionCatalogMode("triage")).toBe("triage");
       expect(getTicketActionCatalogMode("assign")).toBe("assignment");

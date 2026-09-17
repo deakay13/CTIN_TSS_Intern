@@ -205,6 +205,10 @@ describe("FrmRbacAuthorizationPort", () => {
     expect(port.canAccessScope!("ViewTemplates", { type: "Project", valueKey: "PRJ-02" })).toBe(false);
     expect(port.canAccessRuntimeContext!("UseRuntimeForms", { customerKey: "CUS-01" })).toBe(true);
     expect(port.canAccessRuntimeContext!("UseRuntimeForms", { customerKey: "CUS-02" })).toBe(false);
+    expect(port.canAccessRuntimeContext!("UseRuntimeForms", {
+      authorizationScope: { type: "Default" },
+    })).toBe(true);
+    expect(port.canAccessRuntimeContext!("UseRuntimeForms", {})).toBe(false);
   });
 
   it.each([

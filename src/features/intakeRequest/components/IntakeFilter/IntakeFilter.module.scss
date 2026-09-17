@@ -27,6 +27,11 @@
   flex: 1 1 280px;
   min-width: 220px;
   max-width: 420px;
+
+  :global([class*="searchBox"]) {
+    max-width: 100%;
+    width: 100%;
+  }
 }
 
 .selectCol {
@@ -96,6 +101,7 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
+  flex-wrap: wrap;
   gap: 12px;
   margin-top: 12px;
   padding-top: 10px;
@@ -114,6 +120,7 @@
   font-size: 12px;
   font-weight: 600;
   color: #605e5c;
+  white-space: nowrap;
 }
 
 .chipTag {
@@ -196,26 +203,146 @@
   }
 }
 
-.mobile {
-  padding: 12px;
-
-  .filterToolbar {
-    flex-direction: column;
-    align-items: stretch;
-    gap: 10px;
-  }
-
-  .searchCol,
-  .selectCol,
-  .dateCol {
+@media (min-width: 1025px) and (max-width: 1279px) {
+  .searchCol {
     flex: 1 1 100%;
     width: 100%;
     min-width: 100%;
     max-width: 100%;
   }
 
+  .selectCol {
+    flex: 1 1 100%;
+    width: 100%;
+    min-width: 100%;
+    max-width: 100%;
+  }
+
+  .dateCol {
+    flex: 1 1 calc(50% - 6px);
+    width: calc(50% - 6px);
+    min-width: 130px;
+    max-width: calc(50% - 6px);
+    box-sizing: border-box;
+  }
+
   .secondaryRow {
     flex-direction: column;
-    align-items: flex-start;
+    align-items: stretch;
+    gap: 8px;
+  }
+
+  .toolbarPager {
+    justify-content: center;
+    width: 100%;
+  }
+}
+
+@media (min-width: 769px) and (max-width: 1024px) {
+  .searchCol {
+    flex: 1 1 100%;
+    max-width: 100%;
+  }
+
+  .selectCol {
+    flex: 2 1 180px;
+    min-width: 160px;
+  }
+
+  .dateCol {
+    flex: 1 1 140px;
+    min-width: 130px;
+  }
+}
+
+@media (max-width: 768px) {
+  .filterCard {
+    padding: 12px;
+  }
+
+  .filterToolbar {
+    gap: 10px;
+  }
+
+  .searchCol {
+    flex: 1 1 100%;
+    width: 100%;
+    min-width: 100%;
+    max-width: 100%;
+  }
+
+  .selectCol {
+    flex: 1 1 100%;
+    width: 100%;
+    min-width: 100%;
+    max-width: 100%;
+  }
+
+  .dateCol {
+    flex: 1 1 calc(50% - 5px);
+    width: calc(50% - 5px);
+    min-width: 130px;
+    max-width: calc(50% - 5px);
+    box-sizing: border-box;
+  }
+
+  .secondaryRow {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 8px;
+  }
+
+  .toolbarPager {
+    justify-content: center;
+    width: 100%;
+  }
+}
+
+@media (max-width: 360px) {
+  .dateCol {
+    flex: 1 1 100%;
+    width: 100%;
+    max-width: 100%;
+  }
+}
+
+.mobile {
+  padding: 12px;
+
+  .filterToolbar {
+    gap: 10px;
+  }
+
+  .searchCol {
+    flex: 1 1 100%;
+    width: 100%;
+    min-width: 100%;
+    max-width: 100%;
+  }
+
+  .selectCol {
+    flex: 1 1 100%;
+    width: 100%;
+    min-width: 100%;
+    max-width: 100%;
+  }
+
+  .dateCol {
+    flex: 1 1 calc(50% - 5px);
+    width: calc(50% - 5px);
+    min-width: 130px;
+    max-width: calc(50% - 5px);
+    box-sizing: border-box;
+  }
+
+  .secondaryRow {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 8px;
+  }
+
+  .toolbarPager {
+    justify-content: center;
+    width: 100%;
   }
 }

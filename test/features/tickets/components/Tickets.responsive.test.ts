@@ -27,4 +27,12 @@ describe("Tickets filter responsive checkpoints", () => {
       /\.quickFilterControls \.quickFilterButton\s*\{[\s\S]*?height: 42px !important;[\s\S]*?min-height: 42px !important;[\s\S]*?padding: 12px 16px !important;/,
     );
   });
+
+  it("prevents toolbar overflow on intermediate desktop (1025px - 1279px) and narrow tablet", () => {
+    expect(stylesheet).toContain("@media (min-width: 1025px) and (max-width: 1279px)");
+    expect(stylesheet).toContain("@media (min-width: 769px) and (max-width: 900px)");
+    expect(stylesheet).toMatch(
+      /@media \(min-width: 1025px\) and \(max-width: 1279px\)[\s\S]*?\.toolbar\s*\{\s*grid-template-columns: 1fr;/,
+    );
+  });
 });

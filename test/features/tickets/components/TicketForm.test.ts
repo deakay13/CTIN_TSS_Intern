@@ -342,7 +342,8 @@ describe("TicketForm", () => {
     );
 
     const rendered = JSON.stringify(renderer.toJSON());
-    expect(rendered).toContain("Dự án 10 (Hết hạn)");
+    expect(rendered).toContain('"label":"Dự án 10"');
+    expect(rendered).toContain('"badge":"Hết hạn"');
     expect(rendered).toContain("Dự án đã hết hạn. Ticket sẽ áp dụng SLA Ngoài phạm vi.");
   });
 

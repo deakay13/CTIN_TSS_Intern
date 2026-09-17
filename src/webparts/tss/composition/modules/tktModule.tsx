@@ -146,6 +146,9 @@ export const useTktPageModule = (
     correctScope: async (input: Parameters<ITicketCommandService["correctScope"]>[0]): Promise<void> => {
       assertTicketCommand(await rawTicketCommands.correctScope(input));
     },
+    updateMetadata: async (input: Parameters<ITicketCommandService["updateMetadata"]>[0]): Promise<void> => {
+      assertTicketCommand(await rawTicketCommands.updateMetadata(input));
+    },
     recordMilestone: async (input: Parameters<ITicketCommandService["recordMilestone"]>[0]): Promise<void> => {
       assertTicketCommand(await rawTicketCommands.recordMilestone(input));
     },
@@ -328,6 +331,13 @@ export const useTktPageModule = (
                     milestone,
                   });
                 },
+                onUpdateMetadata: async (ticketId, values, expectedVersion) => {
+                  await ticketCommands.updateMetadata({
+                    ticketId: Number(ticketId),
+                    ...commandMeta(`tkt-metadata-update-${ticketId}-${Date.now()}`, expectedVersion),
+                    ...values,
+                  });
+                },
               }}
             />
           </TicketAccessGate>
@@ -436,6 +446,11 @@ export const useTktPageModule = (
               onCorrectScope: async (values, expectedVersion) => ticketCommands.correctScope({
                 ticketId,
                 ...commandMeta(`tkt-scope-correction-${ticketId}-${Date.now()}`, expectedVersion),
+                ...values,
+              }),
+              onUpdateMetadata: async (values, expectedVersion) => ticketCommands.updateMetadata({
+                ticketId,
+                ...commandMeta(`tkt-metadata-update-${ticketId}-${Date.now()}`, expectedVersion),
                 ...values,
               }),
               onClose: async (closureNote, content, expectedVersion, formResponseId) => ticketCommands.close({

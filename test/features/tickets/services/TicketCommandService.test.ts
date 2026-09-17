@@ -291,6 +291,38 @@ describe("TicketCommandService", () => {
     expect(storeCreate).not.toHaveBeenCalled();
   });
 
+  it.each(["Software", "Service Request"])("creates an OutOfScope %s Ticket without serial, Customer, or Project", async (ticketType) => {
+    const { service, masterData } = createService();
+    const validateAndSnapshot = jest.spyOn(masterData, "validateAndSnapshot");
+    const validateCustomerAndSnapshot = jest.spyOn(masterData, "validateCustomerAndSnapshot");
+
+    const result = await service.create({
+      actor,
+      occurredAt: new Date("2026-08-01T00:00:00.000Z"),
+      correlationId: `corr-out-of-scope-${ticketType}`,
+      creationContext: "Manual",
+      subject: "Unsupported software or service",
+      description: "The request is outside the supported scope.",
+      source: "Portal",
+      requesterEmail: actor.email,
+      scopeResolutionState: "OutOfScope",
+      priority: "P2",
+      ticketType,
+    });
+
+    expect(result).toMatchObject({
+      ok: true,
+      value: {
+        scopeResolutionState: "OutOfScope",
+        customerId: undefined,
+        projectId: undefined,
+        serialNumber: undefined,
+      },
+    });
+    expect(validateAndSnapshot).not.toHaveBeenCalled();
+    expect(validateCustomerAndSnapshot).not.toHaveBeenCalled();
+  });
+
   it("captures the canonical device name in the Ticket snapshot", async () => {
     const { service, masterData } = createService();
     masterData.deviceProjects.set(3, 2);
@@ -756,9 +788,10 @@ describe("TicketCommandService", () => {
   });
 
   it("records assignment history and notification outbox", async () => {
-    const { service, notifications } = createService();
+    const { service, notifications, store } = createService();
     const created = await service.create({ actor, occurredAt: new Date(), correlationId: "corr-1", subject: "A", description: "B", source: "Manual", requesterEmail: "user1@example.com", requesterName: "User One", customerId: 1, projectId: 2, severityId: 3, priority: "P1", ticketType: "Incident" });
-    const result = await service.assign({ actor, occurredAt: new Date(), correlationId: "corr-2", ticketId: created.value!.id, teamId: 7, assigneeId: "agent@example.com", expectedVersion: created.value!.version });
+    const triaged = await store.update(created.value!.id, { status: "Triage" });
+    const result = await service.assign({ actor, occurredAt: new Date(), correlationId: "corr-2", ticketId: created.value!.id, teamId: 7, assigneeId: "agent@example.com", expectedVersion: triaged.version });
     expect(result.ok).toBe(true);
     expect(result.value?.assignedTeamId).toBe(7);
     expect(notifications.outbox.some((event) => event.type === "Assigned" && event.status === "Sent")).toBe(true);
@@ -767,7 +800,7 @@ describe("TicketCommandService", () => {
   it('forwards explicit optional clearing and rejects an explicitly empty Domain before assignment writes', async () => {
     const { service, store, assignmentEligibility } = createService();
     const created = await service.create({ actor, occurredAt: new Date(), correlationId: 'criteria-create', subject: 'A', description: 'B', source: 'Manual', requesterEmail: actor.email, customerId: 1, projectId: 2, severityId: 3, priority: 'P1', ticketType: 'Incident' });
-    jest.spyOn(store, 'getById').mockResolvedValue({ ...created.value!, domainKey: 'INFRA', specializationKey: 'OLD' });
+    jest.spyOn(store, 'getById').mockResolvedValue({ ...created.value!, status: 'Triage', domainKey: 'INFRA', specializationKey: 'OLD' });
     const validate = jest.spyOn(assignmentEligibility, 'validate');
     const update = jest.spyOn(store, 'update');
     const command = { actor, occurredAt: new Date(), correlationId: 'criteria-assign', ticketId: created.value!.id, teamId: 7, assigneeId: 'agent@example.com', expectedVersion: created.value!.version, routingDomainKey: 'INFRA', routingSpecializationKey: '', routingTechnologyKey: '' };
@@ -782,7 +815,8 @@ describe("TicketCommandService", () => {
   it("reassigns the exact collaborator set and preserves non-assignment roles", async () => {
     const { service, store } = createService();
     const created = await service.create({ actor, occurredAt: new Date(), correlationId: "collab-create", subject: "A", description: "B", source: "Manual", requesterEmail: "user1@example.com", customerId: 1, projectId: 2, severityId: 3, priority: "P1", ticketType: "Incident" });
-    const first = await service.assign({ actor, occurredAt: new Date(), correlationId: "collab-first", ticketId: created.value!.id, teamId: 7, assigneeId: "agent@example.com", collaboratorIds: ["old@example.com"], expectedVersion: created.value!.version });
+    const triaged = await store.update(created.value!.id, { status: "Triage" });
+    const first = await service.assign({ actor, occurredAt: new Date(), correlationId: "collab-first", ticketId: created.value!.id, teamId: 7, assigneeId: "agent@example.com", collaboratorIds: ["old@example.com"], expectedVersion: triaged.version });
     store.participants.push({ ticketId: created.value!.id, login: "approver@example.com", role: "Approver", isActive: true });
     await service.assign({ actor, occurredAt: new Date(), correlationId: "collab-second", ticketId: created.value!.id, teamId: 7, assigneeId: "new@example.com", collaboratorIds: ["new-collaborator@example.com"], expectedVersion: first.value!.version });
 
@@ -802,9 +836,10 @@ describe("TicketCommandService", () => {
     const assignPrimaryAssignee = jest.spyOn(store, "assignPrimaryAssignee");
     const update = jest.spyOn(store, "update");
     const created = await service.create({ actor, occurredAt: new Date(), correlationId: "corr-eligibility-create", subject: "A", description: "B", source: "Manual", requesterEmail: actor.email, customerId: 1, projectId: 2, severityId: 3, priority: "P1", ticketType: "Incident" });
+    const triaged = await store.update(created.value!.id, { status: "Triage" });
     update.mockClear();
 
-    const result = await service.assign({ actor, occurredAt: new Date(), correlationId: "corr-eligibility-assign", ticketId: created.value!.id, teamId: 7, assigneeId: "outsider@example.com", expectedVersion: created.value!.version });
+    const result = await service.assign({ actor, occurredAt: new Date(), correlationId: "corr-eligibility-assign", ticketId: created.value!.id, teamId: 7, assigneeId: "outsider@example.com", expectedVersion: triaged.version });
 
     expect(result).toMatchObject({ ok: false, code: "ValidationFailed" });
     expect(assignPrimaryAssignee).not.toHaveBeenCalled();
@@ -817,9 +852,10 @@ describe("TicketCommandService", () => {
     const assignPrimaryAssignee = jest.spyOn(store, "assignPrimaryAssignee");
     const update = jest.spyOn(store, "update");
     const created = await service.create({ actor, occurredAt: new Date(), correlationId: "corr-eligibility-error-create", subject: "A", description: "B", source: "Manual", requesterEmail: actor.email, customerId: 1, projectId: 2, severityId: 3, priority: "P1", ticketType: "Incident" });
+    const triaged = await store.update(created.value!.id, { status: "Triage" });
     update.mockClear();
 
-    const result = await service.assign({ actor, occurredAt: new Date(), correlationId: "corr-eligibility-error-assign", ticketId: created.value!.id, teamId: 7, assigneeId: "agent@example.com", expectedVersion: created.value!.version });
+    const result = await service.assign({ actor, occurredAt: new Date(), correlationId: "corr-eligibility-error-assign", ticketId: created.value!.id, teamId: 7, assigneeId: "agent@example.com", expectedVersion: triaged.version });
 
     expect(result).toMatchObject({ ok: false, code: "DependencyUnavailable" });
     expect(assignPrimaryAssignee).not.toHaveBeenCalled();
@@ -923,6 +959,92 @@ describe("TicketCommandService", () => {
       message: "Cancelled status must be changed through the cancel command.",
     }));
     expect((await store.getById(inProgress.id))?.status).toBe("InProgress");
+  });
+
+  it.each(["Closed", "PendingApproval"] as const)("requires a dedicated command instead of status.update for %s to InProgress", async (status) => {
+    const { service, store } = createService();
+    const created = await service.create({
+      actor, occurredAt: new Date(), correlationId: `corr-${status}-create`, subject: "A", description: "B", source: "Manual",
+      requesterEmail: actor.email, customerId: 1, projectId: 2, severityId: 3, priority: "P1", ticketType: "Incident",
+    });
+    const current = await store.update(created.value!.id, {
+      status,
+      assignedTeamId: 7,
+      primaryAssigneeId: "agent@example.com",
+      approvalStatus: status === "PendingApproval" ? "Pending" : "NotRequired",
+    });
+
+    const result = await service.changeStatus({
+      actor,
+      occurredAt: new Date(),
+      correlationId: `corr-${status}-generic-in-progress`,
+      ticketId: current.id,
+      status: "InProgress",
+      expectedVersion: current.version,
+    });
+
+    expect(result).toMatchObject({ ok: false, code: "TransitionConflict" });
+    expect((await store.getById(current.id))?.status).toBe(status);
+  });
+
+  it("rejects triage and assignment outside their workflow states", async () => {
+    const { service, store } = createService();
+    const created = await service.create({
+      actor, occurredAt: new Date(), correlationId: "corr-command-guard-create", subject: "A", description: "B", source: "Manual",
+      requesterEmail: actor.email, customerId: 1, projectId: 2, severityId: 3, priority: "P1", ticketType: "Incident",
+    });
+    const closed = await store.update(created.value!.id, { status: "Closed" });
+
+    const triage = await service.triage({
+      actor, occurredAt: new Date(), correlationId: "corr-command-guard-triage", ticketId: closed.id,
+      severityId: 3, priority: "P1", ticketType: "Incident", expectedVersion: closed.version,
+    });
+    const assignment = await service.assign({
+      actor, occurredAt: new Date(), correlationId: "corr-command-guard-assign", ticketId: closed.id,
+      teamId: 7, assigneeId: "agent@example.com", expectedVersion: closed.version,
+    });
+
+    expect(triage).toMatchObject({ ok: false, code: "TransitionConflict" });
+    expect(assignment).toMatchObject({ ok: false, code: "TransitionConflict" });
+    expect((await store.getById(closed.id))?.status).toBe("Closed");
+  });
+
+  it("rejects Worklog and milestone outside InProgress", async () => {
+    const { service, store, sla } = createService();
+    const created = await service.create({
+      actor, occurredAt: new Date(), correlationId: "corr-active-command-create", subject: "A", description: "B", source: "Manual",
+      requesterEmail: actor.email, customerId: 1, projectId: 2, severityId: 3, priority: "P1", ticketType: "Incident",
+    });
+
+    const worklog = await service.recordWorklog({
+      actor, occurredAt: new Date(), correlationId: "corr-invalid-worklog", ticketId: created.value!.id,
+      expectedVersion: created.value!.version, content: "Should not persist", durationMinutes: 5,
+    });
+    const milestone = await service.recordMilestone({
+      actor, occurredAt: new Date(), correlationId: "corr-invalid-milestone", ticketId: created.value!.id,
+      expectedVersion: created.value!.version, milestone: "Onsite",
+    });
+
+    expect(worklog).toMatchObject({ ok: false, code: "TransitionConflict" });
+    expect(milestone).toMatchObject({ ok: false, code: "TransitionConflict" });
+    expect(store.activities.some((activity) => activity.type === "Worklog")).toBe(false);
+    expect(sla.calls).not.toContain(`milestone:${created.value!.id}:Onsite`);
+
+    const inProgress = await store.update(created.value!.id, {
+      status: "InProgress",
+      assignedTeamId: 7,
+      primaryAssigneeId: "agent@example.com",
+    });
+    const validWorklog = await service.recordWorklog({
+      actor, occurredAt: new Date(), correlationId: "corr-valid-worklog", ticketId: inProgress.id,
+      expectedVersion: inProgress.version, content: "Valid worklog", durationMinutes: 5,
+    });
+    const validMilestone = await service.recordMilestone({
+      actor, occurredAt: new Date(), correlationId: "corr-valid-milestone", ticketId: inProgress.id,
+      expectedVersion: inProgress.version, milestone: "Onsite",
+    });
+    expect(validWorklog.ok).toBe(true);
+    expect(validMilestone.ok).toBe(true);
   });
 
   it("does not query SLA while creating a Ticket", async () => {
@@ -1184,13 +1306,14 @@ describe("TicketCommandService", () => {
       activityAttachments,
     );
     const created = await service.create({ actor, occurredAt: new Date(), correlationId: "worklog-create", subject: "A", description: "B", source: "Manual", requesterEmail: actor.email, customerId: 1, projectId: 2, severityId: 3, priority: "P1", ticketType: "Incident" });
+    const inProgress = await store.update(created.value!.id, { status: "InProgress", assignedTeamId: 7, primaryAssigneeId: actor.userId });
     const result = await service.recordWorklog({
       actor,
       occurredAt: new Date(),
       correlationId: "worklog-1",
       idempotencyKey: "worklog-key-1",
       ticketId: created.value!.id,
-      expectedVersion: created.value!.version,
+      expectedVersion: inProgress.version,
       content: "Collected logs",
       durationMinutes: 30,
       links: [{ url: "https://example.test/runbook", label: "Runbook" }],
@@ -1208,12 +1331,13 @@ describe("TicketCommandService", () => {
   it("keeps the Worklog and returns a warning when an attachment is invalid", async () => {
     const { service, store } = createService();
     const created = await service.create({ actor, occurredAt: new Date(), correlationId: "worklog-invalid-create", subject: "A", description: "B", source: "Manual", requesterEmail: actor.email, customerId: 1, projectId: 2, severityId: 3, priority: "P1", ticketType: "Incident" });
+    const inProgress = await store.update(created.value!.id, { status: "InProgress", assignedTeamId: 7, primaryAssigneeId: actor.userId });
     const result = await service.recordWorklog({
       actor,
       occurredAt: new Date(),
       correlationId: "worklog-invalid",
       ticketId: created.value!.id,
-      expectedVersion: created.value!.version,
+      expectedVersion: inProgress.version,
       content: "Saved without file",
       durationMinutes: 10,
       attachments: [{ name: "malware.exe", file: new ArrayBuffer(1), size: 1 }],
@@ -1226,12 +1350,13 @@ describe("TicketCommandService", () => {
   it("keeps the Worklog and warns when a link is not http(s)", async () => {
     const { service, store } = createService();
     const created = await service.create({ actor, occurredAt: new Date(), correlationId: "worklog-invalid-link-create", subject: "A", description: "B", source: "Manual", requesterEmail: actor.email, customerId: 1, projectId: 2, severityId: 3, priority: "P1", ticketType: "Incident" });
+    const inProgress = await store.update(created.value!.id, { status: "InProgress", assignedTeamId: 7, primaryAssigneeId: actor.userId });
     const result = await service.recordWorklog({
       actor,
       occurredAt: new Date(),
       correlationId: "worklog-invalid-link",
       ticketId: created.value!.id,
-      expectedVersion: created.value!.version,
+      expectedVersion: inProgress.version,
       content: "Saved without invalid link",
       durationMinutes: 10,
       links: [{ url: "javascript:alert(1)", label: "unsafe" }],
@@ -1243,7 +1368,8 @@ describe("TicketCommandService", () => {
   it("creates an immutable correction and rejects correction without permission", async () => {
     const { service, store, access } = createService();
     const created = await service.create({ actor, occurredAt: new Date(), correlationId: "worklog-correction-create", subject: "A", description: "B", source: "Manual", requesterEmail: actor.email, customerId: 1, projectId: 2, severityId: 3, priority: "P1", ticketType: "Incident" });
-    const worklog = await service.recordWorklog({ actor, occurredAt: new Date(), correlationId: "worklog-original", ticketId: created.value!.id, expectedVersion: created.value!.version, content: "Original", durationMinutes: 60 });
+    const inProgress = await store.update(created.value!.id, { status: "InProgress", assignedTeamId: 7, primaryAssigneeId: actor.userId });
+    const worklog = await service.recordWorklog({ actor, occurredAt: new Date(), correlationId: "worklog-original", ticketId: created.value!.id, expectedVersion: inProgress.version, content: "Original", durationMinutes: 60 });
     const source = store.activities.find((item) => item.type === "Worklog");
     expect(source).toBeDefined();
 
@@ -1270,7 +1396,8 @@ describe("TicketCommandService", () => {
     };
     const service = new TicketCommandService(store, new MockTicketAccessGateway(), new MockTicketMasterDataGateway(), new MockTicketSlaGateway(), new MockTicketNotificationGateway(), new MockTicketRoutingGateway(), undefined, undefined, undefined, undefined, activityAttachments);
     const created = await service.create({ actor, occurredAt: new Date(), correlationId: "retry-create", subject: "A", description: "B", source: "Manual", requesterEmail: actor.email, customerId: 1, projectId: 2, severityId: 3, priority: "P1", ticketType: "Incident" });
-    const first = await service.recordWorklog({ actor, occurredAt: new Date(), correlationId: "retry-worklog", ticketId: created.value!.id, expectedVersion: created.value!.version, content: "Pending file", durationMinutes: 5, idempotencyKey: "retry-worklog-key", attachments: [{ name: "evidence.pdf", file: new ArrayBuffer(1), size: 1 }] });
+    const inProgress = await store.update(created.value!.id, { status: "InProgress", assignedTeamId: 7, primaryAssigneeId: actor.userId });
+    const first = await service.recordWorklog({ actor, occurredAt: new Date(), correlationId: "retry-worklog", ticketId: created.value!.id, expectedVersion: inProgress.version, content: "Pending file", durationMinutes: 5, idempotencyKey: "retry-worklog-key", attachments: [{ name: "evidence.pdf", file: new ArrayBuffer(1), size: 1 }] });
     expect(first.code).toBe("CompletedWithWarnings");
     const activityId = store.activities.find((item) => item.type === "Worklog")!.id;
     const retry = await service.retryWorklogAttachments({ actor, occurredAt: new Date(), correlationId: "retry-file", ticketId: created.value!.id, activityId, attachments: [{ name: "evidence.pdf", file: new ArrayBuffer(1), size: 1 }] });

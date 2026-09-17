@@ -10,6 +10,7 @@ import { TicketTimeline } from "../../components/TicketTimeline/TicketTimeline";
 import { TicketWorkflowActions, type ITicketWorkflowActionsProps } from "../../components/TicketWorkflowActions/TicketWorkflowActions";
 import type { TicketManualMilestone } from "../../components/TicketActionPanel/TicketMilestoneForm";
 import type { ITicketScopeCorrectionValues } from "../../components/TicketActionPanel/TicketScopeCorrectionForm";
+import type { IUpdateTicketMetadataValues } from "../../components/TicketActionPanel/TicketMetadataEditForm";
 import type { ITicket } from "../../models/ITicket";
 import { useTicketDetailVM, type ITicketDetailDataSource } from "../../viewmodels/useTicketDetailVM";
 
@@ -35,6 +36,7 @@ export const DetailPage: React.FC<ITicketDetailPageProps> = ({
   if (!vm.ticket) return <PageState kind="empty" message="Không tìm thấy phiếu yêu cầu." />;
 
   const hasScopeCorrectionHandler = Boolean(workflowActions?.onCorrectScope || dataSource.correctScope);
+  const hasUpdateMetadataHandler = Boolean(workflowActions?.onUpdateMetadata);
 
   return (
     <div style={{ display: "flex", flexDirection: "column", gap: "16px" }}>
@@ -66,6 +68,12 @@ export const DetailPage: React.FC<ITicketDetailPageProps> = ({
           if (!dataSource.correctScope) throw new Error("Luồng hiệu chỉnh phạm vi chưa được cấu hình.");
           const result = await dataSource.correctScope(vm.ticket!.id, values, expectedVersion || vm.ticket?.version);
           if (!result.ok) throw new Error(result.message || "Không thể hiệu chỉnh phạm vi Ticket.");
+        })) : undefined}
+        onUpdateMetadata={hasUpdateMetadataHandler ? ((values: IUpdateTicketMetadataValues, expectedVersion?: string) => vm.runCommand(async () => {
+          if (workflowActions?.onUpdateMetadata) {
+            await workflowActions.onUpdateMetadata(values, expectedVersion || vm.ticket?.version);
+            return;
+          }
         })) : undefined}
         onResolve={workflowActions.onResolve && ((content: ITicketResolutionContent, expectedVersion, closureFormResponseId) => vm.runCommand(async () => { await workflowActions.onResolve!(content, expectedVersion || vm.ticket?.version, closureFormResponseId); }))}
         onTriage={workflowActions.onTriage && ((selection) => vm.runCommand(async () => { await workflowActions.onTriage!(selection); }))}

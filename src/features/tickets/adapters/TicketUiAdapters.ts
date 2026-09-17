@@ -230,9 +230,6 @@ export class TicketCreateAdapter implements ITicketCreationDataSource {
       throw new Error("Số sê-ri không hợp lệ hoặc chưa được kiểm tra.");
     }
     const projectId = values.supportProjectId ?? values.projectId;
-    if (serialMayBeEmpty && isOutOfScope) {
-      throw new Error("Ticket Phần mềm/Dịch vụ không có số sê-ri phải chọn Khách hàng và Dự án trong phạm vi hỗ trợ.");
-    }
     if (isOutOfScope && (projectId !== undefined || values.deviceId !== undefined)) {
       throw new Error("Ticket ngoài phạm vi có thể gắn Khách hàng; Dự án và Thiết bị phải để trống ở bước tạo.");
     }
@@ -1107,6 +1104,7 @@ export class TicketDetailAdapter implements ITicketDetailDataSource {
       case "Approve":
       case "Reject": return "StatusChanged";
       case "Communication": return "CustomerUpdated";
+      case "MetadataUpdated": return "CustomerUpdated";
       default: return "StatusChanged";
     }
   }

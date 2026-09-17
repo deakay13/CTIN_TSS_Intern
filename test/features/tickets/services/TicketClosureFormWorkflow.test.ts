@@ -61,6 +61,25 @@ async function createInProgressTicket(service: TicketCommandService, store: Mock
   return created.value!.id;
 }
 
+async function createOutOfScopeInProgressTicket(service: TicketCommandService, store: MockTicketStore) {
+  const created = await service.create({
+    actor,
+    occurredAt: new Date("2026-08-07T00:00:00.000Z"),
+    correlationId: "create-out-of-scope-1",
+    subject: "Unknown device",
+    description: "The device is outside the support catalogue.",
+    source: "Manual",
+    requesterEmail: "requester@ctin.vn",
+    serialNumber: "UNKNOWN-SN-CLOSURE",
+    scopeStatus: "OutOfScope",
+    priority: "P1",
+    ticketType: "Incident",
+  });
+  expect(created.ok).toBe(true);
+  await store.update(created.value!.id, { status: "InProgress", version: "2" });
+  return created.value!.id;
+}
+
 describe("TicketCommandService closure form contract", () => {
   it("authorizes TKT before FRM and creates no side effect when TKT denies", async () => {
     const closureForm = createClosureGateway();
@@ -241,6 +260,64 @@ describe("TicketCommandService closure form contract", () => {
     expect(closed.value?.status).toBe("Closed");
     expect(closed.value?.closureFormResponseId).toBe(77);
     expect(validate).toHaveBeenLastCalledWith(ticketId, 77, expect.objectContaining({ action: "Close", customerKey: "CUS-1", projectKey: "PRJ-2" }));
+  });
+
+  it("allows Resolve and Close for an OutOfScope Ticket without Customer or Project snapshots", async () => {
+    const closureForm = createClosureGateway();
+    const validate = jest.spyOn(closureForm, "validate");
+    const { service, store } = createService(closureForm);
+    const ticketId = await createOutOfScopeInProgressTicket(service, store);
+
+    const resolved = await service.resolve({
+      actor,
+      occurredAt: new Date(),
+      correlationId: "resolve-out-of-scope",
+      ticketId,
+      rootCause: "Not supported by the service catalogue",
+      workaround: "Redirected to the owning team",
+      resolution: "Ticket handled outside the supported scope",
+      closureFormResponseId: 55,
+      expectedVersion: "2",
+    });
+
+    expect(resolved).toMatchObject({
+      ok: true,
+      value: {
+        status: "Resolved",
+        scopeResolutionState: "OutOfScope",
+        customerSnapshot: undefined,
+        projectSnapshot: undefined,
+      },
+    });
+    expect(validate).toHaveBeenNthCalledWith(
+      1,
+      ticketId,
+      55,
+      expect.objectContaining({
+        action: "Resolve",
+        authorizationScope: { type: "Default" },
+      }),
+    );
+
+    const closed = await service.close({
+      actor,
+      occurredAt: new Date(),
+      correlationId: "close-out-of-scope",
+      ticketId,
+      expectedVersion: resolved.value?.version,
+      formResponseId: 77,
+    });
+
+    expect(closed).toMatchObject({ ok: true, value: { status: "Closed", scopeResolutionState: "OutOfScope" } });
+    expect(validate).toHaveBeenNthCalledWith(
+      2,
+      ticketId,
+      77,
+      expect.objectContaining({
+        action: "Close",
+        authorizationScope: { type: "Default" },
+      }),
+    );
   });
 
   it("blocks approval when PendingApproval has no closure response", async () => {

@@ -81,6 +81,42 @@ export const TicketRequestFields: React.FC<ITicketRequestFieldsProps> = ({
         {errors.description && <span id="ticket-description-error" className={styles.fieldError}>{errors.description}</span>}
       </label>
 
+      <TicketRequesterEmailField
+        className={styles.selectField}
+        disabled={disabled}
+        error={errors.requesterEmail}
+        onAddEmailSuggestion={onAddEmailSuggestion}
+        onChange={(requesterEmail, selectedOption) => {
+          onChange("requesterEmail", requesterEmail);
+          if (selectedOption) {
+            const suggestedName = selectedOption.label?.trim();
+            if (suggestedName && suggestedName.toLowerCase() !== selectedOption.email.trim().toLowerCase()) {
+              onChange("requesterName", suggestedName);
+            }
+          } else if (!requesterEmail) {
+            const prevMatched = emailSuggestions.find(
+              (item) => item.email.trim().toLowerCase() === values.requesterEmail.trim().toLowerCase(),
+            );
+            if (prevMatched && prevMatched.displayName && values.requesterName.trim() === prevMatched.displayName.trim()) {
+              onChange("requesterName", "");
+            }
+          } else {
+            const normalized = requesterEmail.trim().toLowerCase();
+            const matched = emailSuggestions.find(
+              (item) => item.email.trim().toLowerCase() === normalized,
+            );
+            if (matched && matched.displayName && matched.displayName.trim().toLowerCase() !== matched.email.trim().toLowerCase()) {
+              if (!values.requesterName || !values.requesterName.trim()) {
+                onChange("requesterName", matched.displayName.trim());
+              }
+            }
+          }
+        }}
+        options={requesterEmailOptions}
+        required={selectedChannel?.code === "Email"}
+        value={values.requesterEmail}
+      />
+
       <label className={styles.field}>
         <span className={styles.fieldLabel}>Tên người yêu cầu</span>
         <input
@@ -94,17 +130,6 @@ export const TicketRequestFields: React.FC<ITicketRequestFieldsProps> = ({
         />
         {errors.requesterName && <span id="ticket-requester-name-error" className={styles.fieldError}>{errors.requesterName}</span>}
       </label>
-
-      <TicketRequesterEmailField
-        className={styles.selectField}
-        disabled={disabled}
-        error={errors.requesterEmail}
-        onAddEmailSuggestion={onAddEmailSuggestion}
-        onChange={(requesterEmail) => onChange("requesterEmail", requesterEmail)}
-        options={requesterEmailOptions}
-        required={selectedChannel?.code === "Email"}
-        value={values.requesterEmail}
-      />
 
       <DropdownField
         className={styles.selectField}

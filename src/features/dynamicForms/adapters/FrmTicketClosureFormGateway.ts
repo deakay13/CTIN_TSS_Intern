@@ -25,6 +25,7 @@ export class FrmTicketWorkflowFormGateway implements ITicketWorkflowFormGateway 
   ): Promise<ITicketResolvedDynamicForm> {
     const resolved = await this.runtimeService.resolve({
       action: toFrmAction(context.action),
+      ...(context.authorizationScope ? { authorizationScope: context.authorizationScope } : {}),
       customerKey: context.customerKey,
       projectKey: context.projectKey,
       ticketTypeKey: context.ticketTypeKey,
@@ -49,6 +50,7 @@ export class FrmTicketWorkflowFormGateway implements ITicketWorkflowFormGateway 
   }> {
     const current = await this.runtimeService.resolveForSubmission({
       action: toFrmAction(input.action),
+      ...(input.authorizationScope ? { authorizationScope: input.authorizationScope } : {}),
       customerKey: input.customerKey,
       projectKey: input.projectKey,
       ticketTypeKey: input.ticketTypeKey,
@@ -89,6 +91,7 @@ export class FrmTicketWorkflowFormGateway implements ITicketWorkflowFormGateway 
     // refreshed runtime snapshot immediately before the owning TKT transition.
     const current = await this.runtimeService.resolveForSubmission({
       action: toFrmAction(context.action),
+      ...(context.authorizationScope ? { authorizationScope: context.authorizationScope } : {}),
       customerKey: context.customerKey,
       projectKey: context.projectKey,
       ticketTypeKey: context.ticketTypeKey,

@@ -22,8 +22,15 @@ export const buildTicketBusinessFilter = (input: ITicketQueryInput): string | un
   if (input.priority) filters.push(`${TICKET_FIELDS.priority} eq ${quoteODataLiteral(input.priority)}`);
   if (input.ticketType) filters.push(`${TICKET_FIELDS.ticketType} eq ${quoteODataLiteral(input.ticketType)}`);
   if (input.search?.trim()) {
-    const search = quoteODataLiteral(input.search.trim());
-    filters.push(`(substringof(${search},${TICKET_FIELDS.ticketNumber}) or substringof(${search},${TICKET_FIELDS.subject}) or substringof(${search},${TICKET_FIELDS.requesterEmail}) or substringof(${search},${TICKET_FIELDS.customerCode}) or substringof(${search},${TICKET_FIELDS.projectCode}) or substringof(${search},${TICKET_FIELDS.deviceCode}) or substringof(${search},${TICKET_FIELDS.serialNumber}))`);
+    const rawSearch = input.search.trim();
+    const search = quoteODataLiteral(rawSearch);
+    if (rawSearch.includes("@")) {
+      filters.push(`substringof(${search},${TICKET_FIELDS.requesterEmail})`);
+    } else if (/^(tkt|tss)[-_]?\d+$/i.test(rawSearch) || /^\d+$/.test(rawSearch)) {
+      filters.push(`substringof(${search},${TICKET_FIELDS.ticketNumber})`);
+    } else {
+      filters.push(`(substringof(${search},${TICKET_FIELDS.ticketNumber}) or substringof(${search},${TICKET_FIELDS.subject}))`);
+    }
   }
   if (input.createdFrom) filters.push(`${TICKET_FIELDS.createdAt} ge datetime'${input.createdFrom.toISOString()}'`);
   if (input.createdTo) filters.push(`${TICKET_FIELDS.createdAt} le datetime'${input.createdTo.toISOString()}'`);

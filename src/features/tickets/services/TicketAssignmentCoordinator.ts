@@ -26,6 +26,9 @@ export class TicketAssignmentCoordinator {
     if (!this.access.canPerform || !await this.access.canPerform(command.actor, current, assignmentAction)) {
       return this.failure("Forbidden", "Actor cannot assign this ticket.");
     }
+    if (current.status !== "Triage" && current.status !== "Assigned") {
+      return this.failure("TransitionConflict", "Only Triage or Assigned tickets can be assigned.");
+    }
     if (!command.teamId || !command.assigneeId.trim()) return this.failure("ValidationFailed", "Team and assignee are required.");
     if (command.routingDomainKey !== undefined && !command.routingDomainKey.trim()) {
       return this.failure("ValidationFailed", "Lĩnh vực là bắt buộc khi phân bổ nhân sự.");

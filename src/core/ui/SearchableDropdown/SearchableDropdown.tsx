@@ -2,6 +2,7 @@ import * as React from "react";
 import { useState, useMemo, useEffect, useRef } from "react";
 import styles from "./SearchableDropdown.module.scss";
 import { Icon, Callout, DirectionalHint } from "@fluentui/react";
+import { useDebounce } from "@core/hooks";
 
 export interface SearchableOption {
   label: string;
@@ -51,11 +52,12 @@ export const SearchableDropdown: React.FC<SearchableDropdownProps> = ({
   const dropdownRef = useRef<HTMLDivElement>(null);
   const controlRef = useRef<HTMLDivElement>(null);
 
+  const debouncedSearch = useDebounce(search, debounceMs);
+
   useEffect(() => {
     if (!onSearch) return;
-    const handle = setTimeout(() => onSearch(search), debounceMs);
-    return () => clearTimeout(handle);
-  }, [search, onSearch, debounceMs]);
+    onSearch(debouncedSearch);
+  }, [debouncedSearch, onSearch]);
 
   const selectedOption = useMemo(
     () => options.find((o) => o.value === value) || null,

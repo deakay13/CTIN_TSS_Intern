@@ -15,6 +15,15 @@ export const hasTicketActionCapability = (
   capabilities: Readonly<Record<string, boolean>> | undefined,
 ): boolean => {
   if (action === "status") return (ticket?.status as string) === "InProgress" && capabilities?.canWait === true;
+  if (action === "editMetadata") {
+    const status = ticket?.status as string | undefined;
+    return (
+      status === "New" ||
+      status === "Triage" ||
+      status === "Triaged" ||
+      status === "Assigned"
+    );
+  }
   const capability = capabilityByAction[action];
   return action === "menu" || Boolean(capability && capabilities?.[capability]);
 };

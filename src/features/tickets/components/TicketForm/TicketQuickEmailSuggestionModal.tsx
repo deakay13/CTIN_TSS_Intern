@@ -9,6 +9,7 @@ import styles from "../../styles/TicketForm.module.scss";
 export interface ITicketQuickEmailSuggestionModalProps {
   readonly isOpen: boolean;
   readonly initialEmail?: string;
+  readonly initialDisplayName?: string;
   readonly isSubmitting?: boolean;
   readonly customers?: readonly ITicketCustomerOption[];
   readonly onClose: () => void;
@@ -22,13 +23,14 @@ export interface ITicketQuickEmailSuggestionModalProps {
 export const TicketQuickEmailSuggestionModal: React.FC<ITicketQuickEmailSuggestionModalProps> = ({
   isOpen,
   initialEmail = "",
+  initialDisplayName = "",
   isSubmitting = false,
   customers = [],
   onClose,
   onSubmit,
 }) => {
   const [customerCode, setCustomerCode] = React.useState("");
-  const [displayName, setDisplayName] = React.useState("");
+  const [displayName, setDisplayName] = React.useState(initialDisplayName);
   const [email, setEmail] = React.useState(initialEmail);
   const [errors, setErrors] = React.useState<Record<string, string>>({});
   const [submitError, setSubmitError] = React.useState<string>();
@@ -39,13 +41,13 @@ export const TicketQuickEmailSuggestionModal: React.FC<ITicketQuickEmailSuggesti
   React.useEffect(() => {
     if (!prevIsOpenRef.current && isOpen) {
       setCustomerCode("");
-      setDisplayName("");
+      setDisplayName(initialDisplayName?.trim() || "");
       setEmail(initialEmail.trim());
       setErrors({});
       setSubmitError(undefined);
     }
     prevIsOpenRef.current = isOpen;
-  }, [isOpen, initialEmail]);
+  }, [isOpen, initialEmail, initialDisplayName]);
 
   const customerCodeOptions = React.useMemo(
     () => customers

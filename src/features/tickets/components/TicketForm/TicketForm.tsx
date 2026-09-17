@@ -238,6 +238,9 @@ export const TicketForm: React.FC<ITicketFormProps> = ({
     try {
       const saved = await catalog.saveEmailSuggestion(input);
       vm.updateField("requesterEmail", saved.email);
+      if (saved.displayName?.trim() && saved.displayName.trim().toLowerCase() !== saved.email.trim().toLowerCase()) {
+        vm.updateField("requesterName", saved.displayName.trim());
+      }
       toast.success(`Đã lưu gợi ý Email "${saved.email}" thành công.`);
       setIsEmailSuggestionModalOpen(false);
     } catch (err) {
@@ -398,6 +401,7 @@ export const TicketForm: React.FC<ITicketFormProps> = ({
         <TicketQuickEmailSuggestionModal
           isOpen={isEmailSuggestionModalOpen}
           initialEmail={vm.values.requesterEmail}
+          initialDisplayName={vm.values.requesterName}
           isSubmitting={isSavingEmailSuggestion}
           customers={catalog.customers}
           onClose={() => setIsEmailSuggestionModalOpen(false)}
