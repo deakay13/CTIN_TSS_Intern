@@ -33,6 +33,7 @@ const normalizeDeviceSearchText = (value: string): string => value
   .trim();
 
 const EMPTY_TICKET_DEVICE_OPTIONS: readonly ITicketDeviceOption[] = [];
+const CATALOG_LOAD_TIMEOUT_MS = 30000;
 
 export const useTicketFormCatalog = ({
   catalogAdapter,
@@ -92,6 +93,26 @@ export const useTicketFormCatalog = ({
   const isLoadingCatalog = Boolean(catalogAdapter && mode !== "idle" && (
     catalogLoad?.key !== catalogRequestKey || catalogLoad?.adapter !== catalogAdapter || catalogLoad?.pending
   ));
+  const needsSeverities = mode === "create" || mode === "triage";
+  const needsProjects = mode !== "idle" && supportProjects.length === 0
+    && Boolean(activeCustomerId || (mode === "create" && catalogAdapter?.loadProjects));
+  const isLoading = Boolean(catalogAdapter && mode !== "idle" && (
+    isLoadingCatalog || (needsProjects && isLoadingProjects) || (needsSeverities && isLoadingSeverities)
+  ));
+  const [loadTimeout, setLoadTimeout] = React.useState<{
+    key: string; adapter: TicketCatalogAdapter | undefined;
+  }>();
+  const hasLoadTimeout = isLoading && loadTimeout?.key === catalogRequestKey
+    && loadTimeout?.adapter === catalogAdapter;
+
+  React.useEffect(() => {
+    setLoadTimeout(undefined);
+    if (!isLoading) return;
+    const timeoutId = setTimeout(() => {
+      setLoadTimeout({ key: catalogRequestKey, adapter: catalogAdapter });
+    }, CATALOG_LOAD_TIMEOUT_MS);
+    return () => clearTimeout(timeoutId);
+  }, [catalogAdapter, catalogRequestKey, isLoading]);
   const activeProjectIdRef = React.useRef(activeProjectId);
   activeProjectIdRef.current = activeProjectId;
 
@@ -205,7 +226,10 @@ export const useTicketFormCatalog = ({
   // SLA mapping of the ticket's current Project. OutOfScope Triage deliberately
   // uses the global catalog because it has no Project mapping to inspect.
   React.useEffect(() => {
-    if (!catalogAdapter || (mode !== "create" && mode !== "triage")) return;
+    if (!catalogAdapter || !needsSeverities) {
+      setIsLoadingSeverities(false);
+      return;
+    }
     let isMounted = true;
 
     setSeverities([]);
@@ -258,12 +282,16 @@ export const useTicketFormCatalog = ({
     });
 
     return () => { isMounted = false; };
-  }, [activeProjectId, catalogAdapter, isOutOfScope, mode, reloadToken, requestKey]);
+  }, [activeProjectId, catalogAdapter, isOutOfScope, mode, needsSeverities, reloadToken, requestKey]);
 
   // Project options are scoped to the currently selected customer.  Do not preload
   // every project and then rely on a stale initial form value for the cascade.
   React.useEffect(() => {
-    if (!catalogAdapter || (mode !== "create" && mode !== "triage" && mode !== "assignment") || supportProjects.length > 0) return;
+    if (!catalogAdapter || !needsProjects) {
+      if (catalogAdapter && mode !== "idle" && supportProjects.length === 0 && !activeCustomerId) setProjects([]);
+      setIsLoadingProjects(false);
+      return;
+    }
     let isMounted = true;
 
     if (!activeCustomerId) {
@@ -317,7 +345,7 @@ export const useTicketFormCatalog = ({
     return () => {
       isMounted = false;
     };
-  }, [activeCustomerId, catalogAdapter, mode, reloadToken, requestKey, supportProjects.length]);
+  }, [activeCustomerId, catalogAdapter, mode, needsProjects, reloadToken, requestKey, supportProjects.length]);
 
   // Keep a device resolved by SN when the lookup activates its Project; discard only
   // options that belong to a different Project.
@@ -425,17 +453,18 @@ export const useTicketFormCatalog = ({
     channels,
     supportTeams,
     teamMembers,
-    isLoading: Boolean(catalogAdapter && mode !== "idle" && (isLoadingCatalog || isLoadingProjects || isLoadingSeverities)),
-    isLoadingProjects,
+    isLoading,
+    isLoadingProjects: needsProjects && isLoadingProjects,
     isLoadingDevices: false,
-    isLoadingSeverities,
+    isLoadingSeverities: needsSeverities && isLoadingSeverities,
     preferredSeverityId,
     severityConfigurationMessage,
     loadDeviceOptions,
     searchSerialOptions: catalogAdapter ? searchSerialOptions : undefined,
     resolveSerial: catalogAdapter ? resolveSerial : undefined,
     saveEmailSuggestion: catalogAdapter ? saveEmailSuggestion : undefined,
-    error: catalogLoad?.key === catalogRequestKey && catalogLoad?.adapter === catalogAdapter ? error : undefined,
+    error: (catalogLoad?.key === catalogRequestKey && catalogLoad?.adapter === catalogAdapter ? error : undefined)
+      || (hasLoadTimeout ? "Tải dữ liệu phiếu quá thời gian chờ. Vui lòng thử lại." : undefined),
     retry: () => {
       setError(undefined);
       setReloadToken((value) => value + 1);

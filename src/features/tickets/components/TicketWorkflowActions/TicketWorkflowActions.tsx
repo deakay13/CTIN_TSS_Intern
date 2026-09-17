@@ -147,7 +147,7 @@ export const TicketWorkflowActions: React.FC<ITicketWorkflowActionsProps> = ({
           <ActionButton
             disabled={isExecuting}
             iconName="Contact"
-            label={ticket.assigneeEmail ? "Cập nhật phân bổ" : "Phân bổ nhân sự"}
+            label={ticket.assigneeEmail ? "Cập nhật phân bổ" : "Phân công và thực hiện"}
             onClick={() => setActiveAction("assign")}
             variant="full"
           />

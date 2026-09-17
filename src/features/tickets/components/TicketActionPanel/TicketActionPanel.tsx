@@ -356,7 +356,9 @@ export const TicketActionPanel: React.FC<ITicketActionPanelProps> = ({
       } else if (onAssign) {
         await onAssign(ticket.id, String(values.primaryAssigneeId));
       }
-      setSuccessMessage("Đã phân bổ nhân sự xử lý thành công.");
+      setSuccessMessage(ticket.assigneeEmail?.trim()
+        ? "Đã cập nhật phân bổ thành công."
+        : "Đã phân công và bắt đầu xử lý phiếu thành công.");
       setWarningMessage(warning);
       setCloseAfterSuccess(true);
     } catch (err) {
@@ -546,7 +548,7 @@ export const TicketActionPanel: React.FC<ITicketActionPanelProps> = ({
       )}
 
       {/* Bước 2: Phân bổ nhân sự */}
-      {isOpen && activeAction === "assign" && (!catalog.isLoading || catalog.error) && (
+      {isOpen && activeAction === "assign" && !catalog.isLoading && !catalog.error && (
         <TicketAssignmentStep
           key={assignmentLoadKey}
           onInitialLoadComplete={handleInitialAssignmentLoad}

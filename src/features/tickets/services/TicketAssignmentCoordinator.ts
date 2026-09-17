@@ -88,6 +88,10 @@ export class TicketAssignmentCoordinator {
       if (!await this.access.canPerform(command.actor, current, previous.actionCode)) return this.failure("Forbidden", "Actor cannot reconcile this assignment.");
     }
     const start = current.status !== "InProgress" && !current.firstResponseAt;
+    const isReassignment = current.status === "InProgress" && Boolean(current.primaryAssigneeId);
+    const assignmentContent = previous?.content || (command.reason
+      ? `${isReassignment ? "Cập nhật phân bổ" : "Phân công và thực hiện"}: ${command.reason}`
+      : (isReassignment ? "Cập nhật phân bổ nhân sự." : "Phân công và thực hiện phiếu yêu cầu."));
     const result = await this.transitions.execute({
       ticket: current,
       command: previous ? { ...command, occurredAt: new Date(previous.occurredAt) } : command,
@@ -100,7 +104,7 @@ export class TicketAssignmentCoordinator {
         ...(start ? { firstResponseAt: command.occurredAt } : {}), version: this.nextVersion(current),
       },
       assignment: previous?.assignment || { primaryAssigneeId: assigneeId, collaboratorIds: collaborators },
-      content: previous?.content || (command.reason ? `Phân bổ nhân sự: ${command.reason}` : "Phân bổ nhân sự và tiếp tục xử lý phiếu."),
+      content: assignmentContent,
       slaStep: previous ? previous.slaStep : start ? { kind: "milestone", milestone: "FirstResponse" } : undefined,
       operationKeyOverride: previous?.slaEventKey || `assignment:${current.id}:${current.version}`,
     });
@@ -111,7 +115,7 @@ export class TicketAssignmentCoordinator {
       return { ok: true, value: updated };
     } catch (_error) {
       ticketDiagnosticWarn("[TKT_ASSIGNMENT_NOTIFICATION_FAILED]", JSON.stringify({ ticketId: updated.id, correlationId: command.correlationId }));
-      return { ok: true, value: updated, code: "CompletedWithWarnings", warning: `Ticket ${updated.ticketCode} đã được phân công nhưng chưa gửi được thông báo (${command.correlationId}).` };
+      return { ok: true, value: updated, code: "CompletedWithWarnings", warning: `Ticket ${updated.ticketCode} ${isReassignment ? "đã cập nhật phân bổ" : "đã được phân công và thực hiện"} nhưng chưa gửi được thông báo (${command.correlationId}).` };
     }
   }
 

@@ -24,10 +24,26 @@ const EVENT_LABELS: Readonly<Record<string, string>> = {
   Cancelled: "Đã hủy phiếu",
 };
 
+const isAssignAndStartEvent = (event: ITicketEvent): boolean => {
+  if (event.activityType !== "Assign") return false;
+  const newValue = event.changes.newValue;
+  return Boolean(newValue && typeof newValue === "object" && !Array.isArray(newValue)
+    && (newValue as { operationType?: unknown }).operationType === "AssignAndStart");
+};
+
+const isReassignmentEvent = (event: ITicketEvent): boolean => {
+  if (event.activityType !== "Assign") return false;
+  const previousValue = event.changes.previousValue;
+  return Boolean(previousValue && typeof previousValue === "object" && !Array.isArray(previousValue)
+    && (previousValue as { status?: unknown }).status === "InProgress");
+};
+
 const eventLabel = (event: ITicketEvent): string => {
   if (event.activityType === "Worklog") return "Nhật ký xử lý";
   if (event.activityType === "WorklogCorrection") return "Correction Worklog";
   if (event.activityType === "Communication") return "Trao đổi email";
+  if (event.type === "Assigned" && isReassignmentEvent(event)) return "Đã cập nhật phân bổ";
+  if (event.type === "Assigned" && isAssignAndStartEvent(event)) return "Đã phân công và thực hiện";
   const content = event.changes.content;
   if (event.type === "StatusChanged" && typeof content === "string" && /^Created by\s+/i.test(content)) {
     return EVENT_LABELS.Created;
@@ -178,7 +194,11 @@ const pendingActivityMessage = (event: ITicketEvent): string | undefined => {
     return "Attachment đang chờ hoàn tất.";
   }
   if (event.activityType === "Assign" || event.type === "Assigned") {
-    return "Phân công đang chờ đồng bộ người tham gia. SLA hoặc trạng thái phiếu cũng chưa hoàn tất đồng bộ.";
+    return isReassignmentEvent(event)
+      ? "Cập nhật phân bổ đang chờ đồng bộ người tham gia. SLA hoặc trạng thái phiếu cũng chưa hoàn tất đồng bộ."
+      : isAssignAndStartEvent(event)
+      ? "Phân công và thực hiện đang chờ đồng bộ người tham gia. SLA hoặc trạng thái phiếu cũng chưa hoàn tất đồng bộ."
+      : "Phân công đang chờ đồng bộ người tham gia. SLA hoặc trạng thái phiếu cũng chưa hoàn tất đồng bộ.";
   }
   return "Hoạt động đang chờ hoàn tất đồng bộ.";
 };

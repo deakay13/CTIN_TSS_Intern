@@ -144,6 +144,10 @@ export const TicketAssignmentStep: React.FC<ITicketAssignmentStepProps> = (props
     { key: "employee", text: "Theo nhân viên" },
   ];
 
+  const isExistingAssignment = Boolean(ticket.assigneeEmail?.trim());
+  const assignmentActionLabel = isExistingAssignment ? "Cập nhật phân bổ" : "Phân công và thực hiện";
+  const assignmentSubmittingLabel = isExistingAssignment ? "Đang cập nhật..." : "Đang phân công và thực hiện...";
+
   return (
     <div className={`${styles.stepContentBox} ${styles.assignmentStepBox}`}>
       <div className={styles.triageStepCard}>
@@ -151,7 +155,7 @@ export const TicketAssignmentStep: React.FC<ITicketAssignmentStepProps> = (props
           {isOutOfScope && (
             <div className={styles.fullWidth}>
               <InlineAlert type="info"
-                message="Phiếu ngoài phạm vi vẫn cần chọn Lĩnh vực để tìm nhân sự phù hợp. Khi phân bổ thành công, phiếu bắt đầu xử lý và ghi nhận phản hồi đầu tiên." />
+                message="Phiếu ngoài phạm vi vẫn cần chọn Lĩnh vực để tìm nhân sự phù hợp. Khi phân công và thực hiện thành công, phiếu ghi nhận phản hồi đầu tiên." />
             </div>
           )}
           <div className={styles.fullWidth}>
@@ -405,7 +409,7 @@ export const TicketAssignmentStep: React.FC<ITicketAssignmentStepProps> = (props
             <ActionButton
               disabled={!isAssignmentReady || vm.isSubmitting}
               iconName="AddGroup"
-              label={vm.isSubmitting ? "Đang phân bổ..." : ticket.assigneeEmail ? "Cập nhật phân bổ" : "Xác nhận phân bổ"}
+              label={vm.isSubmitting ? assignmentSubmittingLabel : assignmentActionLabel}
               loading={vm.isSubmitting}
               onClick={() => setIsConfirmOpen(true)}
               variant="full"
@@ -415,11 +419,11 @@ export const TicketAssignmentStep: React.FC<ITicketAssignmentStepProps> = (props
       </div>
 
       {isConfirmOpen && (
-        <Modal isOpen onClose={() => setIsConfirmOpen(false)} title="Xác nhận phân bổ nhân sự" size="medium">
+        <Modal isOpen onClose={() => setIsConfirmOpen(false)} title={isExistingAssignment ? "Xác nhận cập nhật phân bổ" : "Xác nhận phân công và thực hiện"} size="medium">
           <div style={{ padding: "8px 4px" }}>
             <InlineAlert type="info" message={(ticket.status as string) === "InProgress"
               ? "Phiếu tiếp tục ở trạng thái Đang xử lý. Mốc phản hồi đầu tiên được giữ nguyên."
-              : "Phân bổ thành công sẽ bắt đầu xử lý phiếu và ghi nhận phản hồi đầu tiên nếu chưa có."} />
+              : "Phân công và thực hiện sẽ bắt đầu xử lý phiếu và ghi nhận phản hồi đầu tiên nếu chưa có."} />
             <dl className={styles.confirmDetails}>
               <div className={styles.confirmRow}><dt>Mã phiếu:</dt><dd>{ticket.ticketNumber || `#${ticket.id}`}</dd></div>
               <div className={styles.confirmRow}><dt>Phạm vi định tuyến:</dt><dd>{selectedScopeLabel}</dd></div>
@@ -433,7 +437,7 @@ export const TicketAssignmentStep: React.FC<ITicketAssignmentStepProps> = (props
               <ActionButton
                 disabled={vm.isSubmitting || !isAssignmentReady}
                 iconName="CheckMark"
-                label={vm.isSubmitting ? "Đang xử lý..." : "Xác nhận phân bổ"}
+                label={vm.isSubmitting ? "Đang xử lý..." : assignmentActionLabel}
                 loading={vm.isSubmitting}
                 onClick={() => { if (isAssignmentReady) { setIsConfirmOpen(false); void vm.submitAssignment(); } }}
                 variant="full"

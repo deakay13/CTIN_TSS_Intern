@@ -257,7 +257,7 @@ export const TicketQueue: React.FC<ITicketQueueProps> = ({
       ...(((ticket.status as string) === "Triage" || (ticket.status as string) === "InProgress") && ticket.workflowCapabilities?.canAssign
         ? [{
             key: "assign",
-            text: ticket.assigneeEmail ? "Cập nhật phân bổ" : "Phân bổ nhân sự",
+            text: ticket.assigneeEmail ? "Cập nhật phân bổ" : "Phân công và thực hiện",
             iconProps: { iconName: "Contact" },
             onClick: () => onActionTicket?.(ticket, "assign"),
           }]
