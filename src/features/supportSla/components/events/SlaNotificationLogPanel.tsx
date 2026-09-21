@@ -1,4 +1,5 @@
 import * as React from "react";
+
 import { useIsMobile } from "@core/hooks";
 import { ActionButton } from "@core/ui/buttons";
 import { ConfirmDialog } from "@core/ui/fields";
@@ -6,7 +7,10 @@ import { PaginationControls, usePagination } from "@core/ui/pagination";
 import DataTable, { type Column } from "@core/ui/table/DataTable";
 import { useToast } from "@core/ui/Toast";
 
-import type { ISlaNotificationOutboxRecord } from "../../models/ISlaNotification";
+import type {
+  ISlaNotificationOutboxRecord,
+  ISlaRecipientIdentity,
+} from "../../models/ISlaNotification";
 import type { SlaAdministrationVM } from "../SlaAdministrationUiTypes";
 import {
   slaNotificationChannelLabel,
@@ -14,8 +18,8 @@ import {
   slaWarningActionLabel,
   slaWarningMilestoneLabel,
 } from "../SlaUiLabels";
-import { SlaMetricStrip } from "../layout/SlaMetricStrip";
 import { SlaMobileCardList, SlaStatusDotBadge, type SlaStatusDotTone } from "../layout/SlaMobileCardList";
+import { SlaRecipientIdentityList } from "../layout/SlaRecipientIdentityList";
 import { SlaOverflowActions } from "../SlaOverflowActions";
 import styles from "../../styles/SlaManagementPage.module.scss";
 
@@ -25,6 +29,16 @@ const getDeliveryStatusTone = (status: string): SlaStatusDotTone => {
   if (status === "Retrying") return "warning";
   return "neutral";
 };
+
+const recipientIdentitiesForLog = (
+  log: ISlaNotificationOutboxRecord,
+  identitiesByEmail: Readonly<Record<string, ISlaRecipientIdentity>>,
+): readonly ISlaRecipientIdentity[] => log.recipients
+  .map((email) => {
+    const normalizedEmail = email.trim().toLowerCase();
+    return identitiesByEmail[normalizedEmail] || { email: normalizedEmail };
+  })
+  .filter((identity) => Boolean(identity.email));
 
 interface IReplayCommand {
   key: string;
@@ -55,10 +69,13 @@ export const SlaNotificationLogPanel: React.FC<{
         log.channel,
         log.idempotencyKey,
         log.recipients.join(" "),
+        log.recipients
+          .map((email) => vm.notificationRecipientIdentities[email.trim().toLowerCase()]?.displayName || "")
+          .join(" "),
       ].join(" ").toLowerCase();
       return matchesStatus && (!query || haystack.indexOf(query) >= 0);
     });
-  }, [searchText, selectedStatus, vm.notificationLogs]);
+  }, [searchText, selectedStatus, vm.notificationLogs, vm.notificationRecipientIdentities]);
   const statuses = React.useMemo(
     () => Array.from(new Set(vm.notificationLogs.map((log) => log.status))).sort(),
     [vm.notificationLogs],
@@ -103,7 +120,12 @@ export const SlaNotificationLogPanel: React.FC<{
       title: "Người nhận",
       width: "200px",
       wrapText: true,
-      render: (log) => log.recipients.join(", "),
+      render: (log) => (
+        <SlaRecipientIdentityList
+          emptyLabel="Chưa có người nhận"
+          identities={recipientIdentitiesForLog(log, vm.notificationRecipientIdentities)}
+        />
+      ),
     },
     {
       id: "status",
@@ -156,7 +178,7 @@ export const SlaNotificationLogPanel: React.FC<{
         return <SlaOverflowActions ariaLabel={`Thao tác với ${log.ticketCode}`} actions={actions} />;
       },
     },
-  ], [isReplaying, vm.canManageNotifications]);
+  ], [isReplaying, vm.canManageNotifications, vm.notificationRecipientIdentities]);
   const visibleColumns = React.useMemo(
     () => isCompactViewport
       ? columns.filter((column) => ["ticket", "action", "status", "actions"].includes(column.id || ""))
@@ -182,28 +204,6 @@ export const SlaNotificationLogPanel: React.FC<{
 
   return (
     <section aria-label="Nhật ký cảnh báo SLA">
-      <SlaMetricStrip metrics={[
-        {
-          label: "Đang chờ gửi",
-          value: vm.notificationLogs.filter((item) => item.status === "Pending" || item.status === "Processing").length,
-        },
-        {
-          label: "Đã gửi",
-          value: vm.notificationLogs.filter((item) => item.status === "Sent").length,
-          tone: "success",
-        },
-        {
-          label: "Gửi thất bại",
-          value: vm.notificationLogs.filter((item) => item.status === "Failed").length,
-          tone: "warning",
-        },
-        {
-          label: "Ngừng xử lý",
-          value: vm.notificationLogs.filter((item) => item.status === "DeadLetter").length,
-          tone: "danger",
-        },
-      ]} />
-
       <div className={styles.sectionToolbar}>
         <div className={styles.catalogFilters}>
           <select
@@ -290,7 +290,15 @@ export const SlaNotificationLogPanel: React.FC<{
               fields: [
                 { label: "Mốc SLA", value: slaWarningMilestoneLabel(log.target) },
                 { label: "Kênh gửi", value: slaNotificationChannelLabel(log.channel) },
-                { label: "Người nhận", value: log.recipients.join(", ") },
+                {
+                  label: "Người nhận",
+                  value: (
+                    <SlaRecipientIdentityList
+                      emptyLabel="Chưa có người nhận"
+                      identities={recipientIdentitiesForLog(log, vm.notificationRecipientIdentities)}
+                    />
+                  ),
+                },
                 { label: "Số lần thử lại", value: `${log.retryCount}/${log.maxRetries}` },
                 { label: "Đã gửi lúc", value: log.sentAt?.toLocaleString() || "—" },
                 {
@@ -312,6 +320,7 @@ export const SlaNotificationLogPanel: React.FC<{
         onPageSizeChange={pagination.setPageSize}
         pageSize={pagination.pageSize}
         pageSizeOptions={[10, 20, 50]}
+        hideInfo
         totalItems={filteredLogs.length}
         totalPages={pagination.totalPages}
         unit="thông báo"

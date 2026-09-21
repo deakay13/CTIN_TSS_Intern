@@ -23,6 +23,7 @@ import type {
   ISlaNotificationOutboxRecord,
   ISlaNotificationRepository,
   ISlaRecipientContext,
+  ISlaRecipientIdentity,
 } from "../models/ISlaNotification";
 import type { ITicketSlaAggregate } from "../models/ITicketSlaLifecycle";
 import type { IAuditVersionViewModel } from "@core/audit/models/IAuditVersion";
@@ -86,6 +87,9 @@ export interface ISlaTicketAdministrationWorkspace {
     ticketId: number,
     targets: readonly SlaWarningRecipientTarget[],
   ): Promise<ISlaRecipientContext>;
+  resolveNotificationRecipientIdentities?(
+    emails: readonly string[],
+  ): Promise<readonly ISlaRecipientIdentity[]>;
 }
 
 export interface ISharePointSlaAdministrationRepositories {
@@ -341,6 +345,17 @@ implements ISlaAdministrationDataSource {
     targets: readonly SlaWarningRecipientTarget[],
   ): Promise<ISlaRecipientContext> {
     return this.repositories.ticketWorkspace.getNotificationRecipients(ticketId, targets);
+  }
+
+  public resolveNotificationRecipientIdentities(
+    emails: readonly string[],
+  ): Promise<readonly ISlaRecipientIdentity[]> {
+    return this.repositories.ticketWorkspace.resolveNotificationRecipientIdentities
+      ? this.repositories.ticketWorkspace.resolveNotificationRecipientIdentities(emails)
+      : Promise.resolve(emails
+        .map((email) => email.trim().toLowerCase())
+        .filter(Boolean)
+        .map((email) => ({ email })));
   }
 
   public async appendNotificationIfAbsent(

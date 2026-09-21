@@ -88,6 +88,8 @@ export interface ISlaNotificationPreviewItem {
   recipientTargets: readonly SlaWarningRecipientTarget[];
   assignees: readonly ISlaRecipientIdentity[];
   recipients: readonly string[];
+  /** Display identities for the preview; recipients remains the delivery source of truth. */
+  recipientIdentities: readonly ISlaRecipientIdentity[];
   status: SlaNotificationPreviewItemStatus;
   issueCode?: ISlaNotificationEvaluationIssue["code"];
   issue?: string;

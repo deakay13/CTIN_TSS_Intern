@@ -87,11 +87,13 @@ const ADM_TAB_ITEMS = [
   { key: "rbac", headerText: "Ma trận Phân quyền", itemIcon: "Permissions" },
   { key: "datascope", headerText: "Phạm vi dữ liệu", itemIcon: "Filter" },
   { key: "routing", headerText: "Mô phỏng Định tuyến", itemIcon: "BranchMerge" },
+  { key: "intake-email-exclusions", headerText: "Email không tiếp nhận", itemIcon: "Blocked2" },
 ];
 
 export interface IAdmHubPageProps {
   runtime?: any;
   context?: WebPartContext;
+  intakeEmailExclusionsPanel?: React.ReactNode;
 }
 
 interface IAdmHubMobileActionRegistrationProps {
@@ -104,7 +106,7 @@ const AdmHubMobileActionRegistration: React.FC<IAdmHubMobileActionRegistrationPr
   return null;
 };
 
-export const AdmHubPage: React.FC<IAdmHubPageProps> = ({ runtime, context }) => {
+export const AdmHubPage: React.FC<IAdmHubPageProps> = ({ runtime, context, intakeEmailExclusionsPanel }) => {
   const isMobile = useIsMobile();
   const {
     isLoading: isAccessLoading,
@@ -266,9 +268,10 @@ export const AdmHubPage: React.FC<IAdmHubPageProps> = ({ runtime, context }) => 
       case 'rbac': return access.canManageRoles || access.canPreviewPermissions;
       case 'datascope': return access.canPreviewPermissions;
       case 'routing': return access.canEvaluateRouting;
+      case 'intake-email-exclusions': return Boolean(intakeEmailExclusionsPanel && access.hasAnyAccess);
       default: return false;
     }
-  }), [access]);
+  }), [access, intakeEmailExclusionsPanel]);
 
   const selectAdmTab = React.useCallback((tab: string): void => {
     const next = new URLSearchParams(searchParams);
@@ -539,6 +542,7 @@ export const AdmHubPage: React.FC<IAdmHubPageProps> = ({ runtime, context }) => 
       description="Quản lý nhân sự, nhóm HTKT, cấu hình định tuyến ticket, tập quyền RBAC và phễu lọc phạm vi dữ liệu."
     >
       {selectedTab !== "taxonomy"
+        && selectedTab !== "intake-email-exclusions"
         && !(selectedTab === "teams" && selectedTeamCapabilityView === "capabilities")
         && (
         <AdmHubMobileActionRegistration ownerKey={`adm:${selectedTab}`} actions={mobileActions} />
@@ -594,6 +598,8 @@ export const AdmHubPage: React.FC<IAdmHubPageProps> = ({ runtime, context }) => 
           {selectedTab === "taxonomy" && (
             <AdmTaxonomyManagementPanel context={context} service={taxonomyService} />
           )}
+
+          {selectedTab === "intake-email-exclusions" && intakeEmailExclusionsPanel}
 
           {selectedTab === "routing" && (
             <Stack tokens={{ childrenGap: 16 }}>

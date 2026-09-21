@@ -86,6 +86,7 @@ const getChildBreadcrumb = (pathname: string, search: string): IChildBreadcrumb 
       rbac: { childLabel: "Ma trận phân quyền", childIcon: "Permissions" },
       datascope: { childLabel: "Phạm vi dữ liệu", childIcon: "Filter" },
       routing: { childLabel: "Mô phỏng định tuyến", childIcon: "BranchMerge" },
+      "intake-email-exclusions": { childLabel: "Email không tiếp nhận", childIcon: "Blocked2" },
     };
     const child = children[tab] || children.employees;
     return { parentLabel: "Quản trị hệ thống", parentIcon: "Shield", ...child, parentPath: "/adm?tab=employees" };

@@ -2,7 +2,6 @@ import * as React from "react";
 import { Icon } from "@fluentui/react";
 import DateField from "@core/ui/DateField/DateField";
 import DropdownField from "@core/ui/fields/DropdownField";
-import Pager from "@core/ui/pager/Pager";
 import SearchBox from "@core/ui/SearchBox/SearchBox";
 import { IntakeStatusTabs, type IIntakeStatusTabItem } from "./IntakeStatusTabs";
 import type { IDropdownOption } from "@core/models";
@@ -19,6 +18,7 @@ export interface IIntakeFilterProps {
     ticketCreated: number;
     rejected: number;
     duplicate: number;
+    excludedSender: number;
     needsInfo?: number;
     unreplied?: number;
   };
@@ -32,10 +32,7 @@ export interface IIntakeFilterProps {
   searchKeyword: string;
   onSearchChange(keyword: string): void;
   onResetFilters(): void;
-  currentPage: number;
-  totalPages: number;
   totalItems: number;
-  onPageChange(page: number): void;
   isMobile?: boolean;
 }
 
@@ -69,7 +66,7 @@ export const IntakeFilter: React.FC<IIntakeFilterProps> = ({
   selectedLevel, onSelectLevel,
   dateRange, onDateRangeChange,
   searchKeyword, onSearchChange, onResetFilters,
-  currentPage, totalPages, totalItems, onPageChange,
+  totalItems,
   isMobile = false,
 }) => {
   const statusTabs: IIntakeStatusTabItem[] = React.useMemo(() => [
@@ -77,6 +74,7 @@ export const IntakeFilter: React.FC<IIntakeFilterProps> = ({
     { id: "ConfirmedPending", label: `Đã xác nhận (${statusCounts.confirmedPending})` },
     { id: "TicketCreated", label: `Đã tạo Ticket (${statusCounts.ticketCreated})` },
     { id: "Unreplied", label: `Chưa phản hồi Email (${statusCounts.unreplied ?? 0})` },
+    { id: "ExcludedSender", label: `Email không tiếp nhận (${statusCounts.excludedSender})` },
     { id: "Rejected", label: `Từ chối (${statusCounts.rejected})` },
     { id: "Duplicate", label: `Trùng lặp (${statusCounts.duplicate})` },
   ], [statusCounts]);
@@ -104,7 +102,7 @@ export const IntakeFilter: React.FC<IIntakeFilterProps> = ({
         </div>
       </div>
 
-      {/* Active Filter Chips & Pager */}
+      {/* Active Filter Chips */}
       <div className={styles.secondaryRow}>
         <div className={styles.activeChipsRow}>
           {hasActiveFilter ? (
@@ -153,9 +151,6 @@ export const IntakeFilter: React.FC<IIntakeFilterProps> = ({
           )}
         </div>
 
-        <div className={styles.toolbarPager}>
-          <Pager currentPage={currentPage} totalPages={totalPages} onPrevious={() => onPageChange(Math.max(1, currentPage - 1))} onNext={() => onPageChange(Math.min(totalPages, currentPage + 1))} labelBuilder={(c, t) => `Trang ${c} / ${t}`} />
-        </div>
       </div>
     </div>
   );

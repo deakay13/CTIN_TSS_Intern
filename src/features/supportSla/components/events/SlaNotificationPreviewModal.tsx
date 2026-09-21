@@ -11,6 +11,7 @@ import DataTable, { type Column } from "@core/ui/table/DataTable";
 import type {
   ISlaNotificationPreview,
   ISlaNotificationPreviewItem,
+  ISlaRecipientIdentity,
   SlaNotificationPreviewItemStatus,
 } from "../../models/ISlaNotification";
 import {
@@ -21,6 +22,7 @@ import {
   slaWarningRecipientTargetLabel,
 } from "../SlaUiLabels";
 import { SlaMobileCardList, SlaStatusDotBadge, type SlaStatusDotTone } from "../layout/SlaMobileCardList";
+import { SlaRecipientIdentityList } from "../layout/SlaRecipientIdentityList";
 import styles from "../../styles/SlaManagementPage.module.scss";
 
 const previewStatusLabel = (status: SlaNotificationPreviewItemStatus): string => ({
@@ -31,17 +33,6 @@ const previewStatusLabel = (status: SlaNotificationPreviewItemStatus): string =>
 
 const previewStatusTone = (status: SlaNotificationPreviewItemStatus): SlaStatusDotTone =>
   status === "Blocked" ? "danger" : status === "Existing" ? "success" : "neutral";
-
-const identityLabel = (identity: { email: string; displayName?: string }): string =>
-  identity.displayName ? `${identity.displayName} (${identity.email})` : identity.email;
-
-const assigneeLabel = (item: ISlaNotificationPreviewItem): string =>
-  item.assignees.length
-    ? item.assignees.map(identityLabel).join(", ")
-    : "Chưa phân công";
-
-const recipientLabel = (item: ISlaNotificationPreviewItem): string =>
-  item.recipients.length ? item.recipients.join(", ") : "Chưa có email hợp lệ";
 
 const milestoneLabel = (item: ISlaNotificationPreviewItem): string =>
   item.target || item.milestone
@@ -61,7 +52,7 @@ const issueLabel = (item: ISlaNotificationPreviewItem): string | undefined => {
     case "MISSING_TARGET":
       return "Mốc SLA chưa được cấu hình.";
     case "MISSING_RECIPIENT":
-      return "Chưa có email người nhận hợp lệ.";
+      return "Chưa có người nhận hợp lệ.";
     default:
       return undefined;
   }
@@ -75,6 +66,11 @@ const uniqueRecipientCount = (items: readonly ISlaNotificationPreviewItem[]): nu
 
 const uniqueTicketCount = (items: readonly ISlaNotificationPreviewItem[]): number =>
   new Set(items.map((item) => item.ticketId)).size;
+
+const recipientIdentitiesForDisplay = (item: ISlaNotificationPreviewItem): readonly ISlaRecipientIdentity[] => {
+  const identities = item.recipientIdentities || [];
+  return identities.length ? identities : item.recipients.map((email) => ({ email }));
+};
 
 export interface ISlaNotificationPreviewModalProps {
   isOpen: boolean;
@@ -110,7 +106,7 @@ export const SlaNotificationPreviewModal: React.FC<ISlaNotificationPreviewModalP
   }, [preview]);
 
   const selectedItems = sendableItems.filter((item) => selectedKeys.has(item.idempotencyKey));
-  const emailCount = uniqueRecipientCount(selectedItems);
+  const recipientCount = uniqueRecipientCount(selectedItems);
   const allSelected = sendableItems.length > 0 && selectedItems.length === sendableItems.length;
   const someSelected = selectedItems.length > 0 && !allSelected;
 
@@ -177,16 +173,19 @@ export const SlaNotificationPreviewModal: React.FC<ISlaNotificationPreviewModalP
       title: "Người đang đảm nhận",
       width: "235px",
       wrapText: true,
-      render: (item) => assigneeLabel(item),
+      render: (item) => <SlaRecipientIdentityList emptyLabel="Chưa phân công" identities={item.assignees} />,
     },
     {
       id: "recipients",
-      title: "Email sẽ nhận",
+      title: "Người sẽ nhận",
       width: "290px",
       wrapText: true,
       render: (item) => (
         <div className={styles.cellStack}>
-          <strong>{recipientLabel(item)}</strong>
+          <SlaRecipientIdentityList
+            emptyLabel="Chưa có người nhận hợp lệ"
+            identities={recipientIdentitiesForDisplay(item)}
+          />
           <small>{recipientTargetLabel(item)}</small>
         </div>
       ),
@@ -240,8 +239,8 @@ export const SlaNotificationPreviewModal: React.FC<ISlaNotificationPreviewModalP
     fields: [
       { label: "Trạng thái SLA", value: slaStateLabel(item.state) },
       { label: "Mốc / hành động", value: `${milestoneLabel(item)} · ${actionLabel(item)}` },
-      { label: "Người đang đảm nhận", value: assigneeLabel(item) },
-      { label: "Email sẽ nhận", value: recipientLabel(item) },
+      { label: "Người đang đảm nhận", value: <SlaRecipientIdentityList emptyLabel="Chưa phân công" identities={item.assignees} /> },
+      { label: "Người sẽ nhận", value: <SlaRecipientIdentityList emptyLabel="Chưa có người nhận hợp lệ" identities={recipientIdentitiesForDisplay(item)} /> },
       { label: "Nhóm người nhận", value: recipientTargetLabel(item) },
       { label: "Kênh gửi", value: item.channel ? slaNotificationChannelLabel(item.channel) : "—" },
       ...(issueLabel(item) ? [{ label: "Lý do chưa gửi", value: issueLabel(item) }] : []),
@@ -304,7 +303,7 @@ export const SlaNotificationPreviewModal: React.FC<ISlaNotificationPreviewModalP
             <strong>Ảnh chụp lúc {preview.asOf.toLocaleString()}</strong>
             <span>{ticketCount} Ticket đang có cảnh báo</span>
             <span>{selectedItems.length}/{sendableItems.length} dòng được chọn để gửi</span>
-            <span>{emailCount} email duy nhất</span>
+            <span>{recipientCount} người nhận duy nhất</span>
             <span>Hệ thống sẽ kiểm tra lại ngay trước khi gửi</span>
           </div>
 

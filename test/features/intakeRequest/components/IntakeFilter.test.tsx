@@ -76,10 +76,7 @@ describe("IntakeFilter", () => {
           searchKeyword=""
           onSearchChange={jest.fn()}
           onResetFilters={jest.fn()}
-          currentPage={1}
-          totalPages={1}
           totalItems={26}
-          onPageChange={jest.fn()}
         />
       );
     });
@@ -119,10 +116,7 @@ describe("IntakeFilter", () => {
           searchKeyword=""
           onSearchChange={jest.fn()}
           onResetFilters={jest.fn()}
-          currentPage={1}
-          totalPages={1}
           totalItems={10}
-          onPageChange={jest.fn()}
         />
       );
     });

@@ -15,6 +15,7 @@ import type {
   ISlaPolicyAdministrationRecord,
   ISlaPublishCommand,
   ISlaWarningPolicyDefinition,
+  SlaWarningRecipientTarget,
 } from "../models/ISlaPolicyAdministration";
 import type { ITicketSlaAggregate } from "../models/ITicketSlaLifecycle";
 import type { ISlaCommandActor } from "../models/ISlaControlWorkflow";
@@ -24,6 +25,7 @@ import type {
   ISlaNotificationOutboxRecord,
   ISlaNotificationPreview,
   ISlaNotificationPreviewItem,
+  ISlaRecipientContext,
   ISlaRecipientIdentity,
 } from "../models/ISlaNotification";
 import SlaControlWorkflowService from "../services/SlaControlWorkflowService";
@@ -61,6 +63,59 @@ const EMPTY_TICKET_SLA: ITicketSlaAggregate = {
     updatedAt: new Date(0),
   },
   events: [],
+};
+
+const resolvePreviewRecipientIdentities = (
+  emails: readonly string[],
+  targets: readonly SlaWarningRecipientTarget[],
+  identities?: ISlaRecipientContext["identities"],
+): readonly ISlaRecipientIdentity[] => {
+  const identityByEmail = new Map<string, ISlaRecipientIdentity>();
+  targets.forEach((target) => {
+    (identities?.[target] || []).forEach((identity) => {
+      const normalizedEmail = identity.email.trim().toLowerCase();
+      if (normalizedEmail && !identityByEmail.has(normalizedEmail)) {
+        identityByEmail.set(normalizedEmail, { ...identity, email: normalizedEmail });
+      }
+    });
+  });
+  return emails.map((email) => {
+    const normalizedEmail = email.trim().toLowerCase();
+    return identityByEmail.get(normalizedEmail) || { email: normalizedEmail };
+  });
+};
+
+const notificationRecipientEmail = (email: string): string => email.trim().toLowerCase();
+
+const notificationRecipientIdentityMap = (
+  identities: readonly ISlaRecipientIdentity[],
+): Readonly<Record<string, ISlaRecipientIdentity>> => identities.reduce<Record<string, ISlaRecipientIdentity>>(
+  (result, identity) => {
+    const email = notificationRecipientEmail(identity.email);
+    if (email) result[email] = { ...identity, email };
+    return result;
+  },
+  {},
+);
+
+const resolveNotificationRecipientIdentityMap = async (
+  dataSource: ISlaAdministrationDataSource,
+  logs: readonly ISlaNotificationOutboxRecord[],
+): Promise<Readonly<Record<string, ISlaRecipientIdentity>>> => {
+  if (!dataSource.resolveNotificationRecipientIdentities) return {};
+  const emails = Array.from(new Set(logs
+    .reduce<string[]>((result, log) => result.concat(log.recipients), [])
+    .map(notificationRecipientEmail)
+    .filter(Boolean)));
+  if (!emails.length) return {};
+  try {
+    return notificationRecipientIdentityMap(
+      await dataSource.resolveNotificationRecipientIdentities(emails),
+    );
+  } catch (caught) {
+    console.warn("[SLA_NOTIFICATION_RECIPIENT_IDENTITY_LOAD_FAILED]", caught);
+    return {};
+  }
 };
 
 export interface ISlaQueueEvaluationSummary {
@@ -128,6 +183,8 @@ export const useSlaAdministrationVM = (
     React.useState<readonly ITicketSlaAggregate[]>([]);
   const [notificationLogs, setNotificationLogs] =
     React.useState<readonly ISlaNotificationOutboxRecord[]>([]);
+  const [notificationRecipientIdentities, setNotificationRecipientIdentities] =
+    React.useState<Readonly<Record<string, ISlaRecipientIdentity>>>({});
   const [notificationIssues, setNotificationIssues] =
     React.useState<readonly ISlaNotificationEvaluationIssue[]>([]);
   const [notificationEvaluationSummary, setNotificationEvaluationSummary] =
@@ -157,6 +214,20 @@ export const useSlaAdministrationVM = (
     ? access.isResourceAllowed(actionCode, resource)
     : true,
   [access]);
+
+  const refreshNotificationLogs = React.useCallback(async (
+    logs: readonly ISlaNotificationOutboxRecord[],
+    signal?: { isDisposed?: () => boolean },
+  ): Promise<void> => {
+    const visibleLogs = logs.filter((log) => isResourceAllowed(
+      SLA_PERMISSION_ACTION_CODES.notificationManage,
+      { id: log.ticketId, projectKey: String(log.projectId) },
+    ));
+    const identities = await resolveNotificationRecipientIdentityMap(dataSource, visibleLogs);
+    if (signal?.isDisposed?.()) return;
+    setNotificationLogs(visibleLogs);
+    setNotificationRecipientIdentities(identities);
+  }, [dataSource, isResourceAllowed]);
 
   const loadSlaData = React.useCallback(async (signal?: { isDisposed?: () => boolean }): Promise<void> => {
     setIsLoading(true);
@@ -209,10 +280,7 @@ export const useSlaAdministrationVM = (
       setSeverityOptions(loadedSeverities);
       setTicketSla(selectedTicketSla);
       setTicketSlas(visibleTicketSlas);
-      setNotificationLogs(snapshot.notificationLogs.filter((log) => isResourceAllowed(
-        SLA_PERMISSION_ACTION_CODES.notificationManage,
-        { id: log.ticketId, projectKey: String(log.projectId) },
-      )));
+      await refreshNotificationLogs(snapshot.notificationLogs, signal);
     } catch (caught: unknown) {
       if (signal?.isDisposed?.()) return;
       setError(thisError(caught, "Không thể tải dữ liệu SLA."));
@@ -221,7 +289,7 @@ export const useSlaAdministrationVM = (
         setIsLoading(false);
       }
     }
-  }, [access, dataSource, isResourceAllowed, mappingReadActionCode]);
+  }, [access, dataSource, isResourceAllowed, mappingReadActionCode, refreshNotificationLogs]);
 
   React.useEffect(() => {
     let disposed = false;
@@ -885,10 +953,7 @@ export const useSlaAdministrationVM = (
         summary.failedNotifications = dispatchResult.failed;
       }
       summary.issueCount = issues.length;
-      setNotificationLogs((await dataSource.getNotificationLogs()).filter((log) => isResourceAllowed(
-        SLA_PERMISSION_ACTION_CODES.notificationManage,
-        { id: log.ticketId, projectKey: String(log.projectId) },
-      )));
+      await refreshNotificationLogs(await dataSource.getNotificationLogs());
       setNotificationIssues(issues);
       setNotificationEvaluationSummary(summary);
       setError(undefined);
@@ -897,7 +962,7 @@ export const useSlaAdministrationVM = (
       setError(thisError(caught, "Không thể đánh giá hàng đợi thông báo SLA."));
       return undefined;
     }
-  }, [canManageNotifications, dataSource, getProjectionCalendar, isResourceAllowed, ticketSlas, warnings]);
+  }, [canManageNotifications, dataSource, getProjectionCalendar, isResourceAllowed, refreshNotificationLogs, ticketSlas, warnings]);
 
   /**
    * Reads the same SLA warning queue as the send command, but deliberately
@@ -1023,6 +1088,11 @@ export const useSlaAdministrationVM = (
               channel: candidate.channel,
               recipientTargets: rule?.recipientTargets || [],
               recipients: candidate.recipients,
+              recipientIdentities: resolvePreviewRecipientIdentities(
+                candidate.recipients,
+                rule?.recipientTargets || [],
+                recipients.identities,
+              ),
               status: knownKeys.has(candidate.idempotencyKey) ? "Existing" : "New",
             });
           });
@@ -1038,6 +1108,7 @@ export const useSlaAdministrationVM = (
               channel: rule?.notificationChannels[0],
               recipientTargets: rule?.recipientTargets || [],
               recipients: [],
+              recipientIdentities: [],
               status: "Blocked",
               issueCode: issue.code,
               issue: issue.message,
@@ -1078,17 +1149,14 @@ export const useSlaAdministrationVM = (
         item.idempotencyKey === key);
       if (!record) throw new Error("Không tìm thấy bản ghi thông báo cần cập nhật.");
       await dataSource.saveNotification(transition(record));
-      setNotificationLogs((await dataSource.getNotificationLogs()).filter((log) => isResourceAllowed(
-        SLA_PERMISSION_ACTION_CODES.notificationManage,
-        { id: log.ticketId, projectKey: String(log.projectId) },
-      )));
+      await refreshNotificationLogs(await dataSource.getNotificationLogs());
       setError(undefined);
       return true;
     } catch (caught) {
       setError(thisError(caught, "Không thể cập nhật notification."));
       return false;
     }
-  }, [canManageNotifications, dataSource, isResourceAllowed, notificationLogs]);
+  }, [canManageNotifications, dataSource, isResourceAllowed, notificationLogs, refreshNotificationLogs]);
 
   const replayNotification = React.useCallback((key: string) =>
     updateNotification(key, (record) =>
@@ -1137,6 +1205,7 @@ export const useSlaAdministrationVM = (
     ticketSlaReadModel,
     selectTicketSla,
     notificationLogs,
+    notificationRecipientIdentities,
     notificationIssues,
     notificationEvaluationSummary,
     nextSlaActionAt,

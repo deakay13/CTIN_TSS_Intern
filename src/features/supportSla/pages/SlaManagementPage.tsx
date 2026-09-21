@@ -38,7 +38,12 @@ export const SlaManagementPage: React.FC<ISlaManagementPageProps> = ({
   const [searchParams, setSearchParams] = useSearchParams();
   const requestedSection = searchParams.get("section") as SlaSection | null;
   const active: SlaSection = requestedSection && requestedSection in SLA_SECTION_META ? requestedSection : "definitions";
+  const [showNotificationLog, setShowNotificationLog] = React.useState(false);
   const lastToastError = React.useRef<string>();
+
+  React.useEffect(() => {
+    if (active !== "events") setShowNotificationLog(false);
+  }, [active]);
 
   const handleSectionChange = React.useCallback(
     (section: SlaSection): void => {
@@ -80,7 +85,7 @@ export const SlaManagementPage: React.FC<ISlaManagementPageProps> = ({
     );
   }
 
-  const metrics = useSlaSectionMetrics(active, vm);
+  const metrics = useSlaSectionMetrics(active, vm, active === "events" && showNotificationLog);
 
   return (
     <PageLayout
@@ -116,7 +121,13 @@ export const SlaManagementPage: React.FC<ISlaManagementPageProps> = ({
             {active === "calendars" && <SlaCalendarsSection vm={vm} />}
             {active === "calendarExceptions" && <CalendarExceptionsSection vm={vm} />}
             {active === "warnings" && <SlaWarningsSection vm={vm} />}
-            {active === "events" && <SlaEventsSection vm={vm} />}
+            {active === "events" && (
+              <SlaEventsSection
+                onNotificationLogChange={setShowNotificationLog}
+                showNotificationLog={showNotificationLog}
+                vm={vm}
+              />
+            )}
           </main>
         </div>
       </section>

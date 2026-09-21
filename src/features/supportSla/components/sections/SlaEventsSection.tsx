@@ -96,7 +96,9 @@ const formatAuditValue = (value?: string): string => {
 
 export const SlaEventsSection: React.FC<{
   vm: SlaAdministrationVM;
-}> = ({ vm }) => {
+  showNotificationLog: boolean;
+  onNotificationLogChange: (show: boolean) => void;
+}> = ({ vm, showNotificationLog, onNotificationLogChange }) => {
   const toast = useToast();
   const isCompactViewport = useIsMobile(1024);
   const isMobile = useIsMobile(768);
@@ -125,7 +127,6 @@ export const SlaEventsSection: React.FC<{
   const [showRecalculation, setShowRecalculation] = React.useState(false);
   const [quickAction, setQuickAction] = React.useState<SlaQuickAction>();
   const [recalculationReason, setRecalculationReason] = React.useState("");
-  const [showNotificationLog, setShowNotificationLog] = React.useState(false);
   const [isNotificationPreviewOpen, setIsNotificationPreviewOpen] = React.useState(false);
   const [isLoadingNotificationPreview, setIsLoadingNotificationPreview] = React.useState(false);
   const [notificationPreview, setNotificationPreview] = React.useState<ISlaNotificationPreview>();
@@ -226,7 +227,7 @@ export const SlaEventsSection: React.FC<{
         toast.success(message);
       }
       setIsNotificationPreviewOpen(false);
-      setShowNotificationLog(true);
+      onNotificationLogChange(true);
     } finally {
       setIsEvaluatingNotifications(false);
     }
@@ -270,10 +271,10 @@ export const SlaEventsSection: React.FC<{
       label: showNotificationLog ? "Quay lại sự kiện" : "Nhật ký cảnh báo",
       iconName: showNotificationLog ? "Back" : "History",
       visible: vm.canManageNotifications,
-      onInvoke: () => setShowNotificationLog((current) => !current),
+      onInvoke: () => onNotificationLogChange(!showNotificationLog),
       ariaLabel: showNotificationLog ? "Quay lại danh sách sự kiện SLA" : "Xem nhật ký cảnh báo SLA",
     },
-  ], [isEvaluatingNotifications, isLoadingNotificationPreview, openNotificationPreview, showNotificationLog, vm.canManageNotifications]);
+  ], [isEvaluatingNotifications, isLoadingNotificationPreview, onNotificationLogChange, openNotificationPreview, showNotificationLog, vm.canManageNotifications]);
   useRegisterMobileActions("sla-events", mobileActions);
 
   const quickActions = (aggregate: typeof ticketItems[number]["aggregate"]) => ([
@@ -314,7 +315,7 @@ export const SlaEventsSection: React.FC<{
         >
           {showNotificationLog ? (
             <SlaNotificationLogPanel
-              onBack={() => setShowNotificationLog(false)}
+              onBack={() => onNotificationLogChange(false)}
               vm={vm}
             />
           ) : (
@@ -366,7 +367,7 @@ export const SlaEventsSection: React.FC<{
                   <ActionButton
                     iconName="History"
                     label="Nhật ký cảnh báo"
-                    onClick={() => setShowNotificationLog(true)}
+                    onClick={() => onNotificationLogChange(true)}
                     variant="full"
                   />
                 )}

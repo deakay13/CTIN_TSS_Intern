@@ -3,6 +3,8 @@ import type { WebPartContext } from "@microsoft/sp-webpart-base";
 
 import { useIsMobile } from "@core/hooks/useIsMobile";
 import type {
+  IIntakeBulkRejectInput,
+  IIntakeBulkRejectResult,
   IIntakeRejectPayload,
   IQuickIntakePayload,
 } from "../models/IIntakeRequest";
@@ -12,6 +14,7 @@ import IntakeAttachmentRepository from "../repositories/IntakeAttachmentReposito
 import IntakeLogRepository from "../repositories/IntakeLogRepository";
 import SharePointIntakeMessageRepository from "../repositories/SharePointIntakeMessageRepository";
 import IntakeService from "../services/IntakeService";
+import type { IIntakeEmailExclusionGateway } from "../contracts/IIntakeEmailExclusionGateway";
 
 import { useIntakeList } from "./useIntakeList";
 import { useIntakeModals } from "./useIntakeModals";
@@ -22,6 +25,7 @@ import { useAutoMapIntakes } from "./useAutoMapIntakes";
 export interface IUseIntakeVMOptions {
   context?: WebPartContext;
   service?: IntakeService;
+  emailExclusionGateway?: IIntakeEmailExclusionGateway;
 }
 
 export function useIntakeVM(options?: IUseIntakeVMOptions) {
@@ -38,7 +42,24 @@ export function useIntakeVM(options?: IUseIntakeVMOptions) {
   const isMobile = useIsMobile();
 
   // 1. List States & Pagination & Filters
-  const list = useIntakeList(service);
+  const list = useIntakeList(service, options?.emailExclusionGateway);
+  const [selectedIntakeIds, setSelectedIntakeIds] = React.useState<ReadonlySet<number>>(new Set());
+  const [isBulkRejecting, setIsBulkRejecting] = React.useState(false);
+
+  const selectableRequestIds = React.useMemo(() => new Set(
+    list.selectedStatus === "ExcludedSender"
+      ? list.requests
+        .filter((item) => item.emailExclusionMatch)
+        .map((item) => item.id)
+      : [],
+  ), [list.requests, list.selectedStatus]);
+
+  React.useEffect(() => {
+    setSelectedIntakeIds((current) => {
+      if (list.selectedStatus !== "ExcludedSender") return new Set();
+      return new Set(Array.from(current).filter((id) => selectableRequestIds.has(id)));
+    });
+  }, [list.selectedStatus, selectableRequestIds]);
 
   // Auto map incoming unmapped intakes
   useAutoMapIntakes(list.requests, options?.context, service, list.loadData);
@@ -89,6 +110,50 @@ export function useIntakeVM(options?: IUseIntakeVMOptions) {
     }
   };
 
+  const setIntakeSelected = (id: number, selected: boolean): void => {
+    if (!selectableRequestIds.has(id)) return;
+    setSelectedIntakeIds((current) => {
+      const next = new Set(current);
+      if (selected) next.add(id);
+      else next.delete(id);
+      return next;
+    });
+  };
+
+  const toggleSelectAll = (): void => {
+    setSelectedIntakeIds((current) => {
+      const allSelected = selectableRequestIds.size > 0
+        && Array.from(selectableRequestIds).every((id) => current.has(id));
+      return allSelected ? new Set() : new Set(selectableRequestIds);
+    });
+  };
+
+  const bulkRejectIntakes = async (
+    input: IIntakeBulkRejectInput,
+  ): Promise<IIntakeBulkRejectResult> => {
+    if (isBulkRejecting) throw new Error("Thao tác từ chối đang được xử lý.");
+    if (!options?.emailExclusionGateway) {
+      throw new Error("Danh sách email không tiếp nhận chưa sẵn sàng.");
+    }
+    const safeIds = input.intakeIds.filter((id) => selectableRequestIds.has(id));
+    setIsBulkRejecting(true);
+    try {
+      const result = await service.rejectIntakeRequests(
+        { ...input, intakeIds: safeIds },
+        options.emailExclusionGateway,
+      );
+      setSelectedIntakeIds((current) => {
+        const next = new Set(current);
+        result.succeededIds.forEach((id) => next.delete(id));
+        return next;
+      });
+      await list.loadData();
+      return result;
+    } finally {
+      setIsBulkRejecting(false);
+    }
+  };
+
   // 4. Compose Facade Return
   return {
     isMobile,
@@ -96,6 +161,7 @@ export function useIntakeVM(options?: IUseIntakeVMOptions) {
     // List
     isLoading: list.isLoading,
     error: list.error,
+    emailExclusionError: list.emailExclusionError,
     requests: list.requests,
     allRawRequests: list.allRawRequests,
     paginatedRequests: list.paginatedRequests,
@@ -119,6 +185,13 @@ export function useIntakeVM(options?: IUseIntakeVMOptions) {
     searchKeyword: list.searchKeyword,
     setSearchKeyword: list.setSearchKeyword,
     resetFilters: list.resetFilters,
+    selectedIntakeIds,
+    selectableCount: selectableRequestIds.size,
+    isAllSelected: selectableRequestIds.size > 0
+      && Array.from(selectableRequestIds).every((id) => selectedIntakeIds.has(id)),
+    setIntakeSelected,
+    toggleSelectAll,
+    isBulkRejecting,
     
     // Modals
     selectedItem: modals.selectedItem,
@@ -157,6 +230,8 @@ export function useIntakeVM(options?: IUseIntakeVMOptions) {
     rejectIntake,
     retrySync,
     markAsReplied,
+    bulkRejectIntakes,
     refresh: list.loadData,
+    retryEmailExclusions: list.retryEmailExclusions,
   };
 }

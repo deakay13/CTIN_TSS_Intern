@@ -1,4 +1,5 @@
 import type { TicketSeverity, TicketSource } from "@features/supportCore";
+import type { IIntakeEmailExclusionMatchView } from "../contracts/IIntakeEmailExclusionGateway";
 
 export type IntakeRequestStatus =
   | "New"
@@ -17,6 +18,7 @@ export type IntakeRequestFilterStatus =
   | "All"
   | "ConfirmedPending"
   | "TicketCreated"
+  | "ExcludedSender"
   | "Unreplied";
 
 export type IntakeNotificationType = "urgent" | "incomplete" | "unreplied";
@@ -160,6 +162,8 @@ export interface IIntakeRequest {
   /** Lịch sử email của Intake này (TSS_IntakeMessages), lazy-loaded khi mở chi tiết. */
   messages?: readonly IIntakeMessage[];
   alerts?: readonly string[]; // Các cảnh báo như "Có từ khóa khẩn cấp"
+  /** Dynamic UI projection; never persisted to TSS_IntakeRequests. */
+  emailExclusionMatch?: IIntakeEmailExclusionMatchView;
 }
 
 
@@ -250,6 +254,22 @@ export interface IIntakeRejectPayload {
   reasonCode?: string;
   note?: string;
   masterIntakeId?: number;
+}
+
+export interface IIntakeBulkRejectInput {
+  readonly intakeIds: readonly number[];
+  readonly reason: string;
+}
+
+export interface IIntakeBulkRejectFailure {
+  readonly intakeId: number;
+  readonly message: string;
+}
+
+export interface IIntakeBulkRejectResult {
+  readonly requestedCount: number;
+  readonly succeededIds: readonly number[];
+  readonly failures: readonly IIntakeBulkRejectFailure[];
 }
 
 export interface IIntakeIntegrationLog {

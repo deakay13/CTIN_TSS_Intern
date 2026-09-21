@@ -6,6 +6,11 @@ import type { ICurrentUser } from "@core/models";
 import { AccessDenied } from "@core/ui/AccessDenied";
 import { PageState } from "@core/ui/page/PageState";
 import { IntakeRoutePage } from "@features/intakeRequest";
+import {
+  IntakeEmailExclusionService,
+  SharePointIntakeEmailExclusionRepository,
+} from "@features/intakeEmailExclusions";
+import { ENV_TSS_DATA_SOURCE } from "@config/EnvConfig";
 import { OnCallPage } from "@features/onCall";
 import {
   createReportServices,
@@ -18,6 +23,8 @@ import type { ITssPageModule } from "../combineTssPageModules";
 import { ReportRuntimeAccessResolver } from "../reporting/ReportRuntimeAccessResolver";
 import { createIntakeEmailReplyRuntime } from
   "../intake/createIntakeEmailReplyRuntime";
+import { IntakeEmailExclusionGatewayAdapter } from
+  "../intake/IntakeEmailExclusionGatewayAdapter";
 
 interface IReportDashboardRouteProps {
   readonly context: WebPartContext;
@@ -80,7 +87,16 @@ export const usePlatformPageModule = (
   context: WebPartContext,
   currentUser: ICurrentUser,
   runtime: TssRuntime,
-): ITssPageModule<PlatformOperationsRouteKey> => React.useMemo(
+): ITssPageModule<PlatformOperationsRouteKey> => {
+  const emailExclusionGateway = React.useMemo(() => {
+    if (String(ENV_TSS_DATA_SOURCE).toLowerCase() === "mock") return undefined;
+    const service = new IntakeEmailExclusionService(
+      new SharePointIntakeEmailExclusionRepository(context),
+    );
+    return new IntakeEmailExclusionGatewayAdapter(service);
+  }, [context]);
+
+  return React.useMemo(
   () => ({
     key: "platform",
     pages: {
@@ -89,6 +105,7 @@ export const usePlatformPageModule = (
         <IntakeRoutePage
           context={context}
           emailReplyRuntime={createIntakeEmailReplyRuntime(context, runtime.frm)}
+          emailExclusionGateway={emailExclusionGateway}
         />
       ),
       onCall: (
@@ -99,5 +116,6 @@ export const usePlatformPageModule = (
       ),
     },
   }),
-  [context, currentUser, runtime.frm, runtime.platform.operationsRuntime],
+  [context, currentUser, emailExclusionGateway, runtime.frm, runtime.platform.operationsRuntime],
 );
+};

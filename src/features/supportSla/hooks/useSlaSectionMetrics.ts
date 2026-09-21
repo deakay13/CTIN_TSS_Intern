@@ -7,6 +7,7 @@ import type { ISlaAdministrationViewModel } from "../viewmodels/useSlaAdministra
 export const useSlaSectionMetrics = (
   section: SlaSection,
   vm: ISlaAdministrationViewModel,
+  showNotificationLog = false,
 ): ReadonlyArray<ISlaMetric> => {
   return React.useMemo<ReadonlyArray<ISlaMetric>>(() => {
     switch (section) {
@@ -92,6 +93,21 @@ export const useSlaSectionMetrics = (
       }
 
       case "events": {
+        if (showNotificationLog) {
+          const pending = vm.notificationLogs.filter(
+            (item) => item.status === "Pending" || item.status === "Processing",
+          ).length;
+          const sent = vm.notificationLogs.filter((item) => item.status === "Sent").length;
+          const failed = vm.notificationLogs.filter((item) => item.status === "Failed").length;
+          const deadLettered = vm.notificationLogs.filter((item) => item.status === "DeadLetter").length;
+          return [
+            { label: "Tổng thông báo", value: vm.notificationLogs.length, tone: "info", icon: "Mail" },
+            { label: "Đang chờ gửi", value: pending, tone: "info", icon: "Processing" },
+            { label: "Đã gửi", value: sent, tone: "success", icon: "CheckMark" },
+            { label: "Gửi lỗi / ngừng xử lý", value: failed + deadLettered, tone: "danger", icon: "ErrorBadge" },
+          ];
+        }
+
         const onTrackOrMet = vm.ticketSlaItems.filter(
           ({ readModel }) => readModel.state === "OnTrack" || readModel.state === "Met",
         ).length;
@@ -102,7 +118,12 @@ export const useSlaSectionMetrics = (
           ({ readModel }) => readModel.state === "Breached",
         ).length;
         return [
-          { label: "Tổng phiếu theo dõi", value: vm.ticketSlaItems.length, tone: "info", icon: "Ticket" },
+          {
+            label: "Tổng phiếu theo dõi",
+            value: vm.ticketSlaItems.length,
+            tone: "info",
+            icon: "Ticket",
+          },
           { label: "Đúng hạn", value: onTrackOrMet, tone: "success", icon: "CheckMark" },
           { label: "Có nguy cơ", value: atRisk, tone: "warning", icon: "Warning" },
           {
@@ -117,5 +138,5 @@ export const useSlaSectionMetrics = (
       default:
         return [];
     }
-  }, [section, vm]);
+  }, [section, showNotificationLog, vm]);
 };

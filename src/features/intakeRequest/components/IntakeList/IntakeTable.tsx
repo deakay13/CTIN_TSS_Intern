@@ -1,5 +1,5 @@
 import * as React from "react";
-import { Icon } from "@fluentui/react";
+import { Checkbox, Icon } from "@fluentui/react";
 import ViewButton from "@core/ui/buttons/ViewButton";
 import type { IIntakeRequest } from "../../models/IIntakeRequest";
 import { getIntakeNoteDisplay } from "../../helpers/intakeNotePresentation";
@@ -10,6 +10,9 @@ import styles from "./IntakeList.module.scss";
 export interface IIntakeCardItemProps {
   item: IIntakeRequest;
   onOpenDetail(item: IIntakeRequest): void;
+  selectable?: boolean;
+  selected?: boolean;
+  onSelectionChange?(item: IIntakeRequest, selected: boolean): void;
 }
 
 const SOURCE_ICON_MAP: Record<string, string> = {
@@ -24,7 +27,7 @@ export const SEVERITY_CONFIG: Record<string, { label: string; bg: string; color:
   Low: { label: "LOW", bg: "#f0fdf4", color: "#16a34a", border: "#86efac", alertBg: "#f0fdf4", alertBorder: "#16a34a", alertColor: "#166534" },
 };
 
-export const IntakeCardItem: React.FC<IIntakeCardItemProps> = ({ item, onOpenDetail }) => {
+export const IntakeCardItem: React.FC<IIntakeCardItemProps> = ({ item, onOpenDetail, selectable, selected, onSelectionChange }) => {
   const iconName = SOURCE_ICON_MAP[item.source] || "Message";
   const displayNote = getIntakeNoteDisplay(item.note);
   const ticketCreated = hasCreatedTicket(item);
@@ -41,6 +44,13 @@ export const IntakeCardItem: React.FC<IIntakeCardItemProps> = ({ item, onOpenDet
     <article className={styles.card} data-intake-id={item.id}>
       <div className={styles.cardHeader}>
         <div style={{ display: "flex", gap: "8px", alignItems: "center", flexWrap: "wrap" }}>
+          {selectable && (
+            <Checkbox
+              checked={selected}
+              ariaLabel={`Chọn ${item.requestNumber}`}
+              onChange={(_, checked) => onSelectionChange?.(item, checked === true)}
+            />
+          )}
           <div className={styles.sourceBadge}>
             <Icon iconName={iconName} className={styles.sourceIcon} />
             <span>{item.source}</span>
@@ -70,6 +80,14 @@ export const IntakeCardItem: React.FC<IIntakeCardItemProps> = ({ item, onOpenDet
           )}
           {item.status === "Routed" && (
             <span style={{ padding: "2px 8px", background: "#dff6dd", color: "#107c10", fontSize: "11px", fontWeight: 600, borderRadius: "12px", border: "1px solid #c1e4be", whiteSpace: "nowrap" }}>Đã chuyển Ticket</span>
+          )}
+          {item.emailExclusionMatch && (
+            <span
+              style={{ padding: "2px 8px", background: "#fff4ce", color: "#8a5300", fontSize: "11px", fontWeight: 600, borderRadius: "12px", border: "1px solid #fce8a6", whiteSpace: "nowrap" }}
+              role="status"
+            >
+              {item.emailExclusionMatch.label}
+            </span>
           )}
 
           {actionable && (!item.suggestedCustomerId || !item.suggestedProjectId || !item.suggestedDeviceId || !item.suggestedSerial) && (

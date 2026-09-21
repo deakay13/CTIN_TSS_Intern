@@ -18,6 +18,8 @@ import { IntakeStats } from "../../components/IntakeStats/IntakeStats";
 import { IntakeSubmissionModal } from "../../components/IntakeSubmissionModal/IntakeSubmissionModal";
 import { IntakeEditModal } from "../../components/IntakeEditModal/IntakeEditModal";
 import { IntakeEmailReplyModal } from "../../components/IntakeEmailReplyModal/IntakeEmailReplyModal";
+import { IntakeBulkSelectionBar } from "../../components/IntakeBulkSelection/IntakeBulkSelectionBar";
+import { IntakeBulkRejectDialog } from "../../components/IntakeBulkRejectDialog/IntakeBulkRejectDialog";
 import type {
   IIntakeRejectPayload,
   IIntakeRequest,
@@ -29,6 +31,7 @@ import { useIntakeAccess } from "../../components/IntakeAccessContext";
 import type { IIntakeEmailReplyRuntime } from
   "../../contracts/IIntakeEmailReply";
 import type { IIntakeEmailReviewRuntime } from "../../email";
+import type { IIntakeEmailExclusionGateway } from "../../contracts/IIntakeEmailExclusionGateway";
 import { createIntakeEmailReplyContext } from
   "../../helpers/intakeEmailReplyContext";
 import { useRegisterMobileActions } from "@features/layout/dynamicActions";
@@ -41,6 +44,7 @@ export interface IIntakePageProps {
   dataSource?: unknown;
   emailReplyRuntime?: IIntakeEmailReplyRuntime;
   reviewRuntime?: IIntakeEmailReviewRuntime;
+  emailExclusionGateway?: IIntakeEmailExclusionGateway;
 }
 
 const unavailableEmailReplyRuntime: IIntakeEmailReplyRuntime = {
@@ -53,11 +57,14 @@ export const IntakePage: React.FC<IIntakePageProps> = ({
   context,
   emailReplyRuntime = unavailableEmailReplyRuntime,
   reviewRuntime,
+  emailExclusionGateway,
 }) => {
   const navigate = useNavigate();
-  const vm = useIntakeVM({ context });
+  const vm = useIntakeVM({ context, emailExclusionGateway });
   const { access } = useIntakeAccess();
   const toast = useToast();
+  const [isBulkRejectOpen, setIsBulkRejectOpen] = React.useState(false);
+  const [bulkRejectError, setBulkRejectError] = React.useState<string>();
   const canCreateIntake = access.can("intake.create");
 
   const mobileActions = React.useMemo<readonly IMobileActionItem[]>(() => [
@@ -201,20 +208,45 @@ export const IntakePage: React.FC<IIntakePageProps> = ({
                 searchKeyword={vm.searchKeyword}
                 onSearchChange={vm.setSearchKeyword}
                 onResetFilters={vm.resetFilters}
-                currentPage={vm.currentPage}
-                totalPages={vm.totalPages}
                 totalItems={vm.totalItems}
-                onPageChange={vm.setCurrentPage}
                 isMobile={vm.isMobile}
               />
 
-              <IntakeList
+              {vm.selectedStatus === "ExcludedSender" && vm.emailExclusionError && (
+                <PageState
+                  kind="error"
+                  message={vm.emailExclusionError}
+                  action={{ label: "Thử lại", onClick: () => void vm.retryEmailExclusions() }}
+                />
+              )}
+
+              {vm.selectedStatus === "ExcludedSender" && !vm.emailExclusionError && (
+                <IntakeBulkSelectionBar
+                  selectedCount={vm.selectedIntakeIds.size}
+                  selectableCount={vm.selectableCount}
+                  allSelected={vm.isAllSelected}
+                  isBusy={vm.isBulkRejecting}
+                  onToggleAll={vm.toggleSelectAll}
+                  onReject={() => {
+                    setBulkRejectError(undefined);
+                    setIsBulkRejectOpen(true);
+                  }}
+                />
+              )}
+
+              {!(vm.selectedStatus === "ExcludedSender" && vm.emailExclusionError) && <IntakeList
                 isLoading={vm.isLoading}
                 error={vm.error}
                 items={vm.paginatedRequests}
+                currentPage={vm.currentPage}
+                totalPages={vm.totalPages}
+                onPageChange={vm.setCurrentPage}
                 isMobile={vm.isMobile}
                 onOpenDetail={vm.openDetail}
-              />
+                selectable={vm.selectedStatus === "ExcludedSender"}
+                selectedIds={vm.selectedIntakeIds}
+                onSelectionChange={(item, selected) => vm.setIntakeSelected(item.id, selected)}
+              />}
             </div>
 
             <div className={styles.sideColumn}>
@@ -287,6 +319,42 @@ export const IntakePage: React.FC<IIntakePageProps> = ({
         onClose={() => vm.setIsIntegrationOpen(false)}
         logs={vm.integrationLogs}
         onRetrySync={handleRetrySync}
+      />
+
+      <IntakeBulkRejectDialog
+        isOpen={isBulkRejectOpen}
+        selectedCount={vm.selectedIntakeIds.size}
+        isSubmitting={vm.isBulkRejecting}
+        errorMessage={bulkRejectError}
+        onDismiss={() => {
+          if (!vm.isBulkRejecting) setIsBulkRejectOpen(false);
+        }}
+        onConfirm={async (reason) => {
+          setBulkRejectError(undefined);
+          try {
+            const result = await vm.bulkRejectIntakes({
+              intakeIds: Array.from(vm.selectedIntakeIds),
+              reason,
+            });
+            if (result.succeededIds.length === 0) {
+              const message = result.failures[0]?.message || "Không có yêu cầu nào được từ chối.";
+              setBulkRejectError(message);
+              toast.error(message, { title: "Không thể từ chối" });
+              return;
+            }
+            setIsBulkRejectOpen(false);
+            const message = result.failures.length > 0
+              ? `Đã từ chối ${result.succeededIds.length}/${result.requestedCount} yêu cầu; ${result.failures.length} yêu cầu không còn hợp lệ.`
+              : `Đã từ chối ${result.succeededIds.length} yêu cầu.`;
+            result.failures.length > 0
+              ? toast.warning(message, { title: "Hoàn tất một phần" })
+              : toast.success(message, { title: "Thành công" });
+          } catch (error) {
+            const message = error instanceof Error ? error.message : String(error);
+            setBulkRejectError(message);
+            toast.error(message, { title: "Lỗi xử lý" });
+          }
+        }}
       />
     </PageLayout>
   );

@@ -7,9 +7,10 @@ import type { IIntakeNotificationSummary } from "../services/IntakeService";
 import { IntakeFilterHelper } from "../helpers/IntakeFilterHelper";
 import { hasCreatedTicket, isActionableIntake } from "../helpers/intakeStatus";
 import { intakeDiagnosticError, intakeDiagnosticFilter, logIntakeDiagnostic, nextIntakeDiagnosticId } from "../helpers/intakeDiagnostics";
+import type { IIntakeEmailExclusionGateway } from "../contracts/IIntakeEmailExclusionGateway";
 
 
-export function useIntakeList(service: IntakeService) {
+export function useIntakeList(service: IntakeService, emailExclusionGateway?: IIntakeEmailExclusionGateway) {
   const [isLoading, setIsLoading] = React.useState(true);
   const [error, setError] = React.useState<string>();
   const [requests, setRequests] = React.useState<readonly IIntakeRequest[]>([]);
@@ -31,6 +32,8 @@ export function useIntakeList(service: IntakeService) {
 
   const [currentPage, setCurrentPage] = React.useState(1);
   const [pageSize, setPageSize] = React.useState(6);
+  const [emailExclusionError, setEmailExclusionError] = React.useState<string>();
+  const loadSequence = React.useMemo(() => ({ current: 0 }), []);
 
   const activeFilter = React.useMemo<IIntakeFilter>(() => ({
     status: selectedStatus,
@@ -68,7 +71,36 @@ export function useIntakeList(service: IntakeService) {
     return requests.slice(start, start + pageSize);
   }, [requests, currentPage, totalPages, pageSize]);
 
+  const projectEmailExclusions = React.useCallback(async (
+    rawData: readonly IIntakeRequest[],
+  ): Promise<readonly IIntakeRequest[]> => {
+    const cleared = rawData.map(({ emailExclusionMatch: _, ...request }) => request as IIntakeRequest);
+    if (!emailExclusionGateway) {
+      setEmailExclusionError(undefined);
+      return cleared;
+    }
+    try {
+      const matches = await emailExclusionGateway.matchCandidates(
+        cleared
+          .filter((item) => Boolean(item.senderEmail))
+          .map((item) => ({ id: item.id, senderEmail: item.senderEmail })),
+      );
+      const matchById = new Map(matches.map((match) => [match.intakeId, match]));
+      setEmailExclusionError(undefined);
+      return cleared.map((item) => ({
+        ...item,
+        emailExclusionMatch: matchById.get(item.id),
+      }));
+    } catch (error) {
+      setEmailExclusionError(
+        error instanceof Error ? error.message : "Không thể tải quy tắc email không tiếp nhận.",
+      );
+      return cleared;
+    }
+  }, [emailExclusionGateway]);
+
   const loadData = React.useCallback(async () => {
+    const sequence = ++loadSequence.current;
     const viewLoadId = nextIntakeDiagnosticId();
     const startedAt = Date.now();
     logIntakeDiagnostic("view_load_start", { viewLoadId, filters: intakeDiagnosticFilter(activeFilter) });
@@ -82,11 +114,14 @@ export function useIntakeList(service: IntakeService) {
         service.fetchIntakeRequests({ status: "All" }),
         service.fetchIntegrationLogs(),
       ]);
-      const data = IntakeFilterHelper.filterList(rawData, activeFilter);
-      const notifSummary = await service.getNotificationSummary(rawData);
+      const projectedData = await projectEmailExclusions(rawData);
+      const data = IntakeFilterHelper.filterList(projectedData, activeFilter);
+      const notifSummary = await service.getNotificationSummary(projectedData);
+
+      if (sequence !== loadSequence.current) return;
 
       setRequests(data);
-      setAllRawRequests(rawData);
+      setAllRawRequests(projectedData);
       setSummary(notifSummary);
       setIntegrationLogs(logs);
       logIntakeDiagnostic("view_load_complete", { viewLoadId, rawCount: rawData.length, visibleCount: data.length,
@@ -97,7 +132,7 @@ export function useIntakeList(service: IntakeService) {
     } finally {
       setIsLoading(false);
     }
-  }, [service, activeFilter]);
+  }, [service, activeFilter, projectEmailExclusions]);
 
   React.useEffect(() => {
     void loadData();
@@ -109,6 +144,7 @@ export function useIntakeList(service: IntakeService) {
     const ticketCreatedCount = allRawRequests.filter((r) => hasCreatedTicket(r)).length;
     const rejectedCount = allRawRequests.filter((r) => r.status === "Rejected").length;
     const duplicateCount = allRawRequests.filter((r) => r.status === "Duplicate").length;
+    const excludedSenderCount = allRawRequests.filter((r) => isActionableIntake(r) && r.emailExclusionMatch).length;
 
     // Cần bổ sung thông tin (Thiếu khách hàng, dự án, thiết bị, serial)
     const needsInfoCount = allRawRequests.filter((r) => {
@@ -127,6 +163,7 @@ export function useIntakeList(service: IntakeService) {
       ticketCreated: ticketCreatedCount,
       rejected: rejectedCount,
       duplicate: duplicateCount,
+      excludedSender: excludedSenderCount,
       needsInfo: needsInfoCount,
       unreplied: unrepliedCount,
     };
@@ -146,16 +183,24 @@ export function useIntakeList(service: IntakeService) {
     const updatedRawRequests = allRawRequests.map((item) => (
       item.id === updated.id ? updated : item
     ));
-    const updatedSummary = await service.getNotificationSummary(updatedRawRequests);
+    const projectedRequests = await projectEmailExclusions(updatedRawRequests);
+    const updatedSummary = await service.getNotificationSummary(projectedRequests);
 
-    setAllRawRequests(updatedRawRequests);
-    setRequests(IntakeFilterHelper.filterList(updatedRawRequests, activeFilter));
+    setAllRawRequests(projectedRequests);
+    setRequests(IntakeFilterHelper.filterList(projectedRequests, activeFilter));
     setSummary(updatedSummary);
-  }, [allRawRequests, activeFilter, service]);
+  }, [allRawRequests, activeFilter, projectEmailExclusions, service]);
+
+  const retryEmailExclusions = React.useCallback(async (): Promise<void> => {
+    const projected = await projectEmailExclusions(allRawRequests);
+    setAllRawRequests(projected);
+    setRequests(IntakeFilterHelper.filterList(projected, activeFilter));
+  }, [activeFilter, allRawRequests, projectEmailExclusions]);
 
   return {
     isLoading,
     error,
+    emailExclusionError,
     setError,
     requests,
     allRawRequests,
@@ -181,6 +226,7 @@ export function useIntakeList(service: IntakeService) {
     setSearchKeyword,
     resetFilters,
     loadData,
+    retryEmailExclusions,
     updateRequestItemLocally
   };
 }

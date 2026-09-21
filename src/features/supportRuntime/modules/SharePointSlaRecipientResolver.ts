@@ -19,6 +19,11 @@ export default class SharePointSlaRecipientResolver {
     assignments: readonly PermissionAssignment[];
     employees: readonly ITssEmployee[];
   };
+  private employeeCache?: {
+    expiresAt: number;
+    employees: readonly ITssEmployee[];
+  };
+  private employeeRequest?: Promise<readonly ITssEmployee[]>;
   private readonly teamCache = new Map<string, ReturnType<SharePointSupportTeamRepository["getTeamByCode"]>>();
   private readonly teamMemberCache = new Map<string, ReturnType<SharePointSupportTeamRepository["getTeamMembers"]>>();
 
@@ -43,13 +48,7 @@ export default class SharePointSlaRecipientResolver {
 
     if (requestedTargets.has("Assignee") && ticket.primaryAssigneeEmail) {
       const assigneeEmail = this.normalizeEmail(ticket.primaryAssigneeEmail);
-      const assignee = activeEmployees.find((employee) =>
-        [employee.email, employee.upn, employee.employeeId, employee.id]
-          .some((identity) => this.normalizeEmail(identity) === assigneeEmail));
       result.Assignee!.push(assigneeEmail);
-      if (assignee?.displayName) {
-        identities.Assignee = [{ email: assigneeEmail, displayName: assignee.displayName }];
-      }
     }
     if (requestedTargets.has("TicketCreator") && ticket.createdByEmail) {
       result.TicketCreator!.push(this.normalizeEmail(ticket.createdByEmail));
@@ -68,8 +67,41 @@ export default class SharePointSlaRecipientResolver {
     Object.keys(result).forEach((key) => {
       const target = key as SlaWarningRecipientTarget;
       result[target] = Array.from(new Set((result[target] || []).map(this.normalizeEmail).filter(Boolean)));
+      const resolvedIdentities = this.toIdentities(result[target] || [], activeEmployees);
+      if (resolvedIdentities.length) identities[target] = resolvedIdentities;
     });
     return { targets: result, identities };
+  }
+
+  /** Resolves historical notification recipients for display only. */
+  public async resolveIdentities(
+    emails: readonly string[],
+  ): Promise<readonly ISlaRecipientIdentity[]> {
+    const employees = await this.getEmployees();
+    return this.toIdentities(emails, employees);
+  }
+
+  private toIdentities(
+    emails: readonly string[],
+    employees: readonly ITssEmployee[],
+  ): ISlaRecipientIdentity[] {
+    const employeeByIdentity = new Map<string, ITssEmployee>();
+    employees.forEach((employee) => {
+      [employee.email, employee.upn, employee.employeeId, employee.id].forEach((identity) => {
+        const normalized = this.normalizeEmail(identity);
+        if (normalized && !employeeByIdentity.has(normalized)) {
+          employeeByIdentity.set(normalized, employee);
+        }
+      });
+    });
+
+    return emails.map((email) => {
+      const normalizedEmail = this.normalizeEmail(email);
+      const displayName = employeeByIdentity.get(normalizedEmail)?.displayName?.trim();
+      return displayName && this.normalizeEmail(displayName) !== normalizedEmail
+        ? { email: normalizedEmail, displayName }
+        : { email: normalizedEmail };
+    });
   }
 
   private async resolveTeamLead(
@@ -176,7 +208,7 @@ export default class SharePointSlaRecipientResolver {
     }
     const [assignments, employees] = await Promise.all([
       this.assignments.getAllAssignments(),
-      this.employees.getAll(),
+      this.getEmployees(),
     ]);
     this.teamCache.clear();
     this.teamMemberCache.clear();
@@ -186,6 +218,26 @@ export default class SharePointSlaRecipientResolver {
       expiresAt: Date.now() + 30 * 1000,
     };
     return this.directoryCache;
+  }
+
+  private async getEmployees(): Promise<readonly ITssEmployee[]> {
+    if (this.employeeCache && this.employeeCache.expiresAt > Date.now()) {
+      return this.employeeCache.employees;
+    }
+    if (!this.employeeRequest) {
+      this.employeeRequest = this.employees.getAll().then((employees) => {
+        this.employeeCache = {
+          employees,
+          expiresAt: Date.now() + 30 * 1000,
+        };
+        return employees;
+      });
+    }
+    try {
+      return await this.employeeRequest;
+    } finally {
+      this.employeeRequest = undefined;
+    }
   }
 
   private getTeam(teamCode: string): ReturnType<SharePointSupportTeamRepository["getTeamByCode"]> {

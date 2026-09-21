@@ -11,6 +11,7 @@ import type {
 import type {
   ISlaNotificationOutboxRecord,
   ISlaRecipientContext,
+  ISlaRecipientIdentity,
   ISlaNotificationDispatchResult,
 } from "./ISlaNotification";
 import type { ITicketSlaAggregate } from "./ITicketSlaLifecycle";
@@ -78,6 +79,10 @@ export interface ISlaAdministrationDataSource {
     ticketId: number,
     targets: readonly SlaWarningRecipientTarget[],
   ): Promise<ISlaRecipientContext>;
+  /** Resolves display names for notification log recipients without changing delivery emails. */
+  resolveNotificationRecipientIdentities?(
+    emails: readonly string[],
+  ): Promise<readonly ISlaRecipientIdentity[]>;
   appendNotificationIfAbsent(
     record: ISlaNotificationOutboxRecord,
   ): Promise<{ record: ISlaNotificationOutboxRecord; created: boolean }>;

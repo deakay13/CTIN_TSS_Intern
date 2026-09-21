@@ -1,10 +1,10 @@
 import SharePointSlaRecipientResolver from "@features/supportRuntime/modules/SharePointSlaRecipientResolver";
 
-const employee = (id: string, email: string) => ({
+const employee = (id: string, email: string, displayName = email) => ({
   id,
   employeeId: id,
   upn: email,
-  displayName: email,
+  displayName,
   email,
   jobTitle: "",
   departmentId: "",
@@ -76,9 +76,9 @@ describe("SharePointSlaRecipientResolver", () => {
     };
     const employees = {
       getAll: jest.fn().mockResolvedValue([
-        employee("lead-a", "lead-a@ctin.vn"),
+        employee("lead-a", "lead-a@ctin.vn", "Nguyễn Văn Lead"),
         employee("backup-a", "backup-a@ctin.vn"),
-        employee("director", "director@ctin.vn"),
+        employee("director", "director@ctin.vn", "Trưởng phòng"),
         employee("outsider", "outsider@ctin.vn"),
       ]),
     };
@@ -90,6 +90,11 @@ describe("SharePointSlaRecipientResolver", () => {
       Assignee: ["assignee@ctin.vn"],
       TeamLead: ["lead-a@ctin.vn"],
       Leadership: ["director@ctin.vn"],
+    });
+    expect(result.identities).toEqual({
+      Assignee: [{ email: "assignee@ctin.vn" }],
+      TeamLead: [{ email: "lead-a@ctin.vn", displayName: "Nguyễn Văn Lead" }],
+      Leadership: [{ email: "director@ctin.vn", displayName: "Trưởng phòng" }],
     });
     expect(teams.getTeamMembers).toHaveBeenCalledWith("10");
   });
@@ -107,6 +112,32 @@ describe("SharePointSlaRecipientResolver", () => {
     }, ["TicketCreator"]);
 
     expect(result.targets.TicketCreator).toEqual(["creator@ctin.vn"]);
+  });
+
+  it("resolves notification log identities from employees without loading assignments", async () => {
+    const assignments = { getAllAssignments: jest.fn() };
+    const employees = {
+      getAll: jest.fn().mockResolvedValue([
+        employee("minh", "minhnv@ctin.vn", "Nguyễn Văn Minh"),
+        employee("tester02", "tester02@ctin.vn", "Tester 02"),
+      ]),
+    };
+    const resolver = new SharePointSlaRecipientResolver(
+      assignments as never,
+      {} as never,
+      employees as never,
+    );
+
+    await expect(resolver.resolveIdentities([
+      "MINHNV@CTIN.VN",
+      "tester02@ctin.vn",
+      "group@ctin.vn",
+    ])).resolves.toEqual([
+      { email: "minhnv@ctin.vn", displayName: "Nguyễn Văn Minh" },
+      { email: "tester02@ctin.vn", displayName: "Tester 02" },
+      { email: "group@ctin.vn" },
+    ]);
+    expect(assignments.getAllAssignments).not.toHaveBeenCalled();
   });
 
   it("falls back to active Backup when the assigned Team has no active PrimaryLeader", async () => {

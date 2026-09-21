@@ -1,0 +1,51 @@
+@import "../../../../core/ui/styles/variables.scss";
+
+.formBody {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.description {
+  margin: 0;
+  color: var(--color-neutral-600);
+  font-size: 13px;
+  line-height: 1.5;
+}
+
+.statusCard {
+  padding: 12px 14px;
+  border: 1px solid var(--color-border-base);
+  border-radius: 8px;
+  background: var(--color-surface-muted);
+}
+
+.statusToggle {
+  :global(.ms-Toggle-label) {
+    margin-bottom: 0;
+    color: var(--color-neutral-700);
+    font-weight: 600;
+  }
+}
+
+@media (min-width: 1025px) {
+  .formBody {
+    gap: 16px;
+  }
+}
+
+@media (min-width: 769px) and (max-width: 1024px) {
+  .formBody {
+    gap: 14px;
+  }
+}
+
+@media (max-width: 768px) {
+  .formBody {
+    gap: 12px;
+  }
+
+  .statusCard {
+    padding: 10px 12px;
+  }
+}
