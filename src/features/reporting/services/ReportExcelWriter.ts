@@ -29,6 +29,23 @@ export class ReportExcelWriter implements IReportExportWriter {
       const reportTitle = this.reportTypeTitle(reportType);
       this.styleBuilder.applyStyles(worksheet, projected, reportTitle);
 
+      (projected.additionalSheets ?? []).forEach((additionalSheet) => {
+        const detailWorksheet = workbook.addWorksheet(additionalSheet.name);
+        this.styleBuilder.applyStyles(
+          detailWorksheet,
+          additionalSheet,
+          additionalSheet.title,
+          {
+            enableAutoSum: false,
+            enableAutoFilter: additionalSheet.kind === "detail",
+            headerStyle: "navy",
+            freezeRows: 4,
+            wrapText: additionalSheet.kind === "detail",
+            centerTextColumns: [],
+          },
+        );
+      });
+
       const buffer = await workbook.xlsx.writeBuffer();
       return {
         fileName: `rep-${this.reportTypeSlug(reportType)}-${this.dateStamp(this.clock())}.xlsx`,

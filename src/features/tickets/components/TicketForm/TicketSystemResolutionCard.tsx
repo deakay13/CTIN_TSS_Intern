@@ -5,6 +5,7 @@ import type { TicketScopeResolutionState, TicketScopeStatus } from "../../contra
 import { TicketRoutingRecommendation } from "./TicketRoutingRecommendation";
 import type { ITicketRoutingPresentation } from "../../viewmodels/ticketRoutingRecommendationPresentation";
 import { getVendorSupportStatus, getVendorSupportStatusPresentation } from "@features/supportCatalog/helpers/VendorSupportStatus";
+import { CustomerServiceWarningPolicy } from "@features/supportCatalog/policies/CustomerServiceWarningPolicy";
 import styles from "../../styles/TicketForm.module.scss";
 
 export interface ITicketSystemResolutionValues {
@@ -12,6 +13,7 @@ export interface ITicketSystemResolutionValues {
   scopeResolutionState?: TicketScopeResolutionState;
   customerName?: string;
   projectName?: string;
+  customerSupportEndAt?: string;
   deviceName?: string;
   serialNumber?: string;
   vendorSupportEndAt?: string;
@@ -102,14 +104,17 @@ export const TicketSystemResolutionCard: React.FC<ITicketSystemResolutionCardPro
     return target.replace(/^Hạn\s+/i, "");
   };
 
-  const renderVendorSupportBadge = (): React.ReactNode => {
-    const parsedEndAt = resolution.vendorSupportEndAt ? new Date(resolution.vendorSupportEndAt) : undefined;
-    const status = getVendorSupportStatus(parsedEndAt && !Number.isNaN(parsedEndAt.getTime()) ? parsedEndAt : undefined);
+  const renderSupportBadge = (endAt: string | undefined, source: "customer" | "vendor"): React.ReactNode => {
+    const parsedEndAt = endAt ? new Date(endAt) : undefined;
+    const validEndAt = parsedEndAt && !Number.isNaN(parsedEndAt.getTime()) ? parsedEndAt : undefined;
+    const status = source === "customer"
+      ? CustomerServiceWarningPolicy.calculate(validEndAt)
+      : getVendorSupportStatus(validEndAt);
     const presentation = getVendorSupportStatusPresentation(status);
     return (
       <div className={styles.itemValue} style={{ display: "flex", alignItems: "center", gap: 8 }}>
         <span>
-          {parsedEndAt && !Number.isNaN(parsedEndAt.getTime()) ? parsedEndAt.toLocaleDateString("vi-VN") : "—"}
+          {validEndAt ? validEndAt.toLocaleDateString("vi-VN") : "—"}
         </span>
         <span
           style={{
@@ -236,10 +241,16 @@ export const TicketSystemResolutionCard: React.FC<ITicketSystemResolutionCardPro
               ) : null}
             </div>
           </div>
+          {scopeState !== "OutOfScope" && resolution.projectName ? (
+            <div className={styles.resolutionItem}>
+              <span className={styles.itemLabel}>Hạn hỗ trợ khách hàng</span>
+              {renderSupportBadge(resolution.customerSupportEndAt, "customer")}
+            </div>
+          ) : null}
           {scopeState !== "OutOfScope" && resolution.deviceName ? (
             <div className={styles.resolutionItem}>
               <span className={styles.itemLabel}>Hạn hỗ trợ hãng</span>
-              {renderVendorSupportBadge()}
+              {renderSupportBadge(resolution.vendorSupportEndAt, "vendor")}
             </div>
           ) : null}
         </div>

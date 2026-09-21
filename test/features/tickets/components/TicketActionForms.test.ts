@@ -52,6 +52,7 @@ import { TicketTimeline } from "@features/tickets/components/TicketTimeline/Tick
 import { TicketReasonActionForm } from "@features/tickets/components/TicketActionPanel/TicketReasonActionForm";
 import { TicketScopeCorrectionForm } from "@features/tickets/components/TicketActionPanel/TicketScopeCorrectionForm";
 import { TicketTechnicalClassificationForm } from "@features/tickets/components/TicketActionPanel/TicketTechnicalClassificationForm";
+import { TicketWorklogForm } from "@features/tickets/components/TicketActionPanel/TicketWorklogForm";
 import type { ITicket } from "@features/tickets/models/ITicket";
 import type { ITicketWorkflowFormGateway } from "@features/tickets/contracts/ITicketDependencyGateways";
 
@@ -744,6 +745,124 @@ describe("Tickets - Action Forms Suite", () => {
 
       expect(JSON.stringify(renderer.toJSON())).toContain("Giá trị mới:");
       expect(JSON.stringify(renderer.toJSON())).toContain("Out of scope");
+      renderer.unmount();
+    });
+  });
+
+  describe("TicketWorklogForm", () => {
+    const ticket: ITicket = {
+      id: 61,
+      ticketNumber: "TSS-202609-0061",
+      source: "Portal",
+      status: "InProgress",
+      summary: "Worklog Test",
+      requesterEmail: "requester@ctin.vn",
+      version: '"3"',
+    };
+
+    it("renders worklog form with quick duration presets and dropzone", () => {
+      const renderer = create(React.createElement(TicketWorklogForm, {
+        ticket,
+        onBack: jest.fn(),
+        onSubmit: jest.fn(),
+        onSuccess: jest.fn(),
+        onWarning: jest.fn(),
+        onError: jest.fn(),
+      }));
+
+      const tree = JSON.stringify(renderer.toJSON());
+      expect(tree).toContain("Ghi nhận nhật ký xử lý");
+      expect(tree).toContain("Thời lượng xử lý");
+      expect(tree).toContain("15p");
+      expect(tree).toContain("30p");
+      expect(tree).toContain("1 giờ");
+      expect(tree).toContain("Kéo thả tệp vào đây hoặc");
+      renderer.unmount();
+    });
+
+    it("selects quick duration preset to fill duration input", async () => {
+      const renderer = create(React.createElement(TicketWorklogForm, {
+        ticket,
+        onBack: jest.fn(),
+        onSubmit: jest.fn(),
+        onSuccess: jest.fn(),
+        onWarning: jest.fn(),
+        onError: jest.fn(),
+      }));
+
+      const durationButton = renderer.root.findAllByType("button").find((btn) => btn.props.children === "30p");
+      expect(durationButton).toBeDefined();
+
+      await act(async () => {
+        durationButton?.props.onClick();
+      });
+
+      const durationInput = renderer.root.findByProps({ id: "ticket-worklog-duration" });
+      expect(durationInput.props.value).toBe("30");
+      renderer.unmount();
+    });
+
+    it("submits with auto-committed link if URL field has value without clicking Add", async () => {
+      const onSubmit = jest.fn().mockResolvedValue(undefined);
+      const onSuccess = jest.fn();
+      const renderer = create(React.createElement(TicketWorklogForm, {
+        ticket,
+        onBack: jest.fn(),
+        onSubmit,
+        onSuccess,
+        onWarning: jest.fn(),
+        onError: jest.fn(),
+      }));
+
+      const textarea = renderer.root.findByProps({ id: "ticket-worklog-content" });
+      const durationInput = renderer.root.findByProps({ id: "ticket-worklog-duration" });
+      const linkInput = renderer.root.findByProps({ id: "ticket-worklog-link" });
+
+      await act(async () => {
+        textarea.props.onChange({ target: { value: "Đã khắc phục xong sự cố nguồn" } });
+        durationInput.props.onChange({ target: { value: "45" } });
+        linkInput.props.onChange({ target: { value: "https://support.ctin.vn/kb/123" } });
+      });
+
+      const submitButton = renderer.root.findAllByType("button").find((btn) => btn.props.iconName === "AddNotes");
+      expect(submitButton).toBeDefined();
+
+      await act(async () => {
+        await submitButton?.props.onClick();
+      });
+
+      expect(onSubmit).toHaveBeenCalledWith(
+        61,
+        expect.objectContaining({
+          content: "Đã khắc phục xong sự cố nguồn",
+          durationMinutes: 45,
+          links: [{ url: "https://support.ctin.vn/kb/123", label: undefined }],
+        }),
+        '"3"'
+      );
+      expect(onSuccess).toHaveBeenCalledWith("Đã ghi nhận nhật ký xử lý.");
+      renderer.unmount();
+    });
+
+    it("shows validation error when content is empty", async () => {
+      const onSubmit = jest.fn();
+      const renderer = create(React.createElement(TicketWorklogForm, {
+        ticket,
+        onBack: jest.fn(),
+        onSubmit,
+        onSuccess: jest.fn(),
+        onWarning: jest.fn(),
+        onError: jest.fn(),
+      }));
+
+      const submitButton = renderer.root.findAllByType("button").find((btn) => btn.props.iconName === "AddNotes");
+      await act(async () => {
+        await submitButton?.props.onClick();
+      });
+
+      expect(onSubmit).not.toHaveBeenCalled();
+      const errorText = renderer.root.findByProps({ role: "alert" });
+      expect(errorText.props.children).toBe("Vui lòng nhập nội dung nhật ký xử lý.");
       renderer.unmount();
     });
   });

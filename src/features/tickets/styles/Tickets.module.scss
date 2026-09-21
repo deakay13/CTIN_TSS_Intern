@@ -470,7 +470,28 @@
   margin-top: 0 !important;
 }
 
-.filterPanel { display: grid; gap: 16px; }
+.filterPanel {
+  display: grid;
+  gap: 16px;
+
+  // The email/date fields in this panel are plain <label><input> pairs, unlike
+  // the DropdownField fields above them which render their own visible label.
+  // .filterField/.filterLabel are also reused by the compact toolbar search
+  // box, where labels are intentionally hidden, so the visible-label override
+  // is scoped to this panel only.
+  .filterField {
+    align-items: stretch;
+    flex-direction: column;
+    gap: 4px;
+  }
+
+  .filterLabel {
+    color: var(--color-neutral-700, #333);
+    display: block;
+    font-size: 14px;
+    font-weight: 600;
+  }
+}
 .filterDateGrid { display: grid; gap: 12px; grid-template-columns: repeat(2, minmax(0, 1fr)); }
 .filterError { color: #a80000; font-size: 13px; line-height: 1.4; }
 .filterActions { display: flex; justify-content: flex-end; gap: 8px; padding-top: 8px; }

@@ -878,9 +878,38 @@ export const SupportTeamMasterDetailPanel: React.FC<ISupportTeamMasterDetailPane
           <div style={{ marginBottom: '12px' }}>
             <DefaultButton
               text="Quay lại danh sách nhóm"
-              iconProps={{ iconName: 'Back' }}
+              iconProps={{ iconName: 'Back', styles: { root: { color: '#0284c7', fontSize: '12px' } } }}
               onClick={() => setMobileView('master')}
-              styles={{ root: { minHeight: '44px', borderRadius: '6px', fontSize: '13px' } }}
+              styles={{
+                root: {
+                  minHeight: '44px',
+                  borderRadius: '999px',
+                  fontSize: '13px',
+                  fontWeight: 600,
+                  color: '#334155',
+                  background: '#ffffff',
+                  border: '1px solid #dbe3ea',
+                  boxShadow: '0 1px 2px rgba(15, 23, 42, 0.04)',
+                  paddingLeft: '6px',
+                  paddingRight: '14px',
+                },
+                rootHovered: {
+                  background: '#ffffff',
+                  borderColor: '#0284c7',
+                  boxShadow: '0 2px 6px rgba(2, 132, 199, 0.15)',
+                  color: '#334155',
+                },
+                icon: {
+                  alignItems: 'center',
+                  background: '#eff6ff',
+                  borderRadius: '50%',
+                  display: 'flex',
+                  height: '22px',
+                  justifyContent: 'center',
+                  marginRight: '8px',
+                  width: '22px',
+                },
+              }}
             />
           </div>
         )}

@@ -140,6 +140,7 @@ describe("SharePoint Gateways Unit Test Suite", () => {
           code: "DA-2026-001",
           name: "Dự án Bảo trì Hệ thống Mạng VNPT 2026",
           region: "Miền Bắc",
+          serviceEndDate: future,
           isActive: true,
         },
         {
@@ -148,6 +149,7 @@ describe("SharePoint Gateways Unit Test Suite", () => {
           code: "EXPIRED-001",
           name: "Expired project",
           region: undefined,
+          serviceEndDate: expired,
           isActive: false,
         },
       ]);
@@ -292,6 +294,7 @@ describe("SharePoint Gateways Unit Test Suite", () => {
           code: "DA-2026-001",
           name: undefined,
           serviceStartDate: past,
+          serviceEndDate: new Date(now.getTime() - 86400000 * 2).toISOString(),
           isActive: false,
         }],
       });
@@ -349,6 +352,7 @@ describe("SharePoint Gateways Unit Test Suite", () => {
           code: "DA-2026-002",
           name: undefined,
           serviceStartDate: today,
+          serviceEndDate: "2099-12-31",
           isActive: true,
         }, {
           id: 101,
@@ -356,6 +360,7 @@ describe("SharePoint Gateways Unit Test Suite", () => {
           code: "DA-2026-001",
           name: undefined,
           serviceStartDate: "2020-01-01",
+          serviceEndDate: today,
           isActive: true,
         }],
       });

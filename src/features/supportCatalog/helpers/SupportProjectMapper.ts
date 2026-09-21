@@ -49,12 +49,16 @@ export class SupportProjectMapper {
       name: d.DeviceName || d.DeviceCode || d.Title || d.AssetCode || ""
     })).filter(d => d.id > 0);
 
-    let poCode = "";
-    if (typeof item.POId === "object" && item.POId) {
-      poCode = item.POId.Title || item.POId.POCode || "";
-    }
-    const poId = item.POIdId
-      || this.lookupIds(item.POId)[0]
+    const poLookups = this.lookupCollection(item.POId);
+    const poCodes = poLookups
+      .map((po) => po.POCode || po.Title || "")
+      .filter((code): code is string => Boolean(code));
+    const poCode = poCodes.length > 3
+      ? `${poCodes.slice(0, 3).join("; ")}; ...`
+      : poCodes.join("; ");
+    const rawPoIds = this.lookupIds(item.POIdId);
+    const poIds = rawPoIds.length > 0 ? rawPoIds : this.lookupIds(item.POId);
+    const poId = poIds[0]
       || (typeof item.POId === "number" ? item.POId : undefined);
 
     let vendorID = "";
@@ -112,7 +116,9 @@ export class SupportProjectMapper {
       devicePartNumber,
       deviceSerialNumber,
       poId,
+      poIds,
       poCode,
+      poCodes,
       vendorId,
       vendorID,
       slaDefinitionId,

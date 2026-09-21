@@ -248,6 +248,16 @@ const ProjectDataImportPage: React.FC<IProjectDataImportPageProps> = ({ dependen
   const validRowCount = vm.records.length - vm.previewErrors.length;
   const newRowCount = vm.existingRowCount !== null ? Math.max(0, vm.records.length - vm.existingRowCount) : null;
   const hasAuditWarning = (vm.deviceAuditResult?.attentionIssueCount || 0) > 0 || vm.blockingComparisonIssueCount > 0;
+  // deviceAuditResult.newDeviceCount is computed over the WHOLE file, including rows whose project
+  // is held (tạm giữ). A held project's rows never reach importData, so counting them here would
+  // promise devices that this import run cannot actually create — narrow to rows that are eligible.
+  const eligibleNewDeviceCount = React.useMemo(() => {
+    if (!vm.deviceAuditResult || !vm.importPlan) return 0;
+    const eligibleSourceRows = new Set(vm.importPlan.eligibleRecords.map(record => record.sourceRow));
+    return vm.deviceAuditResult.issues.filter(issue =>
+      issue.code === "SHAREPOINT_DEVICE_MISSING" && issue.sourceRows.some(row => eligibleSourceRows.has(row)),
+    ).length;
+  }, [vm.deviceAuditResult, vm.importPlan]);
   const matchedColumnCount = vm.columnMapping.filter((m) => !!m.matchedHeader).length;
   const auditLayout = isMobile ? "mobile" : isTabletOrSmaller ? "tablet" : "desktop";
 
@@ -273,7 +283,9 @@ const ProjectDataImportPage: React.FC<IProjectDataImportPageProps> = ({ dependen
     if (vm.isWorking) return "Đang xử lý...";
     if (vm.isCheckingExisting) return "Đang đối soát dữ liệu...";
     const count = vm.importPlan?.eligibleRecords.length || 0;
-    return count > 0 ? `Nhập ${count.toLocaleString("vi-VN")} dòng đủ điều kiện` : "Chưa có nhóm dữ liệu đủ điều kiện nhập";
+    if (count === 0) return "Chưa có nhóm dữ liệu đủ điều kiện nhập";
+    const suffix = eligibleNewDeviceCount > 0 ? ` (${eligibleNewDeviceCount.toLocaleString("vi-VN")} thiết bị mới)` : "";
+    return `Nhập ${count.toLocaleString("vi-VN")} dòng đủ điều kiện${suffix}`;
   };
 
   const downloadTemplate = async (): Promise<void> => {
@@ -537,6 +549,9 @@ const ProjectDataImportPage: React.FC<IProjectDataImportPageProps> = ({ dependen
           {vm.importPlan && <section aria-label="Phạm vi nhập dữ liệu" style={{ ...CARD_STYLE, padding: isMobile ? 16 : 20 }}>
             <InlineAlert type="info" message={`Đủ điều kiện: ${vm.importPlan.eligibleRecords.length.toLocaleString("vi-VN")} dòng thuộc ${vm.importPlan.eligibleProjectCount.toLocaleString("vi-VN")} dự án. Tạm giữ: ${vm.importPlan.heldRows.length.toLocaleString("vi-VN")} dòng thuộc ${vm.importPlan.heldProjectCount.toLocaleString("vi-VN")} dự án.`} />
             <p style={{ color: "#605e5c", lineHeight: 1.5 }}>Phạm vi được xét trên toàn bộ tập tin. Dự án có lỗi được tạm giữ cả nhóm; bộ lọc và trang đang xem không thay đổi số dòng sẽ nhập.</p>
+            {vm.deviceAuditResult && <p style={{ color: "#605e5c", lineHeight: 1.5 }}>
+              "Đủ điều kiện" là số dòng sẽ được đối soát lại, không phải số dòng mới: trong đó chỉ {eligibleNewDeviceCount.toLocaleString("vi-VN")} thiết bị đang mới sẽ được tạo; phần còn lại đã có trên hệ thống và chỉ được đối soát, bổ sung ô trống nếu thiếu.
+            </p>}
             {vm.importPlan.heldRows.length > 0 && <ActionButton
               variant="full" iconName="Download" label="Tải các nhóm tạm giữ để sửa"
               className={isMobile ? "tss-import-full-action" : undefined}
@@ -855,7 +870,7 @@ const ProjectDataImportPage: React.FC<IProjectDataImportPageProps> = ({ dependen
               </div>}>
               <p>Nhập {(vm.importPlan?.eligibleRecords.length || 0).toLocaleString("vi-VN")} dòng đủ điều kiện thuộc {(vm.importPlan?.eligibleProjectCount || 0).toLocaleString("vi-VN")} dự án từ tập tin <strong>{vm.file?.name}</strong>?</p>
               {!!vm.importPlan?.heldRows.length && <p>Tạm giữ {vm.importPlan.heldRows.length.toLocaleString("vi-VN")} dòng thuộc {vm.importPlan.heldProjectCount.toLocaleString("vi-VN")} dự án để xử lý sau. Phần này chưa được gửi nhập.</p>}
-              <p>Hệ thống sẽ tạo dữ liệu mới, bổ sung ô trống và liên kết dự án. Giá trị đã có được giữ nguyên khi khác tập tin.</p>
+              <p>Trong số dòng đủ điều kiện, chỉ {eligibleNewDeviceCount.toLocaleString("vi-VN")} thiết bị đang mới sẽ được tạo; phần còn lại đã có trên hệ thống, hệ thống chỉ đối soát, bổ sung ô trống và liên kết dự án cho các dòng đó. Giá trị đã có được giữ nguyên khi khác tập tin.</p>
             </Modal>
         </>
       )}

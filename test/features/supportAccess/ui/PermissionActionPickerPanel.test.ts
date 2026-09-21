@@ -36,7 +36,7 @@ describe("PermissionActionPickerPanel", () => {
   it("publishes the unique local draft only when Apply is selected", () => {
     const { renderer, onApply } = renderPicker();
     const exportAction = renderer.root.findAllByType(Checkbox)
-      .find((checkbox) => checkbox.props.label.indexOf("report.export") === 0)!;
+      .find((checkbox) => checkbox.props.label === actionsByCategory.REP[1].title)!;
 
     act(() => exportAction.props.onChange());
     act(() => renderer.root.findByType(PrimaryButton).props.onClick());
@@ -47,7 +47,7 @@ describe("PermissionActionPickerPanel", () => {
   it("dismisses without publishing checkbox changes when Cancel is selected", () => {
     const { renderer, onApply, onDismiss } = renderPicker();
     const exportAction = renderer.root.findAllByType(Checkbox)
-      .find((checkbox) => checkbox.props.label.indexOf("report.export") === 0)!;
+      .find((checkbox) => checkbox.props.label === actionsByCategory.REP[1].title)!;
     const cancelButton = renderer.root.findAllByType(DefaultButton)
       .find((button) => button.props.text === "Hủy thay đổi")!;
 

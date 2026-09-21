@@ -20,10 +20,8 @@ let database: Database | undefined;
 try {
   if (getApps().length === 0) {
     firebaseApp = initializeApp(firebaseConfig);
-    console.log("Firebase initialized successfully");
   } else {
     firebaseApp = getApp();
-    console.log("Firebase app already initialized");
   }
 
   if (firebaseApp) {

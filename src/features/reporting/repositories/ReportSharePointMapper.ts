@@ -88,6 +88,21 @@ export class ReportSharePointMapper {
       );
       const customer = this.isRecord(row.CustomerId) ? row.CustomerId : undefined;
       const project = this.isRecord(row.ProjectId) ? row.ProjectId : undefined;
+      const subject = this.optionalString(row.Subject);
+      const priority = this.optionalString(row.Priority);
+      const requesterName = this.optionalString(row.RequesterName);
+      const requesterEmail = this.optionalString(row.RequesterEmail);
+      const firstResponseAt = this.optionalIsoDate(
+        row.FirstResponseAt,
+        "TSS_Tickets.FirstResponseAt",
+      );
+      const resolution = this.optionalRichText(row.Resolution);
+      const customerName = customer
+        ? this.optionalString(customer.CustomerName) ?? this.optionalString(customer.Title)
+        : undefined;
+      const projectName = project
+        ? this.optionalString(project.ProjectName) ?? this.optionalString(project.Title)
+        : undefined;
       const scopeResolutionState = row.ScopeResolutionState === undefined || row.ScopeResolutionState === null || row.ScopeResolutionState === ""
         ? undefined
         : this.requiredChoice(
@@ -120,14 +135,22 @@ export class ReportSharePointMapper {
           row.TicketCode,
           "TSS_Tickets.TicketCode",
         ),
+        ...(subject ? { subject } : {}),
+        ...(priority ? { priority } : {}),
+        ...(requesterName ? { requesterName } : {}),
+        ...(requesterEmail ? { requesterEmail } : {}),
         createdAt,
+        ...(firstResponseAt ? { firstResponseAt } : {}),
         resolvedAt,
         closedAt,
+        ...(resolution ? { resolution } : {}),
         currentStatus,
         customerId,
         customerCode: customer ? this.optionalString(customer.CustomerCode) : undefined,
+        ...(customerName ? { customerName } : {}),
         projectId,
         projectCode: project ? this.optionalString(project.ProjectCode) : undefined,
+        ...(projectName ? { projectName } : {}),
         serialNumber: this.optionalString(row.SerialNumber),
         scopeResolutionState,
         assignedTeamId: this.optionalLookupId(
@@ -543,6 +566,32 @@ export class ReportSharePointMapper {
     return typeof value === "string" && value.trim().length > 0
       ? value
       : undefined;
+  }
+
+  private optionalRichText(value: unknown): string | undefined {
+    const richText = this.optionalString(value);
+    if (!richText) return undefined;
+
+    const plainText = richText
+      .replace(/<\s*br\s*\/?\s*>/gi, "\n")
+      .replace(/<\s*\/\s*(?:div|p|li)\s*>/gi, "\n")
+      .replace(/<[^>]+>/g, "")
+      .replace(/&nbsp;|&#160;/gi, " ")
+      .replace(/&amp;/gi, "&")
+      .replace(/&lt;/gi, "<")
+      .replace(/&gt;/gi, ">")
+      .replace(/&quot;/gi, "\"")
+      .replace(/&#39;|&apos;/gi, "'")
+      .replace(/&#(\d+);/g, (_match, code: string) => String.fromCharCode(Number(code)))
+      .replace(/&#x([0-9a-f]+);/gi, (_match, code: string) => String.fromCharCode(parseInt(code, 16)))
+      .replace(/\r\n?/g, "\n")
+      .replace(/[ \t]+\n/g, "\n")
+      .replace(/\n[ \t]+/g, "\n")
+      .replace(/\n{3,}/g, "\n\n")
+      .replace(/[ \t]{2,}/g, " ")
+      .trim();
+
+    return plainText || undefined;
   }
 
   private requiredChoice<T extends string>(

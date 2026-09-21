@@ -154,8 +154,13 @@ export class TicketSlaTransitionCoordinator {
 
     try {
       let expectedWriteVersion = input.ticket.version;
+      // The just-written journal and the Ticket row are independent reads;
+      // fetch them concurrently instead of one round-trip at a time.
+      const [persisted, beforeSla] = await Promise.all([
+        input.assignment ? this.options.store.getActivity?.(input.ticket.id, journal.id) : Promise.resolve(undefined),
+        this.options.store.getById(input.ticket.id),
+      ]);
       if (input.assignment) {
-        const persisted = await this.options.store.getActivity?.(input.ticket.id, journal.id);
         const stored = parsePayload(persisted?.newValueJson);
         if (!stored?.assignment || !ticketValuesEqual(stored.assignment, input.assignment) ||
           !ticketValuesEqual(reviveChanges(stored.changes), input.changes)) {
@@ -163,7 +168,6 @@ export class TicketSlaTransitionCoordinator {
         }
         expectedWriteVersion = stored.expectedVersion;
       }
-      const beforeSla = await this.options.store.getById(input.ticket.id);
       if (!beforeSla) throw new Error(`Ticket #${input.ticket.id} was not found.`);
       const hasExpectedChanges = ticketAlreadyHasChanges(beforeSla, input.changes);
       const versionChanged = Boolean(expectedWriteVersion && beforeSla.version && expectedWriteVersion !== beforeSla.version);

@@ -11,6 +11,7 @@ export interface IProjectFormValues {
   deviceId: string;
   deviceIds: string[];
   poId: string;
+  poIds: string[];
   slaDefinitionId: string;
   administrativeIsActive: boolean;
   etag: string;
@@ -25,6 +26,7 @@ export const EMPTY_DRAFT: IProjectFormValues = {
   deviceId: "",
   deviceIds: [],
   poId: "",
+  poIds: [],
   slaDefinitionId: "",
   administrativeIsActive: true,
   etag: "",
@@ -37,6 +39,13 @@ export interface IProjectCreationContext {
   readonly deviceId?: number;
 }
 
+const sameStringSet = (left: readonly string[] = [], right: readonly string[] = []): boolean => {
+  const normalizedLeft = Array.from(new Set(left)).sort();
+  const normalizedRight = Array.from(new Set(right)).sort();
+  return normalizedLeft.length === normalizedRight.length
+    && normalizedLeft.every((value, index) => value === normalizedRight[index]);
+};
+
 const hasProjectFieldsChanged = (draft: IProjectFormValues, original: IProjectFormValues): boolean => (
   draft.code !== original.code
   || draft.projectName !== original.projectName
@@ -44,6 +53,7 @@ const hasProjectFieldsChanged = (draft: IProjectFormValues, original: IProjectFo
   || draft.customerServiceStartAt !== original.customerServiceStartAt
   || draft.customerServiceEndAt !== original.customerServiceEndAt
   || draft.poId !== original.poId
+  || !sameStringSet(draft.poIds || [], original.poIds || [])
   || draft.slaDefinitionId !== original.slaDefinitionId
   || draft.administrativeIsActive !== original.administrativeIsActive
 );
@@ -180,6 +190,10 @@ export const useProjectForm = (
       ? project.deviceIds
       : project.deviceId ? [project.deviceId] : [])
       .map((deviceId: number) => String(deviceId));
+    const selectedPoIds = (project.poIds && project.poIds.length > 0
+      ? project.poIds
+      : project.poId ? [project.poId] : [])
+      .map((poId: number) => String(poId));
     const initialDraft: IProjectFormValues = {
       code: project.code || "",
       projectName: project.projectName || project.code || "",
@@ -188,7 +202,8 @@ export const useProjectForm = (
       customerServiceEndAt: formatDateDisplay(project.customerServiceEndAt),
       deviceId: project.deviceId ? String(project.deviceId) : "",
       deviceIds: selectedDeviceIds,
-      poId: project.poId ? String(project.poId) : "",
+      poId: selectedPoIds[0] || "",
+      poIds: selectedPoIds,
       slaDefinitionId: project.slaDefinitionId ? String(project.slaDefinitionId) : "",
       administrativeIsActive: project.administrativeIsActive !== false,
       etag: project.etag || "",
@@ -211,6 +226,12 @@ export const useProjectForm = (
       ...(requiredDeviceId ? [String(requiredDeviceId)] : []),
     ].map((deviceId) => Number(deviceId)).filter(
       (deviceId) => Number.isInteger(deviceId) && deviceId > 0,
+    )));
+    const selectedPoIds = Array.from(new Set([
+      ...(Array.isArray(draft.poIds) ? draft.poIds : []),
+      ...(draft.poId ? [draft.poId] : []),
+    ].map((poId) => Number(poId)).filter(
+      (poId) => Number.isInteger(poId) && poId > 0,
     )));
     const cStart = parseDateFilter(draft.customerServiceStartAt);
     const cEnd = parseDateFilter(draft.customerServiceEndAt);
@@ -240,7 +261,8 @@ export const useProjectForm = (
         customerServiceEndAt: cEnd,
         deviceId: selectedDeviceIds[0],
         deviceIds: selectedDeviceIds,
-        poId: draft.poId ? Number(draft.poId) : undefined,
+        poId: selectedPoIds[0],
+        poIds: selectedPoIds,
         slaDefinitionId: draft.slaDefinitionId ? Number(draft.slaDefinitionId) : undefined,
         administrativeIsActive: draft.administrativeIsActive,
         etag: draft.etag || undefined,

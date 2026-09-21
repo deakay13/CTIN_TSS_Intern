@@ -27,7 +27,6 @@ import { minutesToDays, minutesToHours } from "../../services/SlaDurationUnitPol
 import type { SlaAdministrationVM } from "../SlaAdministrationUiTypes";
 import { slaCatalogStatusLabel } from "../SlaUiLabels";
 import { SlaDefinitionFlow } from "../forms";
-import { SlaMetricStrip } from "../layout/SlaMetricStrip";
 import { SlaMobileCardList, SlaStatusDotBadge, type SlaStatusDotTone } from "../layout/SlaMobileCardList";
 import { SlaOverflowActions } from "../SlaOverflowActions";
 import { SlaDefinitionImportModal } from "../import/SlaExcelImportModal";
@@ -301,23 +300,6 @@ export const SlaDefinitionsSection: React.FC<{
 
   return (
     <>
-      <SlaMetricStrip metrics={[
-        { label: "Tổng số SLA", value: vm.policies.length },
-        {
-          label: "Đã phát hành",
-          value: vm.policies.filter((item) => item.status === "Published").length,
-          tone: "success",
-        },
-        {
-          label: "Bản nháp",
-          value: vm.policies.filter((item) => item.status === "Draft").length,
-          tone: "warning",
-        },
-        {
-          label: "Đã lưu trữ",
-          value: vm.policies.filter((item) => item.status === "Archived").length,
-        },
-      ]} />
       <div className={`${styles.sectionToolbar} ${styles.definitionsToolbar}`}>
         <div className={styles.toolbarSearchField}>
           <SearchBox

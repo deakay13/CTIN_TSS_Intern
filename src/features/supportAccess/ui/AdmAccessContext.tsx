@@ -43,14 +43,6 @@ export const AdmAccessProvider: React.FC<IAdmAccessProviderProps> = ({
     try {
       const resolvedAccess = await service.resolve(userEmail, isSiteAdminFallback);
       setAccess(resolvedAccess);
-      console.info("[ADM_ACCESS_RESOLVED]", JSON.stringify({
-        event: "ADM_ACCESS_RESOLVED",
-        timestamp: new Date().toISOString(),
-        isSiteAdminFallback,
-        hasAnyAccess: resolvedAccess.hasAnyAccess,
-        canManageRoles: resolvedAccess.canManageRoles,
-        canPreviewPermissions: resolvedAccess.canPreviewPermissions,
-      }));
     } catch (caughtError) {
       setAccess(deniedAccess);
       const message = caughtError instanceof Error ? caughtError.message : 'Không thể tải quyền ADM.';

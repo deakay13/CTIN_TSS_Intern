@@ -1,6 +1,6 @@
-# TSS - Intake Email Ingestion — đề xuất cập nhật Flow
+# TSS - Intake Email Ingestion — hướng dẫn cập nhật Flow
 
-Cập nhật: **2026-09-16**. Trạng thái: **đề xuất, chưa import/chạy trên tenant**.
+Cập nhật: **2026-09-17**. Trạng thái: **đã import và kiểm thử một phần trên `TestSite` với mailbox `flow.erp@ctin.vn`; chưa xác nhận triển khai production**.
 
 Tài liệu này mô tả thay đổi cần áp dụng thủ công (qua Power Automate Designer) cho flow **"TSS - Intake Email Ingestion"** đang chạy thật trên tenant, để khắc phục hiện tượng mỗi email trao đổi qua lại tạo ra một Intake card mới trên màn hình "Yêu cầu tiếp nhận". Không có bước nào ở đây được tự động deploy — cần người có quyền Power Automate mở flow, sửa theo hướng dẫn, lưu draft, rồi mới publish.
 
@@ -127,4 +127,54 @@ Thay vì để flow tự query OData, có thể tách logic match ra một HTTP-
 
 ## 6. Việc không thể xác minh từ phiên làm việc này
 
-Không có quyền truy cập tenant/Power Automate thật trong phiên làm việc tạo ra tài liệu này — mọi JSON fragment ở §3 là **đề xuất chưa test trong Designer thật**, có thể cần chỉnh field/token cho khớp với schema output thật của connector Office 365 V3 tại thời điểm áp dụng. Người thực hiện cần tự kiểm tra từng token trong Designer (dùng "Add dynamic content") thay vì copy nguyên văn JSON này vào flow mà không xem lại.
+Các JSON fragment ở §3 là khung tham khảo và có thể cần chỉnh field/token cho khớp với schema output thật của connector Office 365 V3 tại thời điểm áp dụng. Người thực hiện cần kiểm tra từng token trong Designer (dùng "Add dynamic content") thay vì copy nguyên văn JSON mà không xem lại.
+
+Kết quả kiểm thử ngày 2026-09-17 chỉ xác nhận trên `TestSite` rằng email reply có thể được append thành item mới trong `TSS_IntakeMessages` sau khi sửa `ConversationId` thành cột không unique. Kết quả này chưa xác nhận production mailbox, toàn bộ nhánh recovery, attachment, đồng thời hoặc reconciliation.
+
+## 7. `BodyOriginal` dài khi nhận email reply và việc cần làm sau
+
+### 7.1. Hiện tượng và nguyên nhân
+
+Trigger Office 365 Outlook `When a new email arrives (V3)` trả `body/body` dưới dạng HTML hoàn chỉnh. Với email reply, payload thường chứa cả:
+
+- phần người dùng vừa nhập;
+- thông tin trích dẫn như `Từ`, `Đã gửi`, `Đến`, `Cc`, `Chủ đề`;
+- toàn bộ email cũ trong cùng chuỗi;
+- CSS và các thẻ HTML do Outlook sinh ra.
+
+Flow hiện ghi nguyên `triggerOutputs()?['body/body']` vào `TSS_IntakeMessages.BodyOriginal`. Vì vậy một reply chỉ có một dòng vẫn tạo ra `BodyOriginal` rất dài, và các reply sau có thể tiếp tục tích lũy toàn bộ lịch sử phía dưới. Đây là hành vi dự kiến của payload Outlook, không phải SharePoint tự nối thêm dữ liệu.
+
+### 7.2. Quyết định lưu trữ
+
+- Giữ `BodyOriginal` là bản HTML nguyên gốc phục vụ audit, đối soát và xử lý lại.
+- Không ghi đè `BodyOriginal` bằng nội dung đã cắt vì sẽ làm mất bằng chứng nguồn.
+- Khi triển khai tiếp, thêm một cột riêng như `BodyLatest` hoặc `BodyClean` để lưu phần nội dung mới của riêng message hiện tại.
+- UI lịch sử email nên ưu tiên hiển thị `BodyLatest`; chỉ mở `BodyOriginal` khi người dùng cần xem bản gốc.
+
+### 7.3. Phương án v1 cho Outlook Web
+
+Với HTML quan sát được từ Outlook Web, phần trích dẫn cũ thường bắt đầu tại:
+
+```html
+<div id="divRplyFwdMsg"
+```
+
+Phương án v1 trong Power Automate:
+
+1. Lấy `triggerOutputs()?['body/body']`.
+2. Nếu có marker `divRplyFwdMsg`, lấy phần HTML đứng trước marker; nếu không có marker thì dùng toàn bộ body.
+3. Chạy action **Html to text** trên phần vừa tách.
+4. `trim(...)` kết quả và ghi vào `BodyLatest`.
+5. Vẫn ghi toàn bộ HTML ban đầu vào `BodyOriginal`.
+
+Marker trên chỉ là heuristic theo Outlook Web, không phải chuẩn email dùng chung. Cần test thêm với Outlook Desktop, mobile, ngôn ngữ khác, forward, chữ ký, disclaimer và email do hệ thống gửi. Không tách bằng các chuỗi hiển thị như `From:`/`Từ:` nếu chưa có fallback vì chúng phụ thuộc ngôn ngữ và client.
+
+Nếu cần độ chính xác cao giữa nhiều mail client, đánh giá Microsoft Graph `uniqueBody` tại integration boundary thay vì mở rộng heuristic trong Flow.
+
+### 7.4. Checklist triển khai sau
+
+1. Bổ sung cột `BodyLatest` dạng Multiple lines of text vào migration và audit của `TSS_IntakeMessages` trên cả `TestSite` và production.
+2. Cập nhật các action `Create_Primary_Message`, `Create_Reply_Message` và `Recover_Primary_Message` để ghi cả `BodyOriginal` và `BodyLatest`.
+3. Cập nhật model/mapper/repository/UI đọc `BodyLatest`, có fallback về `BodyOriginal` cho dữ liệu cũ.
+4. Test email đầu, reply nhiều cấp, reply có chữ ký, reply có attachment, Outlook Web/Desktop/mobile và email không có marker.
+5. Xác nhận `ConversationId` **không unique**; nhiều message trong cùng chuỗi bắt buộc dùng chung giá trị này. Chỉ `IdempotencyKey` cần unique.

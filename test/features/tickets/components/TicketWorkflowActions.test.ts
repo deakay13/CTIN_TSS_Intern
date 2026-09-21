@@ -287,4 +287,18 @@ describe("TicketWorkflowActions", () => {
     }));
     expect(assignedRenderer.root.findAllByType("button").some((b) => b.props.label === "Chỉnh sửa thông tin phiếu")).toBe(true);
   });
+
+  it("renders null and hides 'Thao tác nhanh' when no actions are available and no panel is open", () => {
+    const closedTicket: ITicket = {
+      ...ticket,
+      status: "Closed",
+    };
+    const renderer = create(React.createElement(TicketWorkflowActions, {
+      ticket: closedTicket,
+      availableStatuses: [],
+      capabilities: {},
+    }));
+
+    expect(renderer.toJSON()).toBeNull();
+  });
 });

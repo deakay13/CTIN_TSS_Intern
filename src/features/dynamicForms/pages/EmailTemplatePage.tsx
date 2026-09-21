@@ -128,7 +128,7 @@ export const EmailTemplatePage: React.FC<IEmailTemplatePageProps> = ({
   ], [requestPublish, vm.canPreview, vm.canPublish, vm.isDirty, vm.isLoading, vm.isSaving, vm.previewSelected, vm.reload, vm.save, vm.selected]);
   useRegisterMobileActions("frm-email-templates", mobileActions);
 
-  if (vm.isLoading) return <PageState kind="loading" message="Đang tải danh sách mẫu email..." />;
+  if (vm.isLoading && vm.templates.length === 0) return <PageState kind="loading" message="Đang tải danh sách mẫu email..." />;
   if (vm.loadError) {
     return (
       <PageState
@@ -160,6 +160,7 @@ export const EmailTemplatePage: React.FC<IEmailTemplatePageProps> = ({
         ticketSamples={ticketSamples}
         previewTicket={previewSample}
         onPreviewTicketChange={setPreviewSample}
+        isLoading={vm.isLoading}
         isSaving={vm.isSaving}
         isDirty={vm.isDirty}
         canEditIdentity={vm.canEditIdentity}
@@ -168,6 +169,7 @@ export const EmailTemplatePage: React.FC<IEmailTemplatePageProps> = ({
         canArchive={vm.canArchive}
         canCreateEditDraft={vm.canCreateEditDraft}
         onTemplates={() => navigate("/admin/form-templates")}
+        onReload={vm.reload}
         onSelect={(template) => {
           setPublishAttempted(false);
           vm.dismissMutationError();

@@ -67,6 +67,7 @@ export interface ITicketAssignmentStepProps {
   routingContext: ITicketRoutingContext;
   isRoutingContextReady?: boolean;
   onInitialLoadComplete?(): void;
+  canBackToTriage?: boolean;
   onBackToTriage(): void;
   onSubmitAssignment(values: IAssignmentFormValues): Promise<void> | void;
 }

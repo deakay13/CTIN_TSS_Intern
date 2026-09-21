@@ -64,10 +64,10 @@ export const TicketClassificationFields: React.FC<ITicketClassificationFieldsPro
           </div>
         ) : (
           <DropdownField
-            className={styles.selectField}
+            className={severityLoading ? `${styles.selectField} ${styles.selectFieldLoading}` : styles.selectField}
             disabled={disabled || severityLoading}
             error={severityLoading ? undefined : errors.severityId}
-            label={severityLoading ? "Mức độ nghiêm trọng (Đang tải...)" : "Mức độ nghiêm trọng"}
+            label="Mức độ nghiêm trọng"
             onChange={(value) => onChange("severityId", value ? Number(value) : undefined)}
             options={severities.map((severity) => ({ value: String(severity.id), label: severity.label || severity.code }))}
             placeholder={severityLoading ? "Đang tải mức độ nghiêm trọng..." : "Chọn mức độ nghiêm trọng..."}

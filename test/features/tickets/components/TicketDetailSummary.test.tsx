@@ -5,7 +5,7 @@ import { TicketDetailSummary } from "@features/tickets/components/TicketDetailSu
 import type { ITicket } from "@features/tickets/models/ITicket";
 
 jest.mock("@fluentui/react/lib/Icon", () => ({
-  Icon: () => null,
+  Icon: ({ iconName }: { iconName?: string }) => <span data-icon={iconName} />,
 }));
 
 const createTicket = (ticketType?: string): ITicket => ({
@@ -37,6 +37,22 @@ const renderHeaderStatus = (status: string): string => {
 };
 
 describe("TicketDetailSummary", () => {
+  afterEach(() => jest.restoreAllMocks());
+
+  it("hiển thị tên và số sê-ri từ snapshot của phiếu", () => {
+    const renderer = create(<TicketDetailSummary ticket={{
+      ...createTicket(),
+      customerSnapshot: { id: 1, name: "Khách hàng CTIN" },
+      projectSnapshot: { id: 2, name: "Dự án hỗ trợ" },
+      deviceSnapshot: { id: 3, name: "Bộ định tuyến", serialNumber: "SN-001" },
+    }} />);
+    const values = renderer.root.findAllByType("dd").map((node) => node.children.join(""));
+
+    expect(values).toContain("Khách hàng CTIN");
+    expect(values).toContain("Dự án hỗ trợ");
+    expect(values).toContain("Bộ định tuyến - Seri: SN-001");
+  });
+
   it.each([
     ["Incident", "Sự cố"],
     ["Software", "Phần mềm"],
@@ -90,6 +106,7 @@ describe("TicketDetailSummary", () => {
   });
 
   it("hiển thị trạng thái mốc SLA bằng nhãn tiếng Việt chuẩn", () => {
+    jest.spyOn(Date, "now").mockReturnValue(new Date("2026-08-24T09:30:00.000Z").getTime());
     const dueAt = new Date("2026-08-24T08:00:00.000Z");
     const renderer = create(<TicketDetailSummary ticket={{
       ...createTicket(),
@@ -97,7 +114,7 @@ describe("TicketDetailSummary", () => {
       slaSnapshot: {
         state: "OnTrack",
         responseDueAt: dueAt,
-        onsiteDueAt: dueAt,
+        onsiteDueAt: new Date("2026-08-24T10:00:00.000Z"),
       },
     }} />);
     const content = JSON.stringify(renderer.toJSON());
@@ -109,6 +126,10 @@ describe("TicketDetailSummary", () => {
     expect(content).not.toContain("OnTrack");
     expect(renderer.root.findAllByType("th").map((header) => header.children.join("")))
       .toContain("Mốc thời gian");
+    const responseRow = renderer.root.findAllByType("tr")
+      .find((row) => row.findAllByType("td")[0]?.children.join("") === "Tiếp nhận ban đầu");
+    expect(responseRow?.findAllByType("td")[1].children.join(""))
+      .toBe(dueAt.toLocaleString("vi-VN"));
   });
 
   it("hiển thị chỉ những người phối hợp đang hoạt động", () => {
@@ -127,5 +148,30 @@ describe("TicketDetailSummary", () => {
     const value = label?.parent?.findByType("dd").children.join("") || "";
 
     expect(value).toBe("support.active@ctin.vn");
+  });
+
+  it("gắn đúng các biểu tượng hợp lệ cho từng mục thông tin tóm tắt", () => {
+    const renderer = create(<TicketDetailSummary ticket={createTicket()} />);
+    const items = renderer.root.findAllByProps({ className: "item" });
+
+    const iconMap: Record<string, string | undefined> = {};
+    items.forEach((item) => {
+      const dt = item.findByType("dt").children.join("");
+      const icon = item.findByType("span").props["data-icon"] as string | undefined;
+      iconMap[dt] = icon;
+    });
+
+    expect(iconMap["Khách hàng"]).toBe("CityNext");
+    expect(iconMap["Thiết bị / Seri"]).toBe("Devices3");
+    expect(iconMap["Độ ưu tiên"]).toBe("Flag");
+    expect(iconMap["Danh mục hỗ trợ"]).toBe("FolderOpen");
+    expect(iconMap["Người xử lý"]).toBe("UserFollowed");
+    expect(iconMap["Người yêu cầu"]).toBe("Contact");
+    expect(iconMap["Dự án HTKT"]).toBe("ProjectDocument");
+    expect(iconMap["Loại yêu cầu"]).toBe("Tag");
+    expect(iconMap["Mức độ nghiêm trọng"]).toBe("Warning");
+    expect(iconMap["Kênh tiếp nhận"]).toBe("Inbox");
+    expect(iconMap["Người phối hợp"]).toBe("People");
+    expect(iconMap["SLA"]).toBe("Clock");
   });
 });

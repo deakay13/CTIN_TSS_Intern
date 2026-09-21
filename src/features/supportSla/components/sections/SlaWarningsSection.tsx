@@ -23,7 +23,6 @@ import {
   slaWarningRecipientTargetLabel,
 } from "../SlaUiLabels";
 import { SlaWarningFlow } from "../forms";
-import { SlaMetricStrip } from "../layout/SlaMetricStrip";
 import { SlaMobileCardList, SlaStatusDotBadge } from "../layout/SlaMobileCardList";
 import { SlaOverflowActions } from "../SlaOverflowActions";
 import { SlaWarningImportModal } from "../import/SlaExcelImportModal";
@@ -199,23 +198,6 @@ export const SlaWarningsSection: React.FC<{
 
   return (
     <>
-      <SlaMetricStrip metrics={[
-        { label: "T\u1ed5ng c\u1ea3nh b\u00e1o", value: vm.warnings.length },
-        {
-          label: "\u0110ang ho\u1ea1t \u0111\u1ed9ng",
-          value: vm.warnings.filter((item) => item.isActive).length,
-          tone: "success",
-        },
-        {
-          label: "Quy t\u1eafc chuy\u1ec3n c\u1ea5p",
-          value: vm.warnings.filter((item) => item.action !== "Warn").length,
-        },
-        {
-          label: "Ch\u01b0a c\u1ea5u h\u00ecnh ng\u01b0\u1eddi nh\u1eadn",
-          value: vm.warnings.filter((item) => item.recipientTargets.length === 0).length,
-          tone: "warning",
-        },
-      ]} />
       <div className={styles.sectionToolbar}>
         <div className={styles.toolbarSearchField}>
           <SearchBox

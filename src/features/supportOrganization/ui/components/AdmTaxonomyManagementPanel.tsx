@@ -11,6 +11,7 @@ import {
   MessageBarType,
   Pivot,
   PivotItem,
+  PrimaryButton,
   SearchBox,
   Spinner,
   Stack,
@@ -46,7 +47,7 @@ import { AdmTaxonomyService } from "../../services/AdmTaxonomyService";
 import { AdmTaxonomyViewModel, type AdmTaxonomyStatusFilter } from "../viewModels/AdmTaxonomyViewModel";
 import { AdmTaxonomyFormDialog, type TaxonomyFormDraft } from "./AdmTaxonomyFormDialog";
 import { AdmTaxonomyNextStepPrompt } from "./AdmTaxonomyNextStepPrompt";
-import { AdmTabHeader } from "./AdmTabHeader";
+
 
 type TaxonomyRecord = IAdmDomain | IAdmSpecialization | IAdmTechnology;
 
@@ -734,16 +735,6 @@ export const AdmTaxonomyManagementPanel: React.FC<IAdmTaxonomyManagementPanelPro
 
   return (
     <Stack tokens={{ childrenGap: 16 }} data-revision={revision}>
-      <AdmTabHeader
-        title="Danh mục chuyên môn"
-        subtitle="Quản lý cây Lĩnh vực, Chuyên môn và Công nghệ dùng chung cho các phase sau."
-        badgeText="Danh mục dùng chung"
-        iconName="BuildQueue"
-        actionText={isMobile ? undefined : `Thêm ${selectedLabel.toLocaleLowerCase()}`}
-        actionIconName="Add"
-        onActionClick={openCreate}
-      />
-
       {viewModel.errorMessage && (
         <MessageBar
           messageBarType={MessageBarType.error}
@@ -802,6 +793,26 @@ export const AdmTaxonomyManagementPanel: React.FC<IAdmTaxonomyManagementPanelPro
             forceRender();
           }}
         />
+        {!isMobile && (
+          <div style={{ marginLeft: "auto" }}>
+            <PrimaryButton
+              text={`Thêm ${selectedLabel.toLocaleLowerCase()}`}
+              iconProps={{ iconName: "Add" }}
+              onClick={openCreate}
+              styles={{
+                root: {
+                  borderRadius: "8px",
+                  height: "36px",
+                  fontSize: "13px",
+                  fontWeight: 600,
+                  backgroundColor: "#0078d4",
+                  whiteSpace: "nowrap",
+                  boxShadow: "0 1px 2px 0 rgba(0, 120, 212, 0.2)",
+                },
+              }}
+            />
+          </div>
+        )}
       </Stack>
 
       {records.length === 0 ? (

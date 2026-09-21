@@ -15,6 +15,9 @@ import {
   IDropdownOption,
   SearchBox,
   TooltipHost,
+  getTheme,
+  ITextFieldStyleProps,
+  ITextFieldStyles,
 } from "@fluentui/react";
 import { Modal, ModalButton } from "@core/ui/Modal";
 import { ConfirmDialog } from "@core/ui/fields";
@@ -48,6 +51,25 @@ const ACTION_PICKER_CATEGORIES = CATEGORY_OPTIONS.map((option) => ({
   key: String(option.key),
   label: option.text,
 }));
+
+const permissionSetFieldStyles = ({ theme, disabled, hasErrorMessage }: ITextFieldStyleProps): Partial<ITextFieldStyles> => ({
+  fieldGroup: {
+    height: "34px",
+    borderRadius: "6px",
+    ...(!disabled && !hasErrorMessage && {
+      borderColor: theme.palette.neutralSecondaryAlt,
+      selectors: {
+        ":hover": { borderColor: theme.palette.neutralSecondary },
+        ":focus-within": {
+          borderColor: theme.palette.themePrimary,
+          boxShadow: `0 0 0 2px ${theme.palette.themeLighter}`,
+        },
+      },
+    }),
+  },
+});
+
+const permissionSetControlPalette = getTheme().palette;
 
 const CATEGORY_COLORS: Record<string, { bg: string; text: string; border: string }> = {
   TKT: { bg: "#eff6ff", text: "#1d4ed8", border: "#bfdbfe" },
@@ -655,7 +677,7 @@ export const PermissionCatalogModal: React.FC<IPermissionCatalogModalProps> = ({
                               Mã Tập quyền <span style={{ color: "#ef4444", fontWeight: 700 }}>*</span>
                             </Text>
                           )}
-                          styles={{ fieldGroup: { height: "34px", borderRadius: "6px" } }}
+                          styles={permissionSetFieldStyles}
                         />
                       </Stack.Item>
                       <Stack.Item grow={1} style={{ width: isMobile ? "100%" : "auto" }}>
@@ -668,29 +690,46 @@ export const PermissionCatalogModal: React.FC<IPermissionCatalogModalProps> = ({
                               Tên Tập quyền <span style={{ color: "#ef4444", fontWeight: 700 }}>*</span>
                             </Text>
                           )}
-                          styles={{ fieldGroup: { height: "34px", borderRadius: "6px" } }}
+                          styles={permissionSetFieldStyles}
                         />
                       </Stack.Item>
                     </Stack>
 
                     <TextField
                       label="Mô tả vai trò & trách nhiệm"
+                      onRenderLabel={() => (
+                        <Text style={{ fontSize: "13px", fontWeight: 600, color: "#1e293b", marginBottom: "4px", display: "block" }}>
+                          Mô tả vai trò &amp; trách nhiệm
+                        </Text>
+                      )}
                       placeholder="Mô tả phạm vi quyền hạn của tập quyền này"
                       value={setDescription}
                       onChange={(_, val) => setSetDescription(val || "")}
-                      styles={{ fieldGroup: { height: "34px", borderRadius: "6px" } }}
+                      styles={permissionSetFieldStyles}
                     />
 
                     {/* Nút mở Panel chọn Action Codes */}
-                    <div style={{ marginTop: "6px" }}>
-                      <Text style={{ fontSize: "13px", fontWeight: 600, color: "#1e293b", marginBottom: "8px", display: "block" }}>
-                        Mã Hành động thuộc Tập quyền:
+                    <div>
+                      <Text style={{ fontSize: "13px", fontWeight: 600, color: "#1e293b", marginBottom: "4px", display: "block" }}>
+                        Quyền thao tác thuộc tập quyền:
                       </Text>
                       <DefaultButton
                         iconProps={{ iconName: "MultiSelect" }}
-                        text={`Gán Mã Hành động (${selectedActionCodes.length} đã chọn)`}
+                        text={`Chọn quyền thao tác (${selectedActionCodes.length} đã chọn)`}
                         onClick={() => setActionCodePanelOpen(true)}
-                        styles={{ root: { height: "34px", borderRadius: "6px", width: "100%", justifyContent: "flex-start" } }}
+                        styles={{
+                          root: {
+                            height: "34px", borderRadius: "6px", width: "100%", justifyContent: "flex-start",
+                            borderColor: permissionSetControlPalette.neutralSecondaryAlt,
+                            selectors: {
+                              ":focus-visible": {
+                                borderColor: permissionSetControlPalette.themePrimary,
+                                boxShadow: `0 0 0 2px ${permissionSetControlPalette.themeLighter}`,
+                              },
+                            },
+                          },
+                          rootHovered: { borderColor: permissionSetControlPalette.neutralSecondary },
+                        }}
                       />
                     </div>
 

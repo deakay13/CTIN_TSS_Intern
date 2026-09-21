@@ -52,7 +52,7 @@ export const TicketQuickEmailSuggestionModal: React.FC<ITicketQuickEmailSuggesti
   const customerCodeOptions = React.useMemo(
     () => customers
       .filter((customer) => customer.code)
-      .map((customer) => ({ value: customer.code as string, label: `${customer.code} — ${customer.label}` })),
+      .map((customer) => ({ value: customer.code as string, label: customer.code as string })),
     [customers],
   );
 
@@ -134,9 +134,9 @@ export const TicketQuickEmailSuggestionModal: React.FC<ITicketQuickEmailSuggesti
         <div className={styles.field}>
           <DropdownField
             label="Mã khách hàng"
-            placeholder="Tìm theo mã hoặc tên khách hàng..."
+            placeholder="Tìm theo mã khách hàng..."
             searchable
-            searchPlaceholder="Tìm khách hàng..."
+            searchPlaceholder="Tìm mã khách hàng..."
             value={customerCode}
             options={customerCodeOptions}
             disabled={isSubmitting}

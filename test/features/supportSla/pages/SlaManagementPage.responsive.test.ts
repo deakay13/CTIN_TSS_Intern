@@ -95,6 +95,11 @@ describe("SlaManagementPage responsive UI checkpoints", () => {
     expect(stylesheet).toMatch(
       /@media \(max-width: 420px\)[\s\S]*?\.metricStrip,[\s\S]*?1fr/,
     );
+    expect(stylesheet).toContain("border: 1px solid #e2e8f0");
+    expect(stylesheet).toContain("border-top: 3px solid #0078d4");
+    expect(stylesheet).toContain("font-size: 28px");
+    expect(stylesheet).not.toMatch(/\.metricStrip\s*\{[^}]*?display:\s*none/);
+    expect(managementPage).toMatch(/<SlaMetricStrip\s+metrics=\{metrics\}\s*\/>[\s\S]*?<div\s+className=\{styles\.shell\}/);
   });
 
   it("keeps controls touch-friendly and keyboard focus visible", () => {

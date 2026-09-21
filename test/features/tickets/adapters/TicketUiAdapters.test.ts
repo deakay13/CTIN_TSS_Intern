@@ -1034,6 +1034,7 @@ describe("TicketUiAdapters", () => {
         status: "New",
         priority: "P2",
         ticketType: "Incident",
+        region: "Miền Trung",
         assigneeId: "engineer@ctin.vn",
         requesterEmail: "requester@ctin.vn",
         createdFrom,
@@ -1048,6 +1049,7 @@ describe("TicketUiAdapters", () => {
       expect(passedInput?.status).toBe("New");
       expect(passedInput?.priority).toBe("P2");
       expect(passedInput?.ticketType).toBe("Incident");
+      expect(passedInput?.region).toBe("Miền Trung");
       expect(passedInput?.assigneeId).toBe("engineer@ctin.vn");
       expect(passedInput?.requesterEmail).toBe("requester@ctin.vn");
       expect(passedInput?.createdFrom).toBe(createdFrom);

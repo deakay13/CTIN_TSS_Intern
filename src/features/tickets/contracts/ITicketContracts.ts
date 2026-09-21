@@ -325,6 +325,8 @@ export interface ITicketReadModel {
   readonly customerId?: number;
   readonly projectId?: number;
   readonly deviceId?: number;
+  /** Derived from Project.Region, falling back to Customer.Region; never persisted on the Ticket. */
+  readonly region?: string;
   readonly severityId?: number;
   readonly severityCode?: string;
   readonly severityLevel?: string;
@@ -392,6 +394,8 @@ export interface ITicketQueryInput {
   readonly search?: string;
   readonly priority?: TicketPriority;
   readonly ticketType?: string;
+  /** Effective Ticket region: Project.Region first, then Customer.Region. */
+  readonly region?: string;
   readonly slaState?: string;
   readonly createdFrom?: Date;
   readonly createdTo?: Date;

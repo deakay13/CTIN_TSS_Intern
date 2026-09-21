@@ -132,12 +132,38 @@ export const TicketWorkflowActions: React.FC<ITicketWorkflowActionsProps> = ({
     }
   };
 
+  const hasVisibleActionButtons = Boolean(
+    ((onTriage || onSubmitTriage) && can("canTriage")) ||
+    ((onAssign || onSubmitAssignment) && can("canAssign")) ||
+    statusAction ||
+    (onResolve && can("canResolve")) ||
+    (onClose && can("canClose")) ||
+    (onApprove && can("canApprove")) ||
+    (onReject && can("canReject")) ||
+    (onReopen && can("canReopen")) ||
+    (onCancel && can("canCancel")) ||
+    (onEscalate && can("canEscalate")) ||
+    (onWorklog && can("canWorklog") && !isMobile) ||
+    (onUpdateResolutionContent && can("canUpdateResolutionContent")) ||
+    (onMilestone && can("canMilestone")) ||
+    (onUpdateMetadata && (ticket.status === "New" || (ticket.status as string) === "Triage" || ticket.status === "Triaged" || ticket.status === "Assigned")) ||
+    (onCorrectScope && can("canCorrectScope") && ticket.status !== "New" && (ticket.scopeResolutionState === "OutOfScope" || ticket.scopeStatus === "OutOfScope")) ||
+    extraActions
+  );
+
+  if (!hasVisibleActionButtons && !statusError && !activeAction) {
+    return null;
+  }
+
   return (
-    <section className={styles.actions} aria-label="Thao tác phiếu yêu cầu">
-      <h2>Thao tác nhanh</h2>
-      {statusError && <InlineAlert type="error" message={statusError} />}
-      <div style={{ display: "flex", gap: "10px", flexWrap: "wrap", margin: "12px 0 20px" }}>
-        {(onTriage || onSubmitTriage) && can("canTriage") && (
+    <>
+      {(hasVisibleActionButtons || statusError) && (
+        <section className={styles.actions} aria-label="Thao tác phiếu yêu cầu">
+          {hasVisibleActionButtons && <h3>Thao tác nhanh</h3>}
+          {statusError && <InlineAlert type="error" message={statusError} />}
+          {hasVisibleActionButtons && (
+            <div className={styles.buttonGroup}>
+              {(onTriage || onSubmitTriage) && can("canTriage") && (
           <ActionButton
             disabled={isExecuting}
             iconName="Tag"
@@ -215,49 +241,52 @@ export const TicketWorkflowActions: React.FC<ITicketWorkflowActionsProps> = ({
         )}
         {extraActions}
       </div>
+    )}
+  </section>
+)}
 
-      <TicketActionPanel
-        assetOptions={assetOptions}
-        catalogAdapter={catalogAdapter}
-        routingAdapter={routingAdapter}
-        capabilities={capabilities}
-        categoryOptions={categoryOptions}
-        canAssign={can("canAssign")}
-        canChangeStatus={can("canWork") || can("canWait")}
-        canClose={can("canClose")}
-        canApprove={can("canApprove")}
-        canReject={can("canReject")}
-        canReopen={can("canReopen")}
-        canCancel={can("canCancel")}
-        canWorklog={can("canWorklog")}
-        canMilestone={can("canMilestone")}
-        canResolve={can("canResolve")}
-        canTriage={can("canTriage")}
-        canCorrectScope={can("canCorrectScope")}
-        initialAction={activeAction}
-        isOpen={Boolean(activeAction)}
-        onAssign={onAssign ? (_: number | string, assigneeEmail: string) => onAssign(assigneeEmail) : undefined}
-        onClose={() => setActiveAction(undefined)}
-        onCloseTicket={onClose ? (_: number | string, closureNote: string, content: ITicketResolutionContent, expectedVersion?: string, formResponseId?: number) => onClose(closureNote, content, expectedVersion, formResponseId) : undefined}
-        onApprove={onApprove ? (_: number | string, note?: string, expectedVersion?: string, formResponseId?: number) => onApprove(note, expectedVersion, formResponseId) : undefined}
-        onReject={onReject ? (_: number | string, reason: string, expectedVersion?: string) => onReject(reason, expectedVersion) : undefined}
-        onReopen={onReopen ? (_: number | string, reason: string, expectedVersion?: string) => onReopen(reason, expectedVersion) : undefined}
-        onCancel={onCancel ? (_: number | string, reason: string, expectedVersion?: string) => onCancel(reason, expectedVersion) : undefined}
-        onEscalate={onEscalate ? (_: number | string, reason: string, expectedVersion?: string, formResponseId?: number) => onEscalate(reason, expectedVersion, formResponseId) : undefined}
-        onWorklog={onWorklog ? (_: number | string, input: ITicketWorklogInput, expectedVersion?: string) => onWorklog(input, expectedVersion) : undefined}
-        onMilestone={onMilestone ? (_: number | string, milestone: TicketManualMilestone, expectedVersion?: string) => onMilestone(milestone, expectedVersion) : undefined}
-        onChangeStatus={onChangeStatus ? (_: number | string, status: TktStatus, note?: string, waitingReason?: string, expectedVersion?: string) => onChangeStatus(status, note, waitingReason, expectedVersion) : undefined}
-        onResolve={onResolve ? (_: number | string, content: ITicketResolutionContent, expectedVersion?: string, closureFormResponseId?: number) => onResolve(content, expectedVersion, closureFormResponseId) : undefined}
-        onUpdateResolutionContent={onUpdateResolutionContent ? (_: number | string, content: ITicketResolutionContent, expectedVersion?: string) => onUpdateResolutionContent(content, expectedVersion) : undefined}
-        closureFormGateway={closureFormGateway}
-        onTriage={onTriage ? (_: number | string, selection: ITicketTriageSelection) => onTriage(selection) : undefined}
-        onSubmitTriage={onSubmitTriage ? (_: number | string, values: ITriageFormValues, expectedVersion?: string) => onSubmitTriage(values, expectedVersion) : undefined}
-        onSubmitAssignment={onSubmitAssignment ? (_: number | string, values: IAssignmentFormValues, expectedVersion?: string) => onSubmitAssignment(values, expectedVersion) : undefined}
-        onCorrectScope={onCorrectScope ? (_: number | string, values: ITicketScopeCorrectionValues, expectedVersion?: string) => onCorrectScope(values, expectedVersion) : undefined}
-        onUpdateMetadata={onUpdateMetadata ? (_: number | string, values: IUpdateTicketMetadataValues, expectedVersion?: string) => onUpdateMetadata(values, expectedVersion) : undefined}
-        ticket={ticket}
-        triageOptions={triageOptions}
-      />
-    </section>
-  );
+  <TicketActionPanel
+    assetOptions={assetOptions}
+    catalogAdapter={catalogAdapter}
+    routingAdapter={routingAdapter}
+    capabilities={capabilities}
+    categoryOptions={categoryOptions}
+    canAssign={can("canAssign")}
+    canChangeStatus={can("canWork") || can("canWait")}
+    canClose={can("canClose")}
+    canApprove={can("canApprove")}
+    canReject={can("canReject")}
+    canReopen={can("canReopen")}
+    canCancel={can("canCancel")}
+    canWorklog={can("canWorklog")}
+    canMilestone={can("canMilestone")}
+    canResolve={can("canResolve")}
+    canTriage={can("canTriage")}
+    canCorrectScope={can("canCorrectScope")}
+    initialAction={activeAction}
+    isOpen={Boolean(activeAction)}
+    onAssign={onAssign ? (_: number | string, assigneeEmail: string) => onAssign(assigneeEmail) : undefined}
+    onClose={() => setActiveAction(undefined)}
+    onCloseTicket={onClose ? (_: number | string, closureNote: string, content: ITicketResolutionContent, expectedVersion?: string, formResponseId?: number) => onClose(closureNote, content, expectedVersion, formResponseId) : undefined}
+    onApprove={onApprove ? (_: number | string, note?: string, expectedVersion?: string, formResponseId?: number) => onApprove(note, expectedVersion, formResponseId) : undefined}
+    onReject={onReject ? (_: number | string, reason: string, expectedVersion?: string) => onReject(reason, expectedVersion) : undefined}
+    onReopen={onReopen ? (_: number | string, reason: string, expectedVersion?: string) => onReopen(reason, expectedVersion) : undefined}
+    onCancel={onCancel ? (_: number | string, reason: string, expectedVersion?: string) => onCancel(reason, expectedVersion) : undefined}
+    onEscalate={onEscalate ? (_: number | string, reason: string, expectedVersion?: string, formResponseId?: number) => onEscalate(reason, expectedVersion, formResponseId) : undefined}
+    onWorklog={onWorklog ? (_: number | string, input: ITicketWorklogInput, expectedVersion?: string) => onWorklog(input, expectedVersion) : undefined}
+    onMilestone={onMilestone ? (_: number | string, milestone: TicketManualMilestone, expectedVersion?: string) => onMilestone(milestone, expectedVersion) : undefined}
+    onChangeStatus={onChangeStatus ? (_: number | string, status: TktStatus, note?: string, waitingReason?: string, expectedVersion?: string) => onChangeStatus(status, note, waitingReason, expectedVersion) : undefined}
+    onResolve={onResolve ? (_: number | string, content: ITicketResolutionContent, expectedVersion?: string, closureFormResponseId?: number) => onResolve(content, expectedVersion, closureFormResponseId) : undefined}
+    onUpdateResolutionContent={onUpdateResolutionContent ? (_: number | string, content: ITicketResolutionContent, expectedVersion?: string) => onUpdateResolutionContent(content, expectedVersion) : undefined}
+    closureFormGateway={closureFormGateway}
+    onTriage={onTriage ? (_: number | string, selection: ITicketTriageSelection) => onTriage(selection) : undefined}
+    onSubmitTriage={onSubmitTriage ? (_: number | string, values: ITriageFormValues, expectedVersion?: string) => onSubmitTriage(values, expectedVersion) : undefined}
+    onSubmitAssignment={onSubmitAssignment ? (_: number | string, values: IAssignmentFormValues, expectedVersion?: string) => onSubmitAssignment(values, expectedVersion) : undefined}
+    onCorrectScope={onCorrectScope ? (_: number | string, values: ITicketScopeCorrectionValues, expectedVersion?: string) => onCorrectScope(values, expectedVersion) : undefined}
+    onUpdateMetadata={onUpdateMetadata ? (_: number | string, values: IUpdateTicketMetadataValues, expectedVersion?: string) => onUpdateMetadata(values, expectedVersion) : undefined}
+    ticket={ticket}
+    triageOptions={triageOptions}
+  />
+</>
+);
 };

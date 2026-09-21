@@ -605,6 +605,7 @@ export const useTicketFormVM = ({
       scopeResolutionState: currentScopeState,
       customerName: cust?.label,
       projectName: proj?.label,
+      customerSupportEndAt: proj?.serviceEndDate,
       deviceName: dev?.label,
       serialNumber: values.serial,
       vendorSupportEndAt: dev?.supportEndAt,
@@ -635,6 +636,7 @@ export const useTicketFormVM = ({
     const cust = supportCustomers.find((c) => c.id === values.customerId);
     const proj = supportProjects.find((p) => p.id === (values.supportProjectId ?? values.projectId));
     const sev = severityOptions.find((s) => s.id === values.severityId);
+    const channel = channelOptions.find((ch) => ch.id === values.channelId || ch.code === values.source);
 
     return {
       summary: values.summary,
@@ -642,15 +644,23 @@ export const useTicketFormVM = ({
       scopeResolutionState: currentScopeState,
       customerName: cust?.label,
       projectName: proj?.label,
+      deviceName: resolution.deviceName,
+      serialNumber: resolution.serialNumber || (values.serial?.trim() ? values.serial.trim() : undefined),
+      requesterName: values.requesterName?.trim() || undefined,
+      requesterEmail: values.requesterEmail?.trim() || undefined,
+      channelLabel: channel?.label || channel?.code || values.source,
       severityLabel: sev?.label || sev?.code,
       priorityLabel: values.priority,
       ticketTypeLabel: formatTicketTypeDisplay(values.ticketType) || values.ticketType,
       slaName: resolution.slaName,
+      firstResponseTarget: resolution.firstResponseTarget,
+      resolutionTarget: resolution.resolutionTarget,
       recommendedTeam: resolution.recommendedTeam,
+      attachmentsCount: values.attachments?.length || 0,
       isOverride: values.isOverride,
       overrideReason: values.overrideReason,
     };
-  }, [values, supportCustomers, supportProjects, severityOptions, resolution]);
+  }, [values, supportCustomers, supportProjects, severityOptions, channelOptions, resolution, currentScopeState]);
 
   const initiateSubmit = (): void => {
     if (submitLockRef.current) return;

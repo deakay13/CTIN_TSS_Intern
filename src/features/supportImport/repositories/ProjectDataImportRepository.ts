@@ -6,7 +6,7 @@ import { SUPPORT_ASSET_STATUS } from "@features/supportCore";
 export interface IProjectImportConflict { entity: string; field: string; existingValue: string; importValue: string; }
 export interface IProjectImportResolution { id: number; conflicts: IProjectImportConflict[]; created: boolean; }
 export interface IProjectImportDevice { id: number; vendorId: number; supportStartAt: string; supportEndAt: string; }
-export interface IProjectImportReferenceIds { customerId: number; poId?: number; deviceIds: number[]; }
+export interface IProjectImportReferenceIds { customerId: number; poId?: number; poIds?: number[]; deviceIds: number[]; }
 export interface IProjectImportDeviceVendorReference { id: number; unknownId: number; preserveExisting?: boolean; }
 export interface IProjectDataImportRepository {
   findOrCreateCustomer(customerCode: string): Promise<IProjectImportResolution>;
@@ -83,12 +83,11 @@ export class ProjectDataImportRepository implements IProjectDataImportRepository
 
   public upsertProject(record: IParsedProjectRecord, refs: IProjectImportReferenceIds): Promise<IProjectImportConflict[]> {
     return this.withLock(`entity:TSS_Projects|ProjectCode|${this.normalize(record.projectCode)}`, async () => {
-      const existing = await this.findExisting("TSS_Projects", "ProjectCode", record.projectCode, ["ProjectName", "ServiceStartDate", "ServiceEndDate", "CustomerWarning", "CustomerIdId", "POIdId", "DeviceIdId"]);
+      const existing = await this.findExisting("TSS_Projects", "ProjectCode", record.projectCode, ["ProjectName", "ServiceStartDate", "ServiceEndDate", "CustomerWarning", "CustomerIdId", "POIdId", "DeviceIdId", "IsActive"]);
       const fields: IFieldInput[] = [
         { name: "ProjectName", label: "Tên dự án", value: record.projectName }, { name: "ServiceStartDate", label: "Ngày bắt đầu", value: record.startDate, kind: "date" }, { name: "ServiceEndDate", label: "Ngày kết thúc", value: record.endDate, kind: "date" },
         { name: "CustomerWarning", label: "Cảnh báo khách hàng", value: record.customerWarning },
         { name: "CustomerIdId", label: "Khách hàng", value: refs.customerId },
-        ...(refs.poId === undefined ? [] : [{ name: "POIdId", label: "PO", value: refs.poId }]),
       ];
       if (!existing) {
         const payload = this.projectPayload(record, refs);
@@ -97,9 +96,21 @@ export class ProjectDataImportRepository implements IProjectDataImportRepository
         return [];
       }
       const { patch, conflicts } = this.fillEmpty("Dự án", existing, fields);
+      // TSS_Projects.IsActive has no application default — only the UI form writes it.
+      // Backfill true for a project this import already knows about, but never override
+      // an explicit false (an admin deliberately deactivated it via the UI).
+      if (existing.IsActive !== true && existing.IsActive !== false) patch.IsActive = true;
       const currentDeviceIds = this.lookupIds(existing.DeviceIdId);
       const mergedDeviceIds = Array.from(new Set([...currentDeviceIds, ...refs.deviceIds]));
       if (mergedDeviceIds.length !== currentDeviceIds.length) patch.DeviceIdId = mergedDeviceIds;
+      const incomingPoIds = Array.from(new Set(
+        Array.isArray(refs.poIds)
+          ? refs.poIds.filter((poId) => Number.isInteger(poId) && poId > 0)
+          : refs.poId !== undefined && Number.isInteger(refs.poId) && refs.poId > 0 ? [refs.poId] : [],
+      ));
+      const currentPoIds = this.lookupIds(existing.POIdId);
+      const mergedPoIds = Array.from(new Set([...currentPoIds, ...incomingPoIds]));
+      if (mergedPoIds.length !== currentPoIds.length) patch.POIdId = mergedPoIds;
       if (Object.keys(patch).length > 0) {
         await this.post(this.itemUrl("TSS_Projects", existing.Id), patch, { "X-HTTP-Method": "MERGE", "IF-MATCH": "*" });
         Object.assign(existing, patch);
@@ -203,7 +214,12 @@ export class ProjectDataImportRepository implements IProjectDataImportRepository
   }
 
   private projectPayload(record: IParsedProjectRecord, refs: IProjectImportReferenceIds): Record<string, unknown> {
-    return { ProjectCode: record.projectCode, ProjectName: record.projectName, ServiceStartDate: record.startDate || null, ServiceEndDate: record.endDate || null, CustomerWarning: record.customerWarning, CustomerIdId: refs.customerId, ...(refs.poId === undefined ? {} : { POIdId: refs.poId }), DeviceIdId: refs.deviceIds };
+    const poIds = Array.from(new Set(
+      Array.isArray(refs.poIds)
+        ? refs.poIds.filter((poId) => Number.isInteger(poId) && poId > 0)
+        : refs.poId !== undefined && Number.isInteger(refs.poId) && refs.poId > 0 ? [refs.poId] : [],
+    ));
+    return { ProjectCode: record.projectCode, ProjectName: record.projectName, ServiceStartDate: record.startDate || null, ServiceEndDate: record.endDate || null, CustomerWarning: record.customerWarning, CustomerIdId: refs.customerId, POIdId: poIds, DeviceIdId: refs.deviceIds, IsActive: true };
   }
   private async post(url: string, payload: Record<string, unknown>, headers?: Record<string, string>): Promise<unknown> {
     return this.withRetry(async () => {

@@ -27,7 +27,7 @@ Không coi response HTTP thành công là bằng chứng thư đã vào Inbox. C
 
 Các phạm vi sau được theo dõi độc lập, không suy ra hoàn tất từ thay đổi gửi TKT:
 
-- **INT — Email Intake:** [nhật ký luồng nhận email](../../../.docs/knowledge/chat/poware-automate/send-email.md), [hướng dẫn classification](../../../.docs/knowledge/sharepoint/INT/email/README.md), [đề xuất cập nhật Flow chống trùng Intake khi reply](intake-email-ingestion/README.md) (2026-09-16, chưa import).
+- **INT — Email Intake:** [nhật ký luồng nhận email](../../../.docs/knowledge/chat/poware-automate/send-email.md), [hướng dẫn classification](../../../.docs/knowledge/sharepoint/INT/email/README.md), [hướng dẫn Flow chống trùng Intake khi reply và backlog `BodyLatest`](intake-email-ingestion/README.md) (2026-09-17, đã kiểm thử một phần trên `TestSite`, chưa xác nhận production).
 - **TKT — Communication inbound:** [mẫu trigger mailbox](../../../.docs/knowledge/sharepoint/TKT/communication/tkt-communication-inbound-trigger-template.md) và [child flow ingest](../../../.docs/knowledge/sharepoint/TKT/communication/tkt-communication-ingest-child-flow.md). Đây là thiết kế riêng; chưa xác nhận runtime bằng việc gửi qua Anyone.
 - **SLA — Notification outbox:** [tài liệu kiến trúc SLA](../../../.docs/knowledge/architecture/power-automate-sla-notification-outbox.md). Không dùng kết quả thử TKT để xác nhận cutover SLA.
 - **INT — Telegram:** [hướng dẫn Telegram Intake](../telegram-power-automate.md); kiểm tra trạng thái triển khai riêng.

@@ -204,6 +204,49 @@ const pendingActivityMessage = (event: ITicketEvent): string | undefined => {
   return "Hoạt động đang chờ hoàn tất đồng bộ.";
 };
 
+const getEventVisualMeta = (event: ITicketEvent): { icon: string; tone: string } => {
+  if (event.activityType === "Worklog" || event.activityType === "WorklogCorrection") {
+    return { icon: "Edit", tone: "warning" };
+  }
+  if (event.activityType === "Communication") {
+    return { icon: "Mail", tone: "info" };
+  }
+  if (event.activityType === "MetadataUpdated") {
+    return { icon: "Edit", tone: "info" };
+  }
+  if (event.type === "Assigned" || event.activityType === "Assign") {
+    return { icon: "UserFollowed", tone: "success" };
+  }
+  if (event.type === "Created") {
+    return { icon: "Add", tone: "primary" };
+  }
+  if (event.type === "StatusChanged") {
+    const content = event.changes.content;
+    if (typeof content === "string" && /^Created by\s+/i.test(content)) {
+      return { icon: "Add", tone: "primary" };
+    }
+    return { icon: "Sync", tone: "purple" };
+  }
+  if (event.type === "Triaged") {
+    return { icon: "Tag", tone: "purple" };
+  }
+  if (event.type === "Resolved") {
+    return { icon: "CheckMark", tone: "success" };
+  }
+  if (event.type === "Closed") {
+    return { icon: "Lock", tone: "closed" };
+  }
+  if (event.type === "Cancelled") {
+    return { icon: "Cancel", tone: "danger" };
+  }
+  if (event.type === "Escalated") {
+    return { icon: "Warning", tone: "warning" };
+  }
+  return { icon: "CircleFill", tone: "neutral" };
+};
+
+const DEFAULT_VISIBLE_EVENTS = 5;
+
 export const TicketTimeline: React.FC<ITicketTimelineProps> = ({
   events,
   formResponseId,
@@ -213,76 +256,153 @@ export const TicketTimeline: React.FC<ITicketTimelineProps> = ({
   canCorrectWorklog = false,
   onCorrectWorklog,
   onRetryWorklogAttachments,
-}) => (
-  <>
-  <section className={styles.section} aria-labelledby="ticket-activity-title">
-    <header><div><span className={styles.eyebrow}>LỊCH SỬ HOẠT ĐỘNG</span><h2 id="ticket-activity-title">Hoạt động phiếu yêu cầu</h2></div><span>{events.length} hoạt động</span></header>
-    {events.length === 0 ? (
-      <p className={styles.empty}>Chưa có hoạt động được ghi nhận.</p>
-    ) : (
-      <ol className={styles.timeline}>
-        {events.map((event, index) => (
-          <li key={`${event.ticketId}-${event.id || event.type}-${event.occurredAt.toISOString()}-${index}`}>
-            <span className={styles.dot}><Icon aria-hidden="true" iconName="CircleFill" /></span>
-            <div>
-              <strong>{eventLabel(event)}</strong>
-              <span>{event.actor.displayName}</span>
-              {renderEventDetail(event) && <p>{renderEventDetail(event)}</p>}
-              {pendingActivityMessage(event) && <p role="status">{pendingActivityMessage(event)}</p>}
-              {event.correctionOfActivityId && <p>Correction của Worklog #{event.correctionOfActivityId}</p>}
-              {standaloneActivityLinks(event).length > 0 && <ul aria-label="Liên kết của hoạt động" className={styles.activityLinks}>{standaloneActivityLinks(event).map((link, linkIndex) => {
-                const label = link.label || link.url;
-                return <li key={`${link.url}-${linkIndex}`}><a
-                  className={styles.activityLink}
-                  href={link.url}
-                  rel="noreferrer"
-                  title={label}
-                  {...(isInternalRmaLink(link.url) ? {} : { target: "_blank" })}
-                >{label}</a></li>;
-              })}</ul>}
-              {event.attachments && event.attachments.length > 0 && <ul aria-label="Tệp của hoạt động" style={{ margin: "4px 0", paddingLeft: 20 }}>{event.attachments.map((attachment) => <li key={attachment.uniqueId || attachment.serverRelativeUrl}><a href={attachment.absoluteUrl} rel="noreferrer" target="_blank">{attachment.fileName}</a></li>)}</ul>}
-              <time dateTime={event.occurredAt.toISOString()}>{event.occurredAt.toLocaleString("vi-VN")}</time>
-              {event.id && (canCorrectWorklog || onRetryWorklogAttachments) && (event.activityType === "Worklog" || event.activityType === "WorklogCorrection") && <TimelineWorklogActions event={event} onCorrectWorklog={canCorrectWorklog ? onCorrectWorklog : undefined} onRetryWorklogAttachments={onRetryWorklogAttachments} />}
-            </div>
-          </li>
-        ))}
-      </ol>
-    )}
-  </section>
-  {formResponseId && (
-    <section className={styles.section} aria-labelledby="ticket-form-response-title">
+}) => {
+  const [isExpanded, setIsExpanded] = React.useState(false);
+  const displayedEvents = isExpanded || events.length <= DEFAULT_VISIBLE_EVENTS
+    ? events
+    : events.slice(0, DEFAULT_VISIBLE_EVENTS);
+  const remainingCount = events.length - DEFAULT_VISIBLE_EVENTS;
+
+  return (
+    <>
+    <section className={styles.section} aria-labelledby="ticket-activity-title">
       <header>
-        <div><span className={styles.eyebrow}>PHẢN HỒI BIỂU MẪU</span><h2 id="ticket-form-response-title">Biểu mẫu lịch sử</h2></div>
-        <span>Phản hồi #{formResponseId}</span>
+        <div>
+          <span className={styles.eyebrow}>
+            <Icon aria-hidden="true" iconName="History" />
+            LỊCH SỬ HOẠT ĐỘNG
+          </span>
+          <h2 id="ticket-activity-title">Hoạt động phiếu yêu cầu</h2>
+        </div>
+        <span className={styles.counterBadge}>{events.length} hoạt động</span>
       </header>
-      {formResponseError ? (
-        <div className={styles.responseError} role="alert">
-          <span>{formResponseError}</span>
-          {onRetryFormResponse && <ActionButton iconName="Sync" label="Thử lại" onClick={onRetryFormResponse} size="small" variant="ghost" />}
-        </div>
-      ) : !formResponse ? (
-        <p className={styles.empty}>Không tìm thấy bản lưu biểu mẫu đã liên kết.</p>
+      {events.length === 0 ? (
+        <p className={styles.empty}>Chưa có hoạt động được ghi nhận.</p>
       ) : (
-        <div className={styles.responseSnapshot}>
-          <div className={styles.responseMeta}>
-            <strong>{formResponse.templateCode} · bản phát hành {formResponse.version}</strong>
-            {formResponse.submittedAt && <time dateTime={formResponse.submittedAt}>{new Date(formResponse.submittedAt).toLocaleString("vi-VN")}</time>}
-          </div>
-          {formResponse.responseSummary && <p>{formResponse.responseSummary}</p>}
-          <dl className={styles.responseFields}>
-            {(formResponse.fields || []).map((field) => (
-              <div key={field.fieldCode}>
-                <dt>{field.label}</dt>
-                <dd>{formatFormValue(formResponse.answers?.[field.fieldCode])}</dd>
-              </div>
-            ))}
-          </dl>
-        </div>
+        <>
+          <ol className={styles.timeline}>
+            {displayedEvents.map((event, index) => {
+              const visualMeta = getEventVisualMeta(event);
+              const detail = renderEventDetail(event);
+              const pendingMsg = pendingActivityMessage(event);
+              const links = standaloneActivityLinks(event);
+              return (
+                <li key={`${event.ticketId}-${event.id || event.type}-${event.occurredAt.toISOString()}-${index}`}>
+                  <span className={styles.dot} data-tone={visualMeta.tone}>
+                    <Icon aria-hidden="true" iconName={visualMeta.icon} />
+                  </span>
+                  <div className={styles.timelineItemCard}>
+                    <div className={styles.itemHeader}>
+                      <div className={styles.itemTitleRow}>
+                        <strong>{eventLabel(event)}</strong>
+                        <span className={styles.actor}>
+                          <Icon aria-hidden="true" iconName="Contact" />
+                          {event.actor.displayName}
+                        </span>
+                      </div>
+                      <time dateTime={event.occurredAt.toISOString()}>{event.occurredAt.toLocaleString("vi-VN")}</time>
+                    </div>
+                    {detail && <p className={styles.itemDetail}>{detail}</p>}
+                    {pendingMsg && <p className={styles.pendingMessage} role="status">{pendingMsg}</p>}
+                    {event.correctionOfActivityId && <p className={styles.correctionNotice}>Correction của Worklog #{event.correctionOfActivityId}</p>}
+                    {links.length > 0 && <ul aria-label="Liên kết của hoạt động" className={styles.activityLinks}>{links.map((link, linkIndex) => {
+                      const label = link.label || link.url;
+                      return <li key={`${link.url}-${linkIndex}`}><a
+                        className={styles.activityLink}
+                        href={link.url}
+                        rel="noreferrer"
+                        title={label}
+                        {...(isInternalRmaLink(link.url) ? {} : { target: "_blank" })}
+                      >
+                        <Icon aria-hidden="true" iconName="Link" />
+                        {label}
+                      </a></li>;
+                    })}</ul>}
+                    {event.attachments && event.attachments.length > 0 && <ul aria-label="Tệp của hoạt động" className={styles.attachmentList}>{event.attachments.map((attachment) => <li key={attachment.uniqueId || attachment.serverRelativeUrl}><a href={attachment.absoluteUrl} rel="noreferrer" target="_blank" className={styles.attachmentLink}><Icon aria-hidden="true" iconName="Attach" />{attachment.fileName}</a></li>)}</ul>}
+                    {event.id && (canCorrectWorklog || onRetryWorklogAttachments) && (event.activityType === "Worklog" || event.activityType === "WorklogCorrection") && <TimelineWorklogActions event={event} onCorrectWorklog={canCorrectWorklog ? onCorrectWorklog : undefined} onRetryWorklogAttachments={onRetryWorklogAttachments} />}
+                  </div>
+                </li>
+              );
+            })}
+          </ol>
+          {events.length > DEFAULT_VISIBLE_EVENTS && (
+            <div className={styles.timelineFooter}>
+              <button
+                type="button"
+                className={styles.toggleExpandButton}
+                onClick={() => setIsExpanded((prev) => !prev)}
+                aria-expanded={isExpanded}
+              >
+                <Icon aria-hidden="true" iconName={isExpanded ? "ChevronUp" : "ChevronDown"} />
+                <span>
+                  {isExpanded
+                    ? "Thu gọn bớt hoạt động"
+                    : `Xem thêm ${remainingCount} hoạt động cũ hơn (${DEFAULT_VISIBLE_EVENTS}/${events.length})`}
+                </span>
+              </button>
+            </div>
+          )}
+        </>
       )}
-  </section>
-  )}
-  </>
-);
+    </section>
+    {formResponseId && (
+      <section className={styles.section} aria-labelledby="ticket-form-response-title">
+        <header>
+          <div>
+            <span className={styles.eyebrow}>
+              <Icon aria-hidden="true" iconName="Survey" />
+              PHẢN HỒI BIỂU MẪU
+            </span>
+            <h2 id="ticket-form-response-title">Biểu mẫu lịch sử</h2>
+          </div>
+          <span className={styles.counterBadge}>Phản hồi #{formResponseId}</span>
+        </header>
+        {formResponseError ? (
+          <div className={styles.responseError} role="alert">
+            <span>{formResponseError}</span>
+            {onRetryFormResponse && <ActionButton iconName="Sync" label="Thử lại" onClick={onRetryFormResponse} size="small" variant="ghost" />}
+          </div>
+        ) : !formResponse ? (
+          <p className={styles.empty}>Không tìm thấy bản lưu biểu mẫu đã liên kết.</p>
+        ) : (
+          <div className={styles.responseSnapshot}>
+            <div className={styles.responseMeta}>
+              <div className={styles.responseTemplateBadge}>
+                <Icon aria-hidden="true" iconName="DocumentApproval" className={styles.responseTemplateIcon} />
+                <span className={styles.responseTemplateCode}>{formResponse.templateCode}</span>
+                <span className={styles.responseVersionTag}>bản phát hành {formResponse.version}</span>
+              </div>
+              {formResponse.submittedAt && (
+                <div className={styles.responseSubmittedTime}>
+                  <Icon aria-hidden="true" iconName="Clock" />
+                  <time dateTime={formResponse.submittedAt}>{new Date(formResponse.submittedAt).toLocaleString("vi-VN")}</time>
+                </div>
+              )}
+            </div>
+            {formResponse.responseSummary && (
+              <div className={styles.responseSummaryCallout}>
+                <Icon aria-hidden="true" iconName="Info" className={styles.responseSummaryIcon} />
+                <p>{formResponse.responseSummary}</p>
+              </div>
+            )}
+            <dl className={styles.responseFields}>
+              {(formResponse.fields || []).map((field) => (
+                <div key={field.fieldCode} className={styles.responseFieldCard}>
+                  <dt>
+                    <Icon aria-hidden="true" iconName="TextField" className={styles.responseFieldIcon} />
+                    <span>{field.label}</span>
+                  </dt>
+                  <dd>{formatFormValue(formResponse.answers?.[field.fieldCode])}</dd>
+                </div>
+              ))}
+            </dl>
+          </div>
+        )}
+    </section>
+    )}
+    </>
+  );
+};
 
 const TimelineWorklogActions: React.FC<{
   event: ITicketEvent;

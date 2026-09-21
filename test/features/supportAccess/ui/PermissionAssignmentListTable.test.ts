@@ -24,6 +24,16 @@ jest.mock('@fluentui/react', () => {
     DefaultButton: (props: any) => React.createElement('default-button', props, props.text),
     Dropdown: component('dropdown'),
     PrimaryButton: (props: any) => React.createElement('primary-button', props, props.text),
+    SearchBox: (props: any) => React.createElement('search-box', {
+      ...props,
+      onChange: (evOrValue: any, val?: any) => {
+        if (typeof evOrValue === 'string') {
+          props.onChange?.(undefined, evOrValue);
+        } else {
+          props.onChange?.(evOrValue, val);
+        }
+      },
+    }),
     Spinner: component('spinner'),
     SpinnerSize: { large: 2 },
   };
@@ -168,7 +178,7 @@ describe('PermissionAssignmentListTable', () => {
     expect(renderer.root.findAllByType('text').some((node) => node.children.join('').includes('1 / 3 bản ghi'))).toBe(true);
   });
 
-  it('combines permission set, principal type, and status filters', () => {
+  it('combines permission set and status filters', () => {
     useIsMobileMock.mockReturnValue(false);
     let renderer!: ReactTestRenderer;
     act(() => {
@@ -183,8 +193,7 @@ describe('PermissionAssignmentListTable', () => {
     const dropdowns = renderer.root.findAllByType('dropdown');
     act(() => {
       dropdowns[0].props.onChange(undefined, { key: 'TKT_SUPPORT_ENGINEER' });
-      dropdowns[1].props.onChange(undefined, { key: 'SupportTeam' });
-      dropdowns[2].props.onChange(undefined, { key: 'inactive' });
+      dropdowns[1].props.onChange(undefined, { key: 'inactive' });
     });
 
     expect(renderer.root.findByType('data-table').props.items).toEqual([assignments[2]]);
@@ -226,9 +235,49 @@ describe('PermissionAssignmentListTable', () => {
     });
 
     expect(renderer.root.findAllByType('dropdown')).toHaveLength(0);
-    const filterButton = renderer.root.findAllByType('default-button').find((node) => node.props.text === 'Bộ lọc');
+    const filterButton = renderer.root.findAllByType('default-button').find((node) => node.props.text.includes('Bộ lọc'));
     act(() => filterButton?.props.onClick());
-    expect(renderer.root.findAllByType('dropdown')).toHaveLength(3);
+    expect(renderer.root.findAllByType('dropdown')).toHaveLength(2);
+  });
+
+  it('triggers onOpenPermissionPreview, onOpenCatalogModal, and onOpenCreateDialog from unified toolbar', () => {
+    useIsMobileMock.mockReturnValue(false);
+    const onOpenPermissionPreview = jest.fn();
+    const onOpenCatalogModal = jest.fn();
+    const onOpenCreateDialog = jest.fn();
+
+    let renderer!: ReactTestRenderer;
+    act(() => {
+      renderer = create(
+        React.createElement(PermissionAssignmentListTable, {
+          assignments: [assignment],
+          isLoading: false,
+          onDeactivate: async () => true,
+          onViewScope: jest.fn(),
+          onOpenPermissionPreview,
+          onOpenCatalogModal,
+          onOpenCreateDialog,
+        }),
+      );
+    });
+
+    const defaultButtons = renderer.root.findAllByType('default-button');
+    const previewBtn = defaultButtons.find((node) => node.props.text === 'Xem trước');
+    const catalogBtn = defaultButtons.find((node) => node.props.text === 'Quản lý Tập quyền');
+    const createBtn = renderer.root.findAllByType('primary-button').find((node) => node.props.text === 'Gán quyền mới');
+
+    expect(previewBtn).toBeDefined();
+    expect(catalogBtn).toBeDefined();
+    expect(createBtn).toBeDefined();
+
+    act(() => previewBtn?.props.onClick());
+    expect(onOpenPermissionPreview).toHaveBeenCalledTimes(1);
+
+    act(() => catalogBtn?.props.onClick());
+    expect(onOpenCatalogModal).toHaveBeenCalledTimes(1);
+
+    act(() => createBtn?.props.onClick());
+    expect(onOpenCreateDialog).toHaveBeenCalledTimes(1);
   });
 
   it('defines layout checkpoints for desktop, tablet, and mobile', () => {

@@ -155,14 +155,15 @@ export const AdmTabHeader: React.FC<IAdmTabHeaderProps> = ({
           >
             <Icon iconName={iconName} />
           </div>
-          <div>
-            <Stack horizontal verticalAlign="center" tokens={{ childrenGap: 8 }}>
+          <div style={{ minWidth: 0, flex: 1 }}>
+            <Stack horizontal verticalAlign="center" tokens={{ childrenGap: 8 }} wrap={false}>
               <h3
                 style={{
                   margin: 0,
                   fontSize: isMobile ? "15px" : "18px",
                   fontWeight: 600,
                   color: "#0f172a",
+                  whiteSpace: isMobile ? "normal" : "nowrap",
                 }}
               >
                 {title}
@@ -177,6 +178,8 @@ export const AdmTabHeader: React.FC<IAdmTabHeaderProps> = ({
                     padding: "2px 8px",
                     borderRadius: "12px",
                     lineHeight: "14px",
+                    whiteSpace: "nowrap",
+                    flexShrink: 0,
                   }}
                 >
                   {badgeText}

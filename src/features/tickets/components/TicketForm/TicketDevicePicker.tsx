@@ -18,6 +18,7 @@ export interface ITicketDevicePickerProps {
   className?: string;
   disabled?: boolean;
   error?: string;
+  isLoading?: boolean;
   loadOptions(keyword: string, nextLink?: string): Promise<ITicketDeviceOptionPage>;
   onChange(option: ITicketDeviceOption): void;
 }
@@ -62,6 +63,7 @@ export const TicketDevicePicker: React.FC<ITicketDevicePickerProps> = ({
   className,
   disabled = false,
   error: fieldError,
+  isLoading: isExternalLoading = false,
   loadOptions,
   onChange,
 }) => {
@@ -196,7 +198,11 @@ export const TicketDevicePicker: React.FC<ITicketDevicePickerProps> = ({
   };
 
   const currentOption = options.find((option) => option.id === value) || selectedOption;
-  const placeholder = projectId ? "Không bắt buộc" : "Vui lòng chọn Dự án trước";
+  const placeholder = (isLoading || isExternalLoading)
+    ? "Đang tải danh sách thiết bị..."
+    : projectId
+      ? "Không bắt buộc"
+      : "Vui lòng chọn Dự án trước";
 
   return (
     <div className={`${controlStyles.fieldGroup}${className ? ` ${className}` : ""}`}>

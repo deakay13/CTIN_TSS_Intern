@@ -245,7 +245,7 @@ describe("TicketForm", () => {
       onConfirm: jest.fn(),
     }));
 
-    const text = renderer.root.findAllByType("th").map((node) => node.children.join(""));
+    const text = renderer.root.findAllByType("span").map((node) => node.children.join(""));
     expect(text).toContain("Tiêu đề yêu cầu");
     expect(text).not.toContain("Tóm tắt yêu cầu");
   });
@@ -619,10 +619,11 @@ describe("TicketForm", () => {
     }));
 
     const severityField = renderer.root.findAll((field) => typeof field.props.label === "string")
-      .find((field) => field.props.label === "Mức độ nghiêm trọng (Đang tải...)");
+      .find((field) => field.props.label === "Mức độ nghiêm trọng");
     expect(severityField).toBeDefined();
     expect(severityField!.props.placeholder).toBe("Đang tải mức độ nghiêm trọng...");
     expect(severityField!.props.value).toBe("");
+    expect(severityField!.props.className).toContain("selectFieldLoading");
     expect(severityField!.props.disabled).toBe(true);
     expect(JSON.stringify(renderer.toJSON())).toContain("Đang tải mức độ nghiêm trọng theo liên kết SLA của dự án...");
   });
@@ -806,6 +807,30 @@ describe("TicketForm", () => {
   });
 
   describe("TicketSystemResolutionCard", () => {
+    it("shows independent customer and vendor support badges", () => {
+      const { TicketSystemResolutionCard } = require("@features/tickets/components/TicketForm/TicketSystemResolutionCard");
+      const customerEndAt = new Date(Date.now() + 10 * 86400000).toISOString();
+      const vendorEndAt = new Date(Date.now() + 90 * 86400000).toISOString();
+      const renderer = create(
+        React.createElement(TicketSystemResolutionCard, {
+          resolution: {
+            hasEnoughData: true,
+            projectName: "Dự án kiểm thử",
+            deviceName: "Thiết bị kiểm thử",
+            customerSupportEndAt: customerEndAt,
+            vendorSupportEndAt: vendorEndAt,
+          },
+        }),
+      );
+      const text = JSON.stringify(renderer.toJSON());
+      expect(text).toContain("Hạn hỗ trợ khách hàng");
+      expect(text).toContain("Sắp hết hạn");
+      expect(text).toContain("Hạn hỗ trợ hãng");
+      expect(text).toContain("Đang hiệu lực");
+      expect(text.indexOf("Thiết bị / Số Serial")).toBeLessThan(text.indexOf("Hạn hỗ trợ khách hàng"));
+      expect(text.indexOf("Hạn hỗ trợ khách hàng")).toBeLessThan(text.indexOf("Hạn hỗ trợ hãng"));
+    });
+
     it("renders placeholder when data is not enough", () => {
       const { TicketSystemResolutionCard } = require("@features/tickets/components/TicketForm/TicketSystemResolutionCard");
       const renderer = create(
@@ -826,6 +851,7 @@ describe("TicketForm", () => {
             hasEnoughData: true,
             customerName: "Khách hàng kiểm thử CTIN",
             projectName: "Dự án kiểm thử CTIN",
+            customerSupportEndAt: "2028-03-11T00:00:00.000Z",
             deviceName: "SFP GE module - ONS Family",
             serialNumber: "AGM1903J0CX",
             vendorSupportEndAt: "2027-08-18T00:00:00.000Z",
@@ -860,6 +886,8 @@ describe("TicketForm", () => {
       expect(json).toContain("VNPT-CRITICAL");
       expect(json).toContain("Đang hoạt động");
       expect(json).toContain("Hạn hỗ trợ hãng");
+      expect(json).toContain("Hạn hỗ trợ khách hàng");
+      expect(json).toContain("11/3/2028");
       expect(json).not.toContain("Hạn hỗ trợ hãng:");
       expect(json).toContain("Chưa khớp tiêu chí tự động cụ thể. Đề xuất Đội mặc định để quản trị viên điều phối thủ công.");
     });

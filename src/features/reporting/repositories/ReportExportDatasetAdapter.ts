@@ -6,12 +6,14 @@ import type {
   IReportWorkloadRow,
 } from "../domain/models/ReportDetailModels";
 import type {
+  IReportExportAdditionalSheet,
   IReportExportColumn,
   IReportExportDataset,
   IReportExportDatasetPort,
   IReportExportRequest,
   ReportExportCell,
 } from "../domain/models/ReportExport";
+import type { IReportTicketFact } from "../domain/models/ReportFacts";
 import type { IReportFilterOptionSnapshot } from "../domain/models/ReportFilterOptions";
 import type { IReportMetrics } from "../domain/models/ReportMetrics";
 import type { IReportQuery } from "../domain/models/ReportQuery";
@@ -28,12 +30,19 @@ import type ReportFilterOptionService from "../services/ReportFilterOptionServic
 import type ReportSlaTimelineService from "../services/ReportSlaTimelineService";
 import type ReportWorkloadService from "../services/ReportWorkloadService";
 import type { IReportDataQuality, IReportRowsResult } from "../domain/models/ReportDataQuality";
-import { formatSlaStateDisplay } from "@features/supportCore";
+import type { IReportDataScopeQuery } from "../domain/policies/ReportDataScopeQueryPolicy";
+import ReportWorkBudget from "../domain/policies/ReportWorkBudget";
+import type { IReportRepository, IReportSourceData } from "./interfaces/IReportRepository";
+import type ReportQueryService from "../services/ReportQueryService";
+import { formatSlaStateDisplay, formatTicketTypeDisplay } from "@features/supportCore";
 
 export interface IReportExportDatasetAdapterServices {
   readonly dashboard: Pick<ReportDashboardService, "load">;
   readonly dashboardRebuild?: Pick<ReportRebuildService, "rebuildAuthorized">;
-  readonly filterOptions: Pick<ReportFilterOptionService, "load">;
+  readonly filterOptions: Pick<ReportFilterOptionService, "load"> &
+    Partial<Pick<ReportFilterOptionService, "resolve">>;
+  readonly sourceRepository?: Pick<IReportRepository, "loadSourceData">;
+  readonly query?: Pick<ReportQueryService, "normalize">;
   readonly workload: Pick<ReportWorkloadService, "load">;
   readonly customerProject: Pick<ReportCustomerProjectService, "load">;
   readonly slaTimeline: Pick<ReportSlaTimelineService, "load">;
@@ -70,6 +79,47 @@ const DASHBOARD_COLUMNS: readonly IReportExportColumn[] = [
   { key: "metric", label: "Chỉ số" },
   { key: "value", label: "Giá trị" },
 ];
+
+const DASHBOARD_DETAIL_COLUMNS: readonly IReportExportColumn[] = [
+  { key: "ticketCode", label: "Mã phiếu" },
+  { key: "subject", label: "Tiêu đề" },
+  { key: "status", label: "Trạng thái" },
+  { key: "severityCode", label: "Mức độ" },
+  { key: "priority", label: "Ưu tiên" },
+  { key: "customer", label: "Khách hàng" },
+  { key: "project", label: "Dự án" },
+  { key: "requesterName", label: "Người yêu cầu" },
+  { key: "assigneeName", label: "Kỹ sư xử lý" },
+  { key: "teamName", label: "Đội hỗ trợ" },
+  { key: "ticketType", label: "Loại phiếu" },
+  { key: "createdAt", label: "Ngày tạo" },
+  { key: "resolutionDueAt", label: "Hạn SLA" },
+  { key: "slaStatus", label: "Trạng thái SLA" },
+  { key: "resolvedAt", label: "Ngày giải quyết" },
+  { key: "closedAt", label: "Ngày đóng" },
+  { key: "resolution", label: "Giải pháp" },
+];
+
+const TICKET_STATUS_LABELS: Readonly<Record<IReportTicketFact["currentStatus"], string>> = {
+  New: "Mới",
+  Triage: "Phân loại",
+  Assigned: "Đã phân công",
+  "In Progress": "Đang xử lý",
+  Waiting: "Đang chờ",
+  Resolved: "Đã giải quyết",
+  "Pending Approval": "Chờ phê duyệt",
+  Closed: "Đã đóng",
+  Cancelled: "Đã hủy",
+  "Soft Deleted": "Đã xóa tạm",
+};
+
+const ALL_REPORT_DATA_SCOPE: IReportDataScopeQuery = {
+  all: true,
+  customerIds: [],
+  projectIds: [],
+  teamIds: [],
+  participantTicketIds: [],
+};
 
 const WORKLOAD_COLUMNS: readonly IReportExportColumn[] = [
   { key: "groupKind", label: "Loại nhóm" },
@@ -155,12 +205,27 @@ const frozenDataset = (
   columns: readonly IReportExportColumn[],
   rows: readonly MutableExportRow[],
   dataQuality: IReportDataQuality,
+  metadata?: string,
+  additionalSheets?: readonly IReportExportAdditionalSheet[],
 ): IReportExportDataset => Object.freeze({
   columns: Object.freeze(columns.map((column) => Object.freeze({ ...column }))),
   rows: Object.freeze(rows.map((row) => Object.freeze({ ...row }))),
   dataQuality: Object.freeze({
     ...dataQuality,
     reasonCounts: Object.freeze({ ...dataQuality.reasonCounts }),
+  }),
+  ...(metadata === undefined ? {} : { metadata }),
+  ...(additionalSheets === undefined ? {} : {
+    additionalSheets: Object.freeze(additionalSheets.map((sheet) => Object.freeze({
+      ...sheet,
+      ...(sheet.metadata === undefined ? {} : { metadata: sheet.metadata }),
+      columns: Object.freeze(sheet.columns.map((column) => Object.freeze({ ...column }))),
+      rows: Object.freeze(sheet.rows.map((row) => Object.freeze({ ...row }))),
+      dataQuality: Object.freeze({
+        ...sheet.dataQuality,
+        reasonCounts: Object.freeze({ ...sheet.dataQuality.reasonCounts }),
+      }),
+    }))),
   }),
 });
 
@@ -190,7 +255,9 @@ export class ReportExportDatasetAdapter implements IReportExportDatasetPort {
       byReportType.set(request.reportType, dataset);
       this.prepared.set(request.query, byReportType);
       this.clearAttempt(request, attempt);
-      return dataset.rows.length;
+      return dataset.additionalSheets?.length
+        ? dataset.additionalSheets.reduce((total, sheet) => total + sheet.rows.length, 0)
+        : dataset.rows.length;
     } catch (error) {
       if (this.isCurrentAttempt(request, attempt)) {
         this.deletePrepared(request);
@@ -220,8 +287,15 @@ export class ReportExportDatasetAdapter implements IReportExportDatasetPort {
       ? await this.services.getExportScope(request.reportType, request.query, options, signal)
       : undefined;
     switch (request.reportType) {
-      case "Dashboard":
-        return this.dashboardDataset(await this.loadDashboard(request.query, signal, authorizedScope));
+      case "Dashboard": {
+        const dashboard = await this.loadDashboard(request.query, signal, authorizedScope);
+        if (dashboard.state !== "ready") return this.dashboardDataset(dashboard, request.query);
+        return this.dashboardDataset(
+          dashboard,
+          request.query,
+          await this.loadDashboardDetails(request.query, options, signal, authorizedScope),
+        );
+      }
       case "Workload":
         return this.workloadDataset(await this.services.workload.load(
           request.query,
@@ -272,12 +346,126 @@ export class ReportExportDatasetAdapter implements IReportExportDatasetPort {
     }, authorizedScope);
   }
 
-  private dashboardDataset(result: ReportDashboardLoadResult): IReportExportDataset {
+  private async loadDashboardDetails(
+    query: IReportQuery,
+    options: IReportFilterOptionSnapshot,
+    signal: AbortSignal | undefined,
+    authorizedScope: IReportAuthorizedRebuildScope | undefined,
+  ): Promise<IReportExportAdditionalSheet | undefined> {
+    const sourceRepository = this.services.sourceRepository;
+    const filterOptions = this.services.filterOptions;
+    if (!sourceRepository || !this.services.query || !filterOptions.resolve) return undefined;
+
+    const normalizedQuery = this.services.query.normalize(query);
+    const buildStartedAtUtc = new Date().toISOString();
+    if (Date.parse(normalizedQuery.dateRange.toExclusive) > Date.parse(buildStartedAtUtc)) {
+      throw new Error("REPORT_QUERY_FUTURE_CUTOFF");
+    }
+
+    const source = await sourceRepository.loadSourceData({
+      fromInclusiveUtc: normalizedQuery.dateRange.fromInclusive,
+      toExclusiveUtc: normalizedQuery.dateRange.toExclusive,
+      buildStartedAtUtc,
+      filter: filterOptions.resolve(normalizedQuery.filter, options),
+      dataScope: authorizedScope?.dataScope ?? ALL_REPORT_DATA_SCOPE,
+      budget: new ReportWorkBudget(() => Date.now(), signal),
+      signal,
+    });
+    throwIfAborted(signal);
+    return this.dashboardDetailDataset(source, options, normalizedQuery);
+  }
+
+  private dashboardDetailDataset(
+    source: IReportSourceData,
+    options: IReportFilterOptionSnapshot,
+    query: IReportQuery,
+  ): IReportExportAdditionalSheet {
+    const assigneeLabels = new Map<string, string>();
+    options.assignees.forEach((assignee) => {
+      assigneeLabels.set(assignee.key.trim().toLowerCase(), assignee.label);
+      assigneeLabels.set(String(assignee.id), assignee.label);
+    });
+    const teamLabels = new Map<string, string>();
+    options.teams.forEach((team) => {
+      teamLabels.set(String(team.id), team.label);
+      teamLabels.set(team.key.trim().toLowerCase(), team.label);
+    });
+    const slaByTicketId = new Map(source.ticketSla.map((sla) => [sla.ticketId, sla]));
+
+    return {
+      name: "Chi tiết phiếu",
+      title: "DANH SÁCH PHIẾU HỖ TRỢ",
+      metadata: this.queryMetadata(query),
+      columns: DASHBOARD_DETAIL_COLUMNS,
+      rows: source.tickets.map((ticket) => {
+        const sla = slaByTicketId.get(ticket.id);
+        const assigneeKey = ticket.primaryAssigneeEmail?.trim().toLowerCase();
+        const assigneeName = (assigneeKey ? assigneeLabels.get(assigneeKey) : undefined)
+          ?? (ticket.primaryAssigneeId === undefined
+            ? undefined
+            : assigneeLabels.get(String(ticket.primaryAssigneeId)))
+          ?? ticket.primaryAssigneeEmail
+          ?? "Chưa phân công";
+        const teamName = ticket.assignedTeamId === undefined
+          ? "Chưa phân công"
+          : teamLabels.get(String(ticket.assignedTeamId)) ?? String(ticket.assignedTeamId);
+        return {
+          ticketCode: stringOrNull(ticket.ticketCode),
+          subject: stringOrNull(ticket.subject),
+          status: TICKET_STATUS_LABELS[ticket.currentStatus] ?? ticket.currentStatus,
+          severityCode: stringOrNull(ticket.severityCode),
+          priority: stringOrNull(ticket.priority),
+          customer: stringOrNull(ticket.customerName) ?? stringOrNull(ticket.customerCode),
+          project: stringOrNull(ticket.projectName) ?? stringOrNull(ticket.projectCode),
+          requesterName: stringOrNull(ticket.requesterName) ?? stringOrNull(ticket.requesterEmail),
+          assigneeName,
+          teamName,
+          ticketType: formatTicketTypeDisplay(ticket.ticketType) || ticket.ticketType,
+          createdAt: stringOrNull(ticket.createdAt),
+          resolutionDueAt: stringOrNull(sla?.resolutionDueAt),
+          slaStatus: sla ? (formatSlaStateDisplay(sla.currentStatus) || sla.currentStatus) : "Chưa có SLA",
+          resolvedAt: stringOrNull(ticket.resolvedAt),
+          closedAt: stringOrNull(ticket.closedAt),
+          resolution: stringOrNull(ticket.resolution),
+        };
+      }),
+      dataQuality: source.dataQuality,
+      kind: "detail",
+    };
+  }
+
+  private queryMetadata(query: IReportQuery): string {
+    const activeFilterCount = (Object.keys(query.filter) as Array<keyof IReportQuery["filter"]>)
+      .reduce((count, key) => count + query.filter[key].length, 0);
+    const filterNote = activeFilterCount > 0
+      ? ` | Bộ lọc đang áp dụng: ${activeFilterCount}`
+      : "";
+    return `Kỳ báo cáo: ${this.formatQueryDate(query.dateRange.fromInclusive)} đến ${this.formatQueryDate(query.dateRange.toExclusive)}${filterNote}`;
+  }
+
+  private formatQueryDate(value: string): string {
+    const date = new Date(value);
+    return Number.isFinite(date.getTime())
+      ? date.toLocaleString("vi-VN", { timeZone: "Asia/Ho_Chi_Minh" })
+      : value;
+  }
+
+  private dashboardDataset(
+    result: ReportDashboardLoadResult,
+    query: IReportQuery,
+    detail?: IReportExportAdditionalSheet,
+  ): IReportExportDataset {
     if (result.state !== "ready") throw new Error("REPORT_EXPORT_DATA_UNAVAILABLE");
-    return frozenDataset(DASHBOARD_COLUMNS, DASHBOARD_METRICS.map(({ key, label }) => ({
-      metric: label,
-      value: numberOrNull(result.metrics[key]),
-    })), result.dataQuality);
+    return frozenDataset(
+      DASHBOARD_COLUMNS,
+      DASHBOARD_METRICS.map(({ key, label }) => ({
+        metric: label,
+        value: numberOrNull(result.metrics[key]),
+      })),
+      result.dataQuality,
+      this.queryMetadata(query),
+      detail ? [detail] : undefined,
+    );
   }
 
   private workloadDataset(result: IReportRowsResult<IReportWorkloadRow>): IReportExportDataset {

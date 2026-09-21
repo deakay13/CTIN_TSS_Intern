@@ -136,6 +136,17 @@ describe("DynamicForms - Components Suite", () => {
       expect(stylesheet).toMatch(/\.catalogCard\s*\{[\s\S]*?flex:\s*1 1 auto;/);
       expect(stylesheet).not.toMatch(/position:\s*(?:sticky|fixed);/);
     });
+
+    it("configures responsive mobile toolbar filter items without excessive height or icon overlap", () => {
+      const stylesheet = readFileSync(join(
+        process.cwd(),
+        "src/features/dynamicForms/styles/FormTemplateCatalog.module.scss",
+      ), "utf8");
+
+      expect(stylesheet).toMatch(/@include frm-mobile\s*\{[\s\S]*?padding-left:\s*38px\s*!important/);
+      expect(stylesheet).toMatch(/@include frm-mobile\s*\{[\s\S]*?\.filterItem\s*\{[\s\S]*?flex:\s*0 0 auto;/);
+      expect(stylesheet).toMatch(/@include frm-mobile\s*\{[\s\S]*?\.quickFilterControls\s*\{[\s\S]*?flex-direction:\s*column;/);
+    });
   });
 
   describe("FormTemplateHistoryPanel", () => {

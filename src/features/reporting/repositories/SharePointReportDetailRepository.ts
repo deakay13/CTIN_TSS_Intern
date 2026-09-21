@@ -488,21 +488,8 @@ export class SharePointReportDetailRepository extends ListRepository implements 
     let maxTop = 0;
     const chunkList = this.chunks(ids);
 
-    if (diagnosticTag === "rep.drilldown" || chunkList.length > 1) {
-      // eslint-disable-next-line no-console
-      console.info("[TSS_REP_DETAIL_CHUNKS_START]", JSON.stringify({
-        timestamp: new Date().toISOString(),
-        listTitle,
-        kind,
-        totalTicketIds: ids.length,
-        totalChunks: chunkList.length,
-        chunkSize: 20,
-      }, null, 2));
-    }
-
     for (let index = 0; index < chunkList.length; index++) {
       const idsPage = chunkList[index];
-      const chunkStartedAt = nowMs();
       const read = await this.readAllPages(listTitle, {
           select: query.select,
           expand: query.expand,
@@ -513,19 +500,6 @@ export class SharePointReportDetailRepository extends ListRepository implements 
       results.push(...read.rows);
       pageCount += read.pageCount;
       maxTop = Math.max(maxTop, read.top);
-
-      if (diagnosticTag === "rep.drilldown" || chunkList.length > 1) {
-        // eslint-disable-next-line no-console
-        console.info(`[TSS_REP_DETAIL_CHUNK_${index + 1}_OF_${chunkList.length}]`, JSON.stringify({
-          timestamp: new Date().toISOString(),
-          listTitle,
-          chunkIndex: index + 1,
-          totalChunks: chunkList.length,
-          chunkIdsCount: idsPage.length,
-          returnedRowCount: read.rows.length,
-          chunkDurationMs: Math.round(nowMs() - chunkStartedAt),
-        }, null, 2));
-      }
     }
     return { rows: results, pageCount, rawRowCount: results.length, top: maxTop };
   }

@@ -14,7 +14,7 @@ import { useTicketDetailVM } from "@features/tickets/viewmodels/useTicketDetailV
 jest.mock("@features/tickets/viewmodels/useTicketDetailVM");
 const mockWorkflowProps: { current?: any } = {};
 jest.mock("@features/tickets/components/TicketDetailSummary/TicketDetailSummary", () => ({
-  TicketDetailSummary: () => null,
+  TicketDetailSummary: ({ actions, children }: any) => <>{actions}{children}</>,
 }));
 jest.mock("@features/tickets/components/TicketTimeline/TicketTimeline", () => ({
   TicketTimeline: () => null,

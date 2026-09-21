@@ -26,7 +26,7 @@ jest.mock("@features/tickets/viewmodels/useTicketFormCatalog", () => ({
 }));
 jest.mock("@features/tickets/components/TicketActionPanel/TicketStepperHeader", () => {
   const ReactRenderer = require("react");
-  return { TicketStepperHeader: (props: { currentStep: number }) => ReactRenderer.createElement("ticket-stepper", { "data-component": "ticket-stepper", currentStep: props.currentStep }) };
+  return { TicketStepperHeader: (props: { currentStep: number; canNavigateToStep1?: boolean }) => ReactRenderer.createElement("ticket-stepper", { "data-component": "ticket-stepper", currentStep: props.currentStep, canNavigateToStep1: props.canNavigateToStep1 }) };
 });
 jest.mock("@features/tickets/components/TicketActionPanel/TicketTriageStep", () => {
   const ReactRenderer = require("react");
@@ -60,11 +60,11 @@ jest.mock("@features/tickets/components/TicketActionPanel/TicketTriageStep", () 
 jest.mock("@features/tickets/components/TicketActionPanel/TicketAssignmentStep", () => {
   const ReactRenderer = require("react");
   return {
-    TicketAssignmentStep: (props: { routingContext: unknown; onInitialLoadComplete?(): void; onSubmitAssignment(values: unknown): Promise<void> | void }) => {
+    TicketAssignmentStep: (props: { routingContext: unknown; canBackToTriage?: boolean; onInitialLoadComplete?(): void; onSubmitAssignment(values: unknown): Promise<void> | void }) => {
       ReactRenderer.useEffect(() => { props.onInitialLoadComplete?.(); }, [props.onInitialLoadComplete]);
       return ReactRenderer.createElement(
       "assignment-step",
-      { "data-component": "assignment-step", routingContext: props.routingContext, onSubmit: () => props.onSubmitAssignment({ assignedTeamId: 1, primaryAssigneeId: "agent@ctin.vn", collaboratorIds: [] }) },
+      { "data-component": "assignment-step", routingContext: props.routingContext, canBackToTriage: props.canBackToTriage, onSubmit: () => props.onSubmitAssignment({ assignedTeamId: 1, primaryAssigneeId: "agent@ctin.vn", collaboratorIds: [] }) },
       );
     },
   };
@@ -105,6 +105,22 @@ const ticket: ITicket = {
 };
 
 describe("TicketActionPanel workflow feedback", () => {
+  it("does not offer a return to classification when an in-progress ticket cannot be triaged", async () => {
+    let renderer!: ReturnType<typeof create>;
+    await act(async () => {
+      renderer = create(React.createElement(TicketActionPanel, {
+        isOpen: true,
+        ticket: { ...ticket, status: "InProgress", workflowCapabilities: { canAssign: true, canTriage: false } },
+        initialAction: "assign",
+        onClose: jest.fn(),
+        onSubmitAssignment: jest.fn(),
+      }));
+    });
+    expect(renderer.root.findByProps({ "data-component": "assignment-step" }).props.canBackToTriage).toBe(false);
+    expect(renderer.root.findByProps({ "data-component": "ticket-stepper" }).props.canNavigateToStep1).toBe(false);
+    act(() => renderer.unmount());
+  });
+
   it("reveals an immediately ready assignment without getting stuck on initial loading", async () => {
     let renderer!: ReturnType<typeof create>;
     await act(async () => {

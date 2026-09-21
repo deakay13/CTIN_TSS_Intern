@@ -398,14 +398,14 @@ export const TicketAssignmentStep: React.FC<ITicketAssignmentStepProps> = (props
             </div>
           )}
           <div className={styles.assignmentFooterActions}>
-            <ActionButton
+            {props.canBackToTriage && <ActionButton
               className={styles.backToTriageButton}
               disabled={vm.isSubmitting}
               iconName="Edit"
               label="Điều chỉnh phân loại"
               onClick={onBackToTriage}
               variant="ghost"
-            />
+            />}
             <ActionButton
               disabled={!isAssignmentReady || vm.isSubmitting}
               iconName="AddGroup"

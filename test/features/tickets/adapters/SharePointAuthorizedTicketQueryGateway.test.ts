@@ -181,6 +181,37 @@ describe("SharePointAuthorizedTicketQueryGateway", () => {
       .rejects.toThrow("TKT_QUERY_CONTINUATION_REPEATED");
   });
 
+  it("filters Toàn quốc in memory without invalid lookup projections or a 50-project limit", async () => {
+    const effectiveScope = scope(["All"]);
+    const access = { getRuntimeAccess: jest.fn().mockResolvedValue({ snapshot: { decisions: { "ticket.read": { allowed: true, issues: [], effectiveScope } } } }) };
+    const gateway = new SharePointAuthorizedTicketQueryGateway(context, access as any) as any;
+    const projects = Array.from({ length: 75 }, (_, index) => ({
+      Id: index + 1,
+      Region: index === 74 ? "Toàn quốc" : index === 73 ? "" : "Miền Bắc",
+    }));
+    jest.spyOn(gateway, "getAllItems").mockImplementation(async (listTitle: string) => {
+      if (listTitle === "TSS_Projects") return projects;
+      if (listTitle === "TSS_Customers") return [{ Id: 11, Region: "Toàn quốc" }, { Id: 12, Region: "Miền Bắc" }];
+      return [];
+    });
+    const ticketRow = (id: number, projectId: number, customerId: number) => ({
+      Id: id, TicketCode: `TKT-${id}`, Subject: `Ticket ${id}`, Status: "New", Channel: "Portal",
+      CustomerId: { Id: customerId, CustomerCode: `CUS-${customerId}` }, CustomerIdId: customerId,
+      ProjectId: { Id: projectId, ProjectCode: `PRJ-${projectId}` }, ProjectIdId: projectId,
+      Created: "2026-08-10T01:00:00.000Z",
+    });
+    const getItems = jest.spyOn(gateway, "getItems").mockResolvedValue({
+      items: [ticketRow(1, 75, 12), ticketRow(2, 1, 11), ticketRow(3, 74, 11)],
+      nextLink: undefined,
+    } as any);
+
+    const result = await gateway.listReadablePage(actor, { region: "Toàn quốc", pageSize: 10 });
+    expect(result.items.map((item: any) => item.id)).toEqual([1, 3]);
+    const ticketQuery = getItems.mock.calls.find(([listTitle]: [string]) => listTitle === "TSS_Tickets")?.[1] as any;
+    expect(ticketQuery.select).not.toEqual(expect.arrayContaining(["ProjectId/Region", "CustomerId/Region"]));
+    expect(ticketQuery.filter).toBe("CustomerIdId gt 0");
+  });
+
   it("returns exact cached counts from all readable pages and authoritative SLA rows", async () => {
     const effectiveScope = scope(["All"]);
     const access = { getRuntimeAccess: jest.fn().mockResolvedValue({ snapshot: { decisions: { "ticket.read": { allowed: true, issues: [], effectiveScope } } } }) };

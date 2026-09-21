@@ -1,6 +1,7 @@
 /** @jest-environment jsdom */
 import * as React from "react";
 import { act, create, ReactTestRenderer } from "react-test-renderer";
+import { saveAs } from "file-saver";
 import { ProjectDataParser, type IParsedProjectRecord } from "@features/supportImport/services/ProjectDataParser";
 import { useProjectDataImportVM } from "@features/supportImport/viewmodels/useProjectDataImportVM";
 import type { IProjectDataImportDependencies } from "@features/supportImport/models/IProjectDataImportDependencies";
@@ -18,6 +19,7 @@ jest.mock("@features/supportImport/services/ProjectDeviceAuditWorkbook", () => (
 jest.mock("@features/supportImport/services/ProjectImportHeldWorkbook", () => ({
   ProjectImportHeldWorkbook: { create: jest.fn() },
 }));
+jest.mock("file-saver", () => ({ saveAs: jest.fn() }));
 
 const parser = ProjectDataParser as jest.Mocked<typeof ProjectDataParser>;
 
@@ -217,6 +219,27 @@ describe("useProjectDataImportVM guard behavior", () => {
     pendingImport.resolve({ importedRows: 1, failedRows: [], conflicts: [], skippedRows: 0 });
     await act(async () => { await Promise.all([first, second]); });
     expect(save).toHaveBeenCalledTimes(1);
+    hook.renderer.unmount();
+  });
+
+  it("does not replace global console handlers or automatically download a debug log", async () => {
+    const pendingImport = deferred<any>();
+    const deps = dependencies({
+      importService: { importData: jest.fn().mockReturnValue(pendingImport.promise) },
+    });
+    const hook = await renderVM(deps);
+    await act(async () => { await hook.latest().handleFileChange(testFile()); });
+    const originalConsoleInfo = console.info;
+    const originalConsoleError = console.error;
+
+    let importPromise!: Promise<void>;
+    act(() => { importPromise = hook.latest().startImport(); });
+
+    expect(console.info).toBe(originalConsoleInfo);
+    expect(console.error).toBe(originalConsoleError);
+    pendingImport.resolve({ importedRows: 1, failedRows: [], conflicts: [], skippedRows: 0 });
+    await act(async () => { await importPromise; });
+    expect(saveAs).not.toHaveBeenCalled();
     hook.renderer.unmount();
   });
 

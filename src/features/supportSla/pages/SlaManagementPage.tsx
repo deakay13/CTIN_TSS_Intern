@@ -1,10 +1,19 @@
 import * as React from "react";
 import { useSearchParams } from "react-router-dom";
 
+import { useIsMobile } from "@core/hooks";
+import { ActionButton } from "@core/ui/buttons";
+import { PageLayout } from "@core/ui/page/PageLayout";
 import { PageState } from "@core/ui/page/PageState";
 import { useToast } from "@core/ui/Toast";
 
-import { SLA_SECTION_META, type SlaSection } from "../components/layout/SlaSectionNavigation";
+import {
+  SlaSectionNavigation,
+  SLA_SECTION_META,
+  type SlaSection,
+} from "../components/layout/SlaSectionNavigation";
+import { SlaMetricStrip } from "../components/layout/SlaMetricStrip";
+import { useSlaSectionMetrics } from "../hooks/useSlaSectionMetrics";
 import {
   SlaCalendarsSection,
   CalendarExceptionsSection,
@@ -24,11 +33,23 @@ export const SlaManagementPage: React.FC<ISlaManagementPageProps> = ({
   viewModel,
 }) => {
   const vm = viewModel;
+  const isMobile = useIsMobile();
   const toast = useToast();
-  const [searchParams] = useSearchParams();
+  const [searchParams, setSearchParams] = useSearchParams();
   const requestedSection = searchParams.get("section") as SlaSection | null;
   const active: SlaSection = requestedSection && requestedSection in SLA_SECTION_META ? requestedSection : "definitions";
   const lastToastError = React.useRef<string>();
+
+  const handleSectionChange = React.useCallback(
+    (section: SlaSection): void => {
+      setSearchParams((prev) => {
+        const next = new URLSearchParams(prev);
+        next.set("section", section);
+        return next;
+      });
+    },
+    [setSearchParams],
+  );
 
   React.useEffect(() => {
     if (!vm.error) {
@@ -42,38 +63,63 @@ export const SlaManagementPage: React.FC<ISlaManagementPageProps> = ({
   }, [toast, vm.error]);
   if (vm.error && vm.ticketSla.snapshot.ticketId === 0) {
     return (
-      <section className={styles.workspace} aria-label="Quản trị SLA">
-        <div className={styles.stateSurface}>
-          <PageState kind="error" message={vm.error} />
-        </div>
-      </section>
+      <PageLayout
+        title={SLA_SECTION_META[active].label}
+        description={SLA_SECTION_META[active].description}
+      >
+        <section className={styles.workspace} aria-label="Quản trị SLA">
+          <div className={styles.stateSurface}>
+            <PageState
+              kind="error"
+              message={vm.error}
+              action={{ label: "Thử lại", onClick: () => { void vm.reload(); } }}
+            />
+          </div>
+        </section>
+      </PageLayout>
     );
   }
 
+  const metrics = useSlaSectionMetrics(active, vm);
+
   return (
-    <section className={styles.workspace} aria-label="Quản trị SLA">
-      <h1 className={styles.visuallyHidden}>Quản trị SLA</h1>
-      <div className={styles.shell}>
-        <main
-          aria-label={`${active} SLA table`}
-          className={styles.content}
-          id={`sla-panel-${active}`}
-          role="tabpanel"
-        >
-          <header className={styles.sectionHeader}>
-            <div>
-              <h2>{SLA_SECTION_META[active].label}</h2>
-              <p>{SLA_SECTION_META[active].description}</p>
-            </div>
-          </header>
-          {active === "definitions" && <SlaDefinitionsSection vm={vm} />}
-          {active === "mappings" && <SlaMappingsSection vm={vm} />}
-          {active === "calendars" && <SlaCalendarsSection vm={vm} />}
-          {active === "calendarExceptions" && <CalendarExceptionsSection vm={vm} />}
-          {active === "warnings" && <SlaWarningsSection vm={vm} />}
-          {active === "events" && <SlaEventsSection vm={vm} />}
-        </main>
-      </div>
-    </section>
+    <PageLayout
+      title={SLA_SECTION_META[active].label}
+      description={SLA_SECTION_META[active].description}
+      actions={!isMobile && (
+        <div className={styles.headerActions}>
+          <ActionButton
+            aria-label="Tải lại dữ liệu SLA"
+            iconName="Refresh"
+            label="Làm mới"
+            onClick={() => { void vm.reload(); }}
+            variant="ghost"
+            loading={vm.isLoading}
+            disabled={vm.isLoading}
+          />
+        </div>
+      )}
+    >
+      <section className={styles.workspace} aria-label="Quản trị SLA">
+        <h1 className={styles.visuallyHidden}>Quản trị SLA</h1>
+        <SlaMetricStrip metrics={metrics} />
+        <div className={styles.shell}>
+          <SlaSectionNavigation active={active} onChange={handleSectionChange} />
+          <main
+            aria-label={`${active} SLA table`}
+            className={styles.content}
+            id={`sla-panel-${active}`}
+            role="tabpanel"
+          >
+            {active === "definitions" && <SlaDefinitionsSection vm={vm} />}
+            {active === "mappings" && <SlaMappingsSection vm={vm} />}
+            {active === "calendars" && <SlaCalendarsSection vm={vm} />}
+            {active === "calendarExceptions" && <CalendarExceptionsSection vm={vm} />}
+            {active === "warnings" && <SlaWarningsSection vm={vm} />}
+            {active === "events" && <SlaEventsSection vm={vm} />}
+          </main>
+        </div>
+      </section>
+    </PageLayout>
   );
 };

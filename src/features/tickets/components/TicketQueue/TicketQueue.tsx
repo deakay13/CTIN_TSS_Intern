@@ -8,7 +8,7 @@ import { getInitials } from "@core/helper/dataHelper";
 import { PageState } from "@core/ui/page/PageState";
 import { PaginationControls } from "@core/ui/pagination";
 import DataTable, { type Column } from "@core/ui/table/DataTable";
-import { formatSlaStateDisplay } from "@features/supportCore";
+import { formatRegionDisplay, formatSlaStateDisplay } from "@features/supportCore";
 
 import type { ITicketQueueItem } from "../../viewmodels/useTicketListVM";
 import type { TicketActionType } from "../TicketActionPanel/TicketActionPanel";
@@ -344,6 +344,17 @@ export const TicketQueue: React.FC<ITicketQueueProps> = ({
         </span>,
       },
       {
+        id: "region",
+        title: "Khu vực",
+        width: "120px",
+        sortAccessor: (ticket) => ticket.region || "",
+        render: (ticket) => (
+          <span className={styles.scopeText}>
+            {ticket.region ? formatRegionDisplay(ticket.region) : "—"}
+          </span>
+        ),
+      },
+      {
         id: "assignee",
         title: "Người xử lý",
         width: "200px",
@@ -514,6 +525,8 @@ export const TicketQueue: React.FC<ITicketQueueProps> = ({
                   {scopeCustomer && <span className={styles.scopeCustomer}>{scopeCustomer}</span>}
                   {scopeCustomer && scopeProject && <span className={styles.scopeDivider}> • </span>}
                   {scopeProject && <span className={styles.scopeProject}>{scopeProject}</span>}
+                  {ticket.region && <span className={styles.scopeDivider}> • </span>}
+                  {ticket.region && <span className={styles.scopeProject}>{formatRegionDisplay(ticket.region)}</span>}
                 </div>
               )}
               <div className={styles.cardMeta}>

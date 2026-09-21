@@ -230,6 +230,37 @@ describe("Tickets", () => {
     renderer.unmount();
   });
 
+  it("publishes the Khu vực filter and exposes a removable chip", async () => {
+    const onServerFiltersChange = jest.fn();
+    const renderer = create(
+      React.createElement(Tickets, {
+        queue: "all",
+        isLoading: false,
+        items: tickets,
+        onQueueChange: jest.fn(),
+        onOpenTicket: jest.fn(),
+        onCreateTicket: jest.fn(),
+        onServerFiltersChange,
+        isMoreFiltersOpen: true,
+      }),
+    );
+
+    const regionField = renderer.root.findByProps({ label: "Khu vực" });
+    expect(regionField.props.options).toEqual(expect.arrayContaining([
+      { value: "Miền Bắc", label: "Miền Bắc" },
+      { value: "Miền Trung", label: "Miền Trung" },
+      { value: "Miền Nam", label: "Miền Nam" },
+    ]));
+    await act(async () => { regionField.props.onChange("Miền Trung"); });
+    await act(async () => { renderer.root.findByProps({ label: "Áp dụng bộ lọc" }).props.onClick(); });
+
+    expect(onServerFiltersChange).toHaveBeenLastCalledWith(expect.objectContaining({ region: "Miền Trung" }));
+    expect(renderer.root.findByType(TicketFilterChips).props.chips).toEqual(expect.arrayContaining([
+      { id: "region", label: "Khu vực: Miền Trung", onRemove: expect.any(Function) },
+    ]));
+    renderer.unmount();
+  });
+
   it("groups priority and status quick filters beside the advanced filter action", () => {
     const renderer = create(
       React.createElement(Tickets, {
@@ -250,6 +281,45 @@ describe("Tickets", () => {
     const advancedFilterButton = quickFilters.findByProps({ label: "Bộ lọc nâng cao" });
     expect(advancedFilterButton).toBeDefined();
     expect(advancedFilterButton.props.className).toBe("quickFilterButton");
+    renderer.unmount();
+  });
+
+  it("renders the advanced filter SidePanel with wide preset and allowFullscreen on desktop", () => {
+    (useIsMobile as jest.Mock).mockReturnValue(false);
+    const renderer = create(
+      React.createElement(Tickets, {
+        queue: "active",
+        isLoading: false,
+        items: tickets,
+        onQueueChange: jest.fn(),
+        onOpenTicket: jest.fn(),
+        onCreateTicket: jest.fn(),
+        isMoreFiltersOpen: true,
+      }),
+    );
+
+    const sidePanel = renderer.root.findByType("side-panel");
+    expect(sidePanel.props.width).toBe("wide");
+    expect(sidePanel.props.allowFullscreen).toBe(true);
+    renderer.unmount();
+  });
+
+  it("renders the advanced filter SidePanel with medium preset on tablet", () => {
+    (useIsMobile as jest.Mock).mockImplementation((bp?: number) => bp === 1024);
+    const renderer = create(
+      React.createElement(Tickets, {
+        queue: "active",
+        isLoading: false,
+        items: tickets,
+        onQueueChange: jest.fn(),
+        onOpenTicket: jest.fn(),
+        onCreateTicket: jest.fn(),
+        isMoreFiltersOpen: true,
+      }),
+    );
+
+    const sidePanel = renderer.root.findByType("side-panel");
+    expect(sidePanel.props.width).toBe("medium");
     renderer.unmount();
   });
 

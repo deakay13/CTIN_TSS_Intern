@@ -23,6 +23,29 @@ const datasetWith = (value: string): IReportExportDataset => ({
   dataQuality: completeDataQuality(1),
 });
 
+const dashboardWithDetail: IReportExportDataset = {
+  columns: [{ key: "metric", label: "Chỉ số" }, { key: "value", label: "Giá trị" }],
+  rows: [{ metric: "Mới", value: 1 }],
+  dataQuality: completeDataQuality(1),
+  metadata: "Kỳ báo cáo: 2026-08-01",
+  additionalSheets: [{
+    name: "Chi tiết phiếu",
+    title: "DANH SÁCH PHIẾU HỖ TRỢ",
+    columns: [
+      { key: "ticketCode", label: "Mã phiếu" },
+      { key: "subject", label: "Tiêu đề" },
+      { key: "createdAt", label: "Ngày tạo" },
+    ],
+    rows: [{
+      ticketCode: "TKT-001",
+      subject: "Kiểm tra SLA",
+      createdAt: "2026-09-15T03:31:31.000Z",
+    }],
+    dataQuality: completeDataQuality(1),
+    kind: "detail",
+  }],
+};
+
 describe("ReportExcelWriter", () => {
   it("creates a readable xlsx workbook without formulas or links", async () => {
     const excel = new ReportExcelWriter(() => new Date("2026-08-01T00:00:00.000Z"));
@@ -52,6 +75,28 @@ describe("ReportExcelWriter", () => {
     const artifact = await excel.write("SlaRisk", dataset);
     expect(artifact.fileName).toBe("rep-sla-risk-20260801.xlsx");
     expect(artifact.mimeType).toBe("application/vnd.openxmlformats-officedocument.spreadsheetml.sheet");
+  });
+
+  it("adds a filterable, blue-styled ticket detail sheet for Dashboard exports", async () => {
+    const excel = new ReportExcelWriter(() => new Date("2026-08-01T00:00:00.000Z"));
+
+    const artifact = await excel.write("Dashboard", dashboardWithDetail);
+    const workbook = new ExcelJS.Workbook();
+    await workbook.xlsx.load(artifact.bytes as unknown as ArrayBuffer);
+    const detail = workbook.getWorksheet("Chi tiết phiếu");
+
+    expect(detail).toBeDefined();
+    expect(detail?.getCell("A1").value).toBe("DANH SÁCH PHIẾU HỖ TRỢ");
+    expect(detail?.getCell("A4").value).toBe("Mã phiếu");
+    expect(detail?.getCell("A4").fill).toEqual(expect.objectContaining({
+      fgColor: expect.objectContaining({ argb: "FF1F4E78" }),
+    }));
+    expect(detail?.autoFilter).toBeDefined();
+    expect(detail?.getCell("B5").alignment?.wrapText).toBe(true);
+    expect(detail?.getCell("C5").value).toBeInstanceOf(Date);
+    expect((detail?.getCell("C5").value as Date).toISOString()).toBe("2026-09-15T10:31:31.000Z");
+    expect(detail?.getCell("C5").numFmt).toBe("dd/mm/yyyy hh:mm");
+    expect(detail?.views).toEqual(expect.arrayContaining([expect.objectContaining({ state: "frozen", ySplit: 4 })]));
   });
 
   it.each(["=1+1", "+cmd", "-2+3", "@SUM(A1)"])(

@@ -35,6 +35,36 @@ describe("ReportSharePointMapper", () => {
     });
   });
 
+  it("maps optional Dashboard detail fields without changing legacy rows", () => {
+    expect(mapper.mapTicket({
+      Id: 70,
+      TicketCode: "TKT-070",
+      Subject: "Không truy cập được hệ thống",
+      Priority: "High",
+      RequesterName: "Nguyễn Văn B",
+      RequesterEmail: "requester@example.com",
+      Status: "InProgress",
+      CustomerId: { Id: 11, CustomerCode: "CUS-A", Title: "Khách A" },
+      ProjectId: { Id: 21, ProjectCode: "PRJ-A", Title: "Dự án A" },
+      TicketType: "Incident",
+      Created: "2026-07-01T01:02:03.000Z",
+      FirstResponseAt: "2026-07-01T02:02:03.000Z",
+      ResolvedAt: "2026-07-02T01:02:03.000Z",
+      Resolution: '<div class="ExternalClass">Đã khắc phục<br>Bổ sung cấu hình &amp; kiểm tra</div>',
+      SeverityId: { Id: 4, SeverityCode: "Critical" },
+    })).toEqual(expect.objectContaining({
+      subject: "Không truy cập được hệ thống",
+      priority: "High",
+      requesterName: "Nguyễn Văn B",
+      requesterEmail: "requester@example.com",
+      firstResponseAt: "2026-07-01T02:02:03.000Z",
+      customerName: "Khách A",
+      projectName: "Dự án A",
+      resolution: "Đã khắc phục\nBổ sung cấu hình & kiểm tra",
+      resolvedAt: "2026-07-02T01:02:03.000Z",
+    }));
+  });
+
   it("maps numeric Ticket lookup and Person ID fallbacks without expanded objects", () => {
     expect(mapper.mapTicket({
       Id: 8,

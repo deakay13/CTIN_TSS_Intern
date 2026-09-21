@@ -232,6 +232,7 @@ export const SlaNotificationLogPanel: React.FC<{
               label="Quay lại Sự kiện SLA"
               onClick={onBack}
               variant="full"
+              className={styles.backNavButton}
             />
           )}
         </div>

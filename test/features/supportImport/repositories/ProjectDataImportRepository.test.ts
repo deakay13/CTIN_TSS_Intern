@@ -32,7 +32,7 @@ describe("ProjectDataImportRepository", () => {
     expect(payloads[0]).toMatchObject({ CustomerCode: "KH-01", CustomerName: "KH-01", Region: "Toàn quốc", ServiceGroup: "Bảo hành", CustomerEmail: "", IsActive: true });
     expect(payloads[0]).not.toHaveProperty("Title");
     expect(payloads[1]).toMatchObject({ POCode: "PO-01", Title: "PO-01", Status: "Active" });
-    expect(payloads[2]).toMatchObject({ ProjectCode: "PRJ-01", CustomerIdId: 1, POIdId: 3, DeviceIdId: [4] });
+    expect(payloads[2]).toMatchObject({ ProjectCode: "PRJ-01", CustomerIdId: 1, POIdId: [3], DeviceIdId: [4] });
     expect(payloads[2]).not.toHaveProperty("Title");
     expect(payloads[2]).not.toHaveProperty("SupplierIdId");
     expect(payloads[2]).not.toHaveProperty("VendorIdId");
@@ -63,7 +63,7 @@ describe("ProjectDataImportRepository", () => {
   it("fills only empty project fields and reports conflicting values without overwriting", async () => {
     const get = jest.fn().mockResolvedValue(jsonResponse({ value: [{
       Id: 9, ProjectCode: "PRJ-01", ProjectName: "Tên trên SharePoint", ServiceStartDate: "2021-05-15", ServiceEndDate: "2023-06-15",
-      SupStartDate: "", SupEndDate: "", CustomerWarning: "Cảnh báo KH", VendorWarning: "Cảnh báo Vendor", CustomerIdId: 1, VendorIdId: 2, POIdId: 3, DeviceIdId: 4,
+      SupStartDate: "", SupEndDate: "", CustomerWarning: "Cảnh báo KH", VendorWarning: "Cảnh báo Vendor", CustomerIdId: 1, VendorIdId: 2, POIdId: 3, DeviceIdId: 4, IsActive: true,
     }] }));
     const post = jest.fn();
     const repository = new ProjectDataImportRepository({ get, post } as any, "https://example.test");
@@ -77,7 +77,7 @@ describe("ProjectDataImportRepository", () => {
   it("does not flag a date as conflicting just because SharePoint echoes it back with a time-of-day suffix", async () => {
     const get = jest.fn().mockResolvedValue(jsonResponse({ value: [{
       Id: 9, ProjectCode: "PRJ-01", ProjectName: "Dự án 1", ServiceStartDate: "2021-05-15T07:00:00Z", ServiceEndDate: "2023-06-15T07:00:00Z",
-      CustomerWarning: "Cảnh báo KH", CustomerIdId: 1, POIdId: 3, DeviceIdId: 4,
+      CustomerWarning: "Cảnh báo KH", CustomerIdId: 1, POIdId: 3, DeviceIdId: 4, IsActive: true,
     }] }));
     const post = jest.fn();
     const repository = new ProjectDataImportRepository({ get, post } as any, "https://example.test");
@@ -91,7 +91,7 @@ describe("ProjectDataImportRepository", () => {
   it("still flags a project date as conflicting when the underlying calendar date genuinely differs", async () => {
     const get = jest.fn().mockResolvedValue(jsonResponse({ value: [{
       Id: 9, ProjectCode: "PRJ-01", ProjectName: "Dự án 1", ServiceStartDate: "2021-05-16T07:00:00Z", ServiceEndDate: "2023-06-15T07:00:00Z",
-      CustomerWarning: "Cảnh báo KH", CustomerIdId: 1, POIdId: 3, DeviceIdId: 4,
+      CustomerWarning: "Cảnh báo KH", CustomerIdId: 1, POIdId: 3, DeviceIdId: 4, IsActive: true,
     }] }));
     const post = jest.fn();
     const repository = new ProjectDataImportRepository({ get, post } as any, "https://example.test");
@@ -164,7 +164,7 @@ describe("ProjectDataImportRepository", () => {
   it("uses an array when filling an empty multi-value device lookup", async () => {
     const get = jest.fn().mockResolvedValue(jsonResponse({ value: [{
       Id: 9, ProjectCode: "PRJ-01", ProjectName: "Dự án 1", ServiceStartDate: "2021-05-15", ServiceEndDate: "2023-06-15",
-      SupStartDate: "", SupEndDate: "", CustomerWarning: "Cảnh báo KH", VendorWarning: "Cảnh báo Vendor", CustomerIdId: 1, VendorIdId: 2, POIdId: 3, DeviceIdId: "",
+      SupStartDate: "", SupEndDate: "", CustomerWarning: "Cảnh báo KH", VendorWarning: "Cảnh báo Vendor", CustomerIdId: 1, VendorIdId: 2, POIdId: 3, DeviceIdId: "", IsActive: true,
     }] }));
     const post = jest.fn().mockResolvedValue(jsonResponse({}));
     const repository = new ProjectDataImportRepository({ get, post } as any, "https://example.test");
@@ -177,12 +177,38 @@ describe("ProjectDataImportRepository", () => {
   it("keeps existing device links when a license or software row has no serial", async () => {
     const get = jest.fn().mockResolvedValue(jsonResponse({ value: [{
       Id: 9, ProjectCode: "PRJ-01", ProjectName: "Dự án 1", ServiceStartDate: "2021-05-15", ServiceEndDate: "2023-06-15",
-      CustomerWarning: "Cảnh báo KH", CustomerIdId: 1, POIdId: 3, DeviceIdId: [4],
+      CustomerWarning: "Cảnh báo KH", CustomerIdId: 1, POIdId: 3, DeviceIdId: [4], IsActive: true,
     }] }));
     const post = jest.fn();
     const repository = new ProjectDataImportRepository({ get, post } as any, "https://example.test");
 
     await repository.upsertProject({ ...record, serialNumber: "" }, { customerId: 1, poId: 3, deviceIds: [] });
+
+    expect(post).not.toHaveBeenCalled();
+  });
+
+  it("backfills IsActive=true for an existing project that never had it set (bulk import never wrote it before this fix)", async () => {
+    const get = jest.fn().mockResolvedValue(jsonResponse({ value: [{
+      Id: 9, ProjectCode: "PRJ-01", ProjectName: "Dự án 1", ServiceStartDate: "2021-05-15", ServiceEndDate: "2023-06-15",
+      CustomerWarning: "Cảnh báo KH", CustomerIdId: 1, POIdId: 3, DeviceIdId: [4], IsActive: null,
+    }] }));
+    const post = jest.fn().mockResolvedValue(jsonResponse({}));
+    const repository = new ProjectDataImportRepository({ get, post } as any, "https://example.test");
+
+    await repository.upsertProject(record, { customerId: 1, poId: 3, deviceIds: [4] });
+
+    expect(JSON.parse(post.mock.calls[0][2].body as string)).toEqual({ IsActive: true });
+  });
+
+  it("never overrides an explicit IsActive=false (an admin deliberately deactivated the project)", async () => {
+    const get = jest.fn().mockResolvedValue(jsonResponse({ value: [{
+      Id: 9, ProjectCode: "PRJ-01", ProjectName: "Dự án 1", ServiceStartDate: "2021-05-15", ServiceEndDate: "2023-06-15",
+      CustomerWarning: "Cảnh báo KH", CustomerIdId: 1, POIdId: 3, DeviceIdId: [4], IsActive: false,
+    }] }));
+    const post = jest.fn();
+    const repository = new ProjectDataImportRepository({ get, post } as any, "https://example.test");
+
+    await repository.upsertProject(record, { customerId: 1, poId: 3, deviceIds: [4] });
 
     expect(post).not.toHaveBeenCalled();
   });
@@ -194,7 +220,7 @@ describe("ProjectDataImportRepository", () => {
 
     await repository.upsertProject({ ...record, po: "" }, { customerId: 1, deviceIds: [4] });
 
-    expect(JSON.parse(post.mock.calls[0][2].body as string)).not.toHaveProperty("POIdId");
+    expect(JSON.parse(post.mock.calls[0][2].body as string)).toHaveProperty("POIdId", []);
   });
 
   it("sends null instead of an empty string for ServiceStartDate/ServiceEndDate on a new project (SharePoint rejects '' for Edm.DateTimeOffset)", async () => {
@@ -218,6 +244,23 @@ describe("ProjectDataImportRepository", () => {
     const repository = new ProjectDataImportRepository({ get, post } as any, "https://example.test");
 
     await expect(repository.upsertProject(record, { customerId: 1, poId: 3, deviceIds: [4] })).resolves.toEqual([]);
+  });
+
+  it("merges PO lookup IDs across repeated project upserts and ignores duplicate PO IDs", async () => {
+    const get = jest.fn().mockResolvedValue(jsonResponse({ value: [] }));
+    const post = jest.fn().mockResolvedValue(jsonResponse({ Id: 9 }));
+    const repository = new ProjectDataImportRepository({ get, post } as any, "https://example.test");
+
+    await repository.upsertProject(record, { customerId: 1, poIds: [3], deviceIds: [4] });
+    await repository.upsertProject({ ...record, serialNumber: "SN-02" }, { customerId: 1, poIds: [4], deviceIds: [5] });
+    await repository.upsertProject({ ...record, serialNumber: "SN-03" }, { customerId: 1, poIds: [3], deviceIds: [] });
+
+    const projectPosts = post.mock.calls.filter(call => String(call[0]).includes("TSS_Projects"));
+    expect(projectPosts).toHaveLength(2);
+    expect(JSON.parse(projectPosts[0][2].body as string).POIdId).toEqual([3]);
+    const patchCall = projectPosts[1];
+    expect((patchCall[2] as { headers?: Record<string, string> }).headers?.["X-HTTP-Method"]).toBe("MERGE");
+    expect(JSON.parse(patchCall[2].body as string)).toEqual(expect.objectContaining({ POIdId: [3, 4], DeviceIdId: [4, 5] }));
   });
 
   it("retries a read that SharePoint throttled (429), honoring Retry-After", async () => {

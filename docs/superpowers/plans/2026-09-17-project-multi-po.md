@@ -90,7 +90,7 @@ Expected: failure — `preparePayload` currently resolves one `poReference` and 
 
 - [ ] **Step 3: Implement multi-PO payload construction**
 
-In `preparePayload`, replace the single `resolvePoId` call with resolution over `draft.poIds` (falling back to `[draft.poId]` when `poIds` is absent), calling `SupportProjectLookupHelper.resolvePoId` once per reference, filtering invalid/unresolved ids, and writing `payload.POIdId = { results: [...] }` (or `{ results: [] }` when `draft.poIds` was explicitly provided but empty) — mirror the `DeviceIdId` block immediately above it.
+In `preparePayload`, replace the single `resolvePoId` call with resolution over `draft.poIds` (falling back to `[draft.poId]` when `poIds` is absent), calling `SupportProjectLookupHelper.resolvePoId` once per reference, failing with a field-level PO error when a selected reference cannot be resolved, and writing `payload.POIdId = { results: [...] }` (or `{ results: [] }` when `draft.poIds` was explicitly provided but empty) — mirror the `DeviceIdId` block immediately above it.
 
 - [ ] **Step 4: Run command repository tests**
 
@@ -149,11 +149,13 @@ Expected: PASS.
 
 ### Task 4: Accumulate multiple PO codes across a project's rows during import
 
-> **Confirmed against real data** (`Only-Project-DB 2.xlsx`, sheet `Tổng hợp`, project `DUMBCBB24033`: 3,817 device rows — 1,910 with `PO1`, 1,907 with `PO2`): a `PO` cell always holds exactly one code. Multiple POs per project come from different device rows of the same `ProjectCode` carrying different single PO values — the same shape that already produces multiple devices per project. **No delimiter parsing is needed**; `ProjectDataParser.ts` and `ProjectDataTemplateService.ts` are unchanged. The fix is entirely in how `ProjectDataImportRepository.upsertProject` accumulates PO across rows, mirroring the existing `DeviceIdId` merge, plus removing `po` from the cross-row conflict check it currently fails.
+> **Confirmed against real data** (`Only-Project-DB 2.xlsx`, sheet `Tổng hợp`, project `DUMBCBB24033`: 3,817 device rows — 1,910 with `PO1`, 1,907 with `PO2`): a `PO` cell always holds exactly one code. Multiple POs per project come from different device rows of the same `ProjectCode` carrying different single PO values — the same shape that already produces multiple devices per project. **No delimiter parsing is needed**; `ProjectDataParser.ts` and `ProjectDataTemplateService.ts` are unchanged. The fix spans `ProjectDataImportService` and `ProjectDataImportRepository`: the service must carry every resolved PO ID from a project group into its single batched `upsertProject` call, and the repository must merge those IDs into the existing lookup with set semantics, plus remove `po` from the cross-row conflict check it currently fails.
 
 **Files:**
 - Modify: `src/features/supportImport/repositories/ProjectDataImportRepository.ts`
 - Modify: `test/features/supportImport/repositories/ProjectDataImportRepository.test.ts`
+- Modify: `src/features/supportImport/services/ProjectDataImportService.ts`
+- Modify: `test/features/supportImport/services/ProjectDataImportService.test.ts`
 - Modify: `src/features/supportImport/services/ProjectImportComparison.ts`
 - Modify: `test/features/supportImport/services/ProjectImportComparison.test.ts`
 - Modify: `src/features/supportImport/repositories/ProjectImportPreviewRepository.ts`
@@ -164,6 +166,7 @@ Expected: PASS.
 - The `TSS_Projects` upsert payload's `POIdId` moves from a scalar id (fill-once-else-conflict) to an accumulated `{ results: number[] }` / array, matching `DeviceIdId`.
 - `findProjectFieldConflicts`'s `PROJECT_FIELDS` no longer includes `po`.
 - `ProjectImportPreviewRepository`'s `po` preview field moves from a single joined string read off one `POId/POCode` to a `"; "`-joined string over multiple expanded `POId` entries.
+- `ProjectDataImportService` still resolves one PO per input row, but passes the de-duplicated PO IDs from all rows sharing a `ProjectCode` in the one batched project write.
 
 - [ ] **Step 1: Write failing import repository tests**
 
@@ -186,8 +189,9 @@ Expected: failure — `upsertProject` currently routes `POIdId` through `fillEmp
 
 In `ProjectDataImportRepository.ts`:
 - Remove the `POIdId` entry from the `fields` array built for `fillEmpty` (currently line ~91).
-- After computing `mergedDeviceIds` (line ~100-102), add the same pattern for PO: `const currentPoIds = this.lookupIds(existing.POIdId); const mergedPoIds = refs.poId !== undefined ? Array.from(new Set([...currentPoIds, refs.poId])) : currentPoIds;` and set `patch.POIdId = mergedPoIds` when it grew.
-- Update `projectPayload` (line ~206) to write `POIdId: refs.poId !== undefined ? [refs.poId] : []` instead of the scalar `refs.poId`, matching how `DeviceIdId` is always written as an array there.
+- After computing `mergedDeviceIds` (line ~100-102), collect incoming PO IDs from `refs.poIds` (falling back to the legacy `refs.poId`) and merge them with `currentPoIds` using `Array.from(new Set([...]))`; set `patch.POIdId = mergedPoIds` when it grew.
+- Update `projectPayload` (line ~206) to write the normalized PO ID array as `POIdId`, using `[]` when no PO was supplied, matching how `DeviceIdId` is always written as an array there.
+- In `ProjectDataImportService.writeProjectGroup`, de-duplicate every resolved `row.poId` in the group and pass the result as `poIds` so a project is still written once per group without losing PO values from later rows.
 
 - [ ] **Step 4: Run import repository tests**
 
@@ -258,4 +262,4 @@ Run the project import against a small slice of `Only-Project-DB 2.xlsx` coverin
 
 - [ ] **Step 5: Report final verification**
 
-Report changed files, targeted test commands/results, and any unverified risk (live SharePoint schema/permissions, and behavior on very large multi-row projects like `DUMBCBB24033`'s 3,817 rows — e.g. whether the per-row `upsertProject` lock/merge pattern stays performant at that row count during a full import). Leave all changes unstaged.
+Report changed files, targeted test commands/results, and any unverified risk (live SharePoint schema/permissions, and behavior on very large multi-row projects like `DUMBCBB24033`'s 3,817 rows — e.g. whether the per-row reference resolution and one-write-per-project batching stay performant at that row count during a full import). Leave all changes unstaged.

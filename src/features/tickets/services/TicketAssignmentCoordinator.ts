@@ -22,11 +22,18 @@ export class TicketAssignmentCoordinator {
   ) {}
 
   public async assign(command: IAssignTicketCommand): Promise<ITicketCommandResult<ITicketReadModel>> {
-    const current = await this.store.getById(command.ticketId);
+    // The Ticket row and its pending activities live in separate lists and
+    // don't depend on each other, so fetch them concurrently.
+    const [current, pendingRaw] = await Promise.all([
+      this.store.getById(command.ticketId),
+      this.store.listPendingActivities
+        ? this.store.listPendingActivities(command.ticketId)
+        : this.store.listActivities?.(command.ticketId),
+    ]);
     if (!current) return this.failure("NotFound", `Ticket #${command.ticketId} was not found.`);
     const pending = this.store.listPendingActivities
-      ? await this.store.listPendingActivities(current.id)
-      : (await this.store.listActivities?.(current.id) || []).filter((activity) => activity.persistenceState === "Pending");
+      ? (pendingRaw || [])
+      : (pendingRaw || []).filter((activity) => activity.persistenceState === "Pending");
     const assignmentJournals = pending.filter((activity) => activity.type === "Assign");
     const previous = assignmentJournals[0] && parsePayload(assignmentJournals[0].newValueJson);
     const assignmentAction = previous?.assignment ? previous.actionCode : current.primaryAssigneeId ? "ticket.reassign" : "ticket.assign";

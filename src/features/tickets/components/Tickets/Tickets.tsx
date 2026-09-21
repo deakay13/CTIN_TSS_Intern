@@ -24,7 +24,7 @@ import { TicketQueueTabs } from "./TicketQueueTabs";
 import { TicketFilterChips, type ITicketFilterChipItem } from "./TicketFilterChips";
 import styles from "../../styles/Tickets.module.scss";
 import { useIsMobile } from "@core/hooks";
-import { formatTicketTypeDisplay } from "@features/supportCore";
+import { formatRegionDisplay, formatTicketTypeDisplay } from "@features/supportCore";
 
 export interface ITicketsProps {
   queue: TicketQueueKind;
@@ -95,11 +95,13 @@ export const Tickets: React.FC<ITicketsProps> = ({
   onMoreFiltersClose,
 }) => {
   const isMobile = useIsMobile();
+  const isTabletOrMobile = useIsMobile(1024);
   const [searchTerm, setSearchTerm] = React.useState("");
   const [statusFilter, setStatusFilter] = React.useState("all");
   const [slaFilter, setSlaFilter] = React.useState("all");
   const [priorityFilter, setPriorityFilter] = React.useState("all");
   const [ticketTypeFilter, setTicketTypeFilter] = React.useState("all");
+  const [regionFilter, setRegionFilter] = React.useState("all");
   const [assigneeFilter, setAssigneeFilter] = React.useState("");
   const [requesterFilter, setRequesterFilter] = React.useState("");
   const [createdFromFilter, setCreatedFromFilter] = React.useState("");
@@ -154,6 +156,7 @@ export const Tickets: React.FC<ITicketsProps> = ({
     status?: string;
     priority?: string;
     ticketType?: string;
+    region?: string;
     assignee?: string;
     requester?: string;
     createdFrom?: string;
@@ -164,6 +167,7 @@ export const Tickets: React.FC<ITicketsProps> = ({
     const nextStatus = overrides?.status ?? statusFilter;
     const nextPriority = overrides?.priority ?? priorityFilter;
     const nextTicketType = overrides?.ticketType ?? ticketTypeFilter;
+    const nextRegion = overrides?.region ?? regionFilter;
     const nextAssignee = overrides?.assignee ?? assigneeFilter;
     const nextRequester = overrides?.requester ?? requesterFilter;
     const nextCreatedFrom = overrides?.createdFrom ?? createdFromFilter;
@@ -174,13 +178,14 @@ export const Tickets: React.FC<ITicketsProps> = ({
       status: toServerStatus(nextStatus),
       priority: nextPriority === "all" ? undefined : nextPriority,
       ticketType: nextTicketType === "all" ? undefined : nextTicketType,
+      region: nextRegion === "all" ? undefined : nextRegion,
       assigneeId: nextAssignee.trim() || undefined,
       requesterEmail: nextRequester.trim() || undefined,
       createdFrom: toStartOfDay(nextCreatedFrom),
       createdTo: toEndOfDay(nextCreatedTo),
       slaState: nextSla === "all" ? undefined : nextSla === "at_risk" ? "AtRisk" : nextSla === "breached" ? "Breached" : "OnTrack",
     });
-  }, [assigneeFilter, createdFromFilter, createdToFilter, onServerFiltersChange, priorityFilter, requesterFilter, searchTerm, slaFilter, statusFilter, ticketTypeFilter, toServerStatus]);
+  }, [assigneeFilter, createdFromFilter, createdToFilter, onServerFiltersChange, priorityFilter, regionFilter, requesterFilter, searchTerm, slaFilter, statusFilter, ticketTypeFilter, toServerStatus]);
 
   const metrics = React.useMemo(() => {
     if (counts) {
@@ -251,6 +256,14 @@ export const Tickets: React.FC<ITicketsProps> = ({
     }))];
   }, [items, ticketTypeFilter]);
 
+  const regionOptions = React.useMemo(() => [
+    { value: "all", label: "Tất cả khu vực" },
+    { value: "Miền Bắc", label: "Miền Bắc" },
+    { value: "Miền Trung", label: "Miền Trung" },
+    { value: "Miền Nam", label: "Miền Nam" },
+    { value: "Toàn quốc", label: "Toàn quốc" },
+  ], []);
+
   const chips = React.useMemo<ITicketFilterChipItem[]>(() => {
     const list: ITicketFilterChipItem[] = [];
     if (searchTerm.trim()) {
@@ -270,6 +283,9 @@ export const Tickets: React.FC<ITicketsProps> = ({
     if (ticketTypeFilter !== "all") {
       list.push({ id: "ticketType", label: `Loại phiếu: ${formatTicketTypeDisplay(ticketTypeFilter) || ticketTypeFilter}`, onRemove: () => { setTicketTypeFilter("all"); publishServerFilters({ ticketType: "all" }); } });
     }
+    if (regionFilter !== "all") {
+      list.push({ id: "region", label: `Khu vực: ${formatRegionDisplay(regionFilter)}`, onRemove: () => { setRegionFilter("all"); publishServerFilters({ region: "all" }); } });
+    }
     if (assigneeFilter.trim()) {
       list.push({ id: "assignee", label: `Người xử lý: ${assigneeFilter}`, onRemove: () => { setAssigneeFilter(""); publishServerFilters({ assignee: "" }); } });
     }
@@ -283,7 +299,7 @@ export const Tickets: React.FC<ITicketsProps> = ({
       list.push({ id: "createdTo", label: `Tạo đến: ${createdToFilter}`, onRemove: () => { setCreatedToFilter(""); publishServerFilters({ createdTo: "" }); } });
     }
     return list;
-  }, [assigneeFilter, createdFromFilter, createdToFilter, priorityFilter, publishServerFilters, requesterFilter, searchTerm, slaFilter, slaOptions, statusFilter, statusOptions, ticketTypeFilter]);
+  }, [assigneeFilter, createdFromFilter, createdToFilter, priorityFilter, publishServerFilters, regionFilter, requesterFilter, searchTerm, slaFilter, slaOptions, statusFilter, statusOptions, ticketTypeFilter]);
 
   const clearAllFilters = () => {
     setSearchTerm("");
@@ -291,6 +307,7 @@ export const Tickets: React.FC<ITicketsProps> = ({
     setSlaFilter("all");
     setPriorityFilter("all");
     setTicketTypeFilter("all");
+    setRegionFilter("all");
     setAssigneeFilter("");
     setRequesterFilter("");
     setCreatedFromFilter("");
@@ -523,11 +540,12 @@ export const Tickets: React.FC<ITicketsProps> = ({
       />
 
       <SidePanel
+        allowFullscreen={true}
         headerIcon="Filter"
         isOpen={isMoreFiltersOpen}
         onClose={closeMoreFilters}
         title="Bộ lọc nâng cao"
-        width="medium"
+        width={isTabletOrMobile ? "medium" : "wide"}
       >
         <div className={styles.filterPanel}>
           <DropdownField
@@ -553,6 +571,12 @@ export const Tickets: React.FC<ITicketsProps> = ({
             options={ticketTypeOptions}
             value={ticketTypeFilter}
             onChange={setTicketTypeFilter}
+          />
+          <DropdownField
+            label="Khu vực"
+            options={regionOptions}
+            value={regionFilter}
+            onChange={setRegionFilter}
           />
           <label className={styles.filterField}>
             <span className={styles.filterLabel}>Email người xử lý</span>

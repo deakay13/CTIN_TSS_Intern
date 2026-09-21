@@ -272,6 +272,52 @@ describe("useProjectForm - Unit Tests", () => {
     expect(hook.draft.etag).toBe('W/"5"');
   });
 
+  it("seeds every existing PO when editing a multi-PO project", async () => {
+    let hook: any;
+    create(<TestHook callback={(res) => (hook = res)} />);
+
+    await act(async () => {
+      await hook.openEditModal({
+        id: 42,
+        code: "PRJ-042",
+        projectName: "Dự án 42",
+        customerId: 10,
+        poId: 2,
+        poIds: [2, 3],
+        administrativeIsActive: true,
+        etag: 'W/"5"',
+      });
+    });
+
+    expect(hook.draft.poId).toBe("2");
+    expect(hook.draft.poIds).toEqual(["2", "3"]);
+  });
+
+  it("deduplicates selected POs before sending the project payload", async () => {
+    let hook: any;
+    create(<TestHook callback={(res) => (hook = res)} />);
+
+    act(() => {
+      hook.setDraft({
+        ...EMPTY_DRAFT,
+        code: "PRJ-PO",
+        projectName: "Dự án nhiều PO",
+        customerName: "10",
+        poId: "2",
+        poIds: ["2", "2", "3"],
+      });
+    });
+
+    await act(async () => {
+      await hook.handleSave();
+    });
+
+    expect(onSaveMock).toHaveBeenCalledWith(
+      expect.objectContaining({ poId: 2, poIds: [2, 3] }),
+      undefined,
+    );
+  });
+
   it("opens an in-app confirmation before deactivating an existing project", async () => {
     let hook: any;
     create(<TestHook callback={(res) => (hook = res)} />);

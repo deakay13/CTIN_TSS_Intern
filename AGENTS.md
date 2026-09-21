@@ -4,7 +4,7 @@
 
 File này áp dụng cho toàn bộ repository.
 
-Khi người dùng yêu cầu triển khai hoặc sửa code/UI trong CTIN-TSS, hoặc giao task cho Antigravity/Claude Code, đọc [coding-task-runner](C:/Users/ASUS/.codex/skills/coding-task-runner/SKILL.md#execution-priorities) và áp dụng mục **Execution priorities** cùng các yêu cầu liên quan để Codex chọn công cụ/model và kiểm tra kết quả. Ưu tiên công cụ/model người dùng chỉ định. Chỉ tái sử dụng hướng dẫn đã đọc khi nội dung vẫn có trong ngữ cảnh và còn hiệu lực; không dựa vào việc nhớ cuộc chat ở phiên trước.
+Khi người dùng yêu cầu triển khai hoặc sửa code/UI trong CTIN-TSS, hoặc giao task cho Antigravity/Claude Code, đọc [coding-task-runner](C:/Users/ASUS/.agents/skills/coding-task-runner/SKILL.md#execution-priorities) và áp dụng mục **Execution priorities** cùng các yêu cầu liên quan để Codex chọn công cụ/model và kiểm tra kết quả. Ưu tiên công cụ/model người dùng chỉ định. Chỉ tái sử dụng hướng dẫn đã đọc khi nội dung vẫn có trong ngữ cảnh và còn hiệu lực; không dựa vào việc nhớ cuộc chat ở phiên trước.
 
 ## Tổng quan
 

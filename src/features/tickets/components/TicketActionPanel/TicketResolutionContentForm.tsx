@@ -43,8 +43,10 @@ export const TicketResolutionContentForm: React.FC<ITicketResolutionContentFormP
 
   return (
     <div className={styles.formBox}>
-      <h4>Cập nhật nội dung xử lý</h4>
-      {!changed && <div role="status" className={styles.helperText}>Thay đổi ít nhất một trường để lưu.</div>}
+      <div className={styles.formHeader}>
+        <h4>Cập nhật nội dung xử lý</h4>
+        {!changed && <div role="status" className={styles.helperText}>Thay đổi ít nhất một trường để lưu.</div>}
+      </div>
       <TicketResolutionContentFields value={content} mode="process" disabled={isSubmitting} onChange={setContent} />
       <div className={styles.stickyFooter}>
         <ActionButton iconName="Cancel" label="Quay lại" onClick={onBack} variant="ghost" />

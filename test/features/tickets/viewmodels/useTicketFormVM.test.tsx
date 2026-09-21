@@ -23,6 +23,27 @@ const validInitialValues = {
 };
 
 describe("useTicketFormVM create classification", () => {
+  it("uses the selected project's customer support end date", () => {
+    let vm!: ReturnType<typeof useTicketFormVM>;
+    const Harness: React.FC = () => {
+      vm = useTicketFormVM({
+        initialValues: validInitialValues,
+        supportCustomers: customers,
+        supportProjects: [
+          { ...projects[0], serviceEndDate: "2028-03-11" },
+          { ...projects[1], serviceEndDate: "2029-04-12" },
+        ],
+        onSubmit: jest.fn(),
+      });
+      return null;
+    };
+
+    create(<Harness />);
+    expect(vm.resolution.customerSupportEndAt).toBe("2028-03-11");
+    act(() => vm.handleScopeChange("supportProjectId", 11));
+    expect(vm.resolution.customerSupportEndAt).toBe("2029-04-12");
+  });
+
   it("maps Customer and Device, then requires a Project choice when SN links to multiple Projects", async () => {
     const serialProjects = [
       { id: 10, customerId: 1, code: "PRJ-01", label: "Project 01", isActive: true },
@@ -344,6 +365,9 @@ describe("useTicketFormVM create classification", () => {
     expect(vm.errors.serial).toBeUndefined();
     expect(vm.isConfirmDialogOpen).toBe(true);
     expect(vm.confirmSummary.ticketTypeLabel).toBe(ticketType === "Software" ? "Phần mềm" : "Dịch vụ");
+    expect(vm.confirmSummary.requesterEmail).toBe(validInitialValues.requesterEmail);
+    expect(vm.confirmSummary.slaName).toBe("SLA-01");
+    expect(vm.confirmSummary.firstResponseTarget).toBe("30 phút");
   });
 
   it.each(["Software", "Service Request"])("does not open confirmation for %s with an unverified serial", async (ticketType) => {

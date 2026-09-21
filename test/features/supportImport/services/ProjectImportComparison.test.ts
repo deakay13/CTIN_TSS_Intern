@@ -34,6 +34,7 @@ describe("buildProjectImportPreview", () => {
     expect(label("updatedDate")).toBe("Chỉ có dữ liệu Excel để tham khảo");
     const missing = buildProjectImportPreview([record()], [], [])[0];
     expect(missing.details.find(detail => detail.field === "projectName")?.resultLabel).toBe("Chưa tìm thấy dự án trên SharePoint");
+    expect(missing.details.find(detail => detail.field === "po")?.resultLabel).toBe("Chưa tìm thấy dự án trên SharePoint");
     expect(missing.details.find(detail => detail.field === "deviceName")?.resultLabel).toBe("Chưa tìm thấy thiết bị trên SharePoint");
     expect(buildProjectImportPreview([record()], [device({ deviceName: "" })], [project()])[0].details.find(detail => detail.field === "deviceName")?.resultLabel).toBe("Bổ sung ô trống");
   });
@@ -107,7 +108,6 @@ describe("buildProjectImportPreview", () => {
   });
 
   it.each([
-    ["po", "", "PO-1", "PO", "PO-1"],
     ["startDate", "", "2026-01-01", "Ngày bắt đầu", "01/01/2026"],
     ["customerWarning", "", "30", "Cảnh báo khách hàng", "30"],
   ] as const)("flags a blank and populated %s within the same project", (field, blank, populated, label, displayValue) => {
@@ -133,6 +133,17 @@ describe("buildProjectImportPreview", () => {
       record({ sourceRow: 3, serialNumber: "SN-2", customer: "kh-1", po: "po-1" }),
     ], [device(), device({ id: 11, serialNumber: "SN-2", deviceCode: "SN-2" })], [project({ deviceIds: [10, 11] })]);
     expect(rows.every(row => row.messages.length === 0)).toBe(true);
+  });
+
+  it("allows different PO values for rows belonging to the same project", () => {
+    const rows = buildProjectImportPreview([
+      record({ po: "PO-1" }),
+      record({ sourceRow: 3, serialNumber: "SN-2", po: "PO-2" }),
+    ], [device(), device({ id: 11, serialNumber: "SN-2", deviceCode: "SN-2" })], [project({ deviceIds: [10, 11] })]);
+
+    expect(rows.every(row => row.messages.length === 0)).toBe(true);
+    expect(rows.map(row => row.status)).toEqual(["unchanged", "unchanged"]);
+    expect(rows[1].details.find(detail => detail.field === "po")?.resultLabel).toBe("Sẽ gộp PO vào Dự án");
   });
 
   it("does not invent current values for source-only metadata", () => {

@@ -201,7 +201,14 @@ export const TicketSerialPicker: React.FC<ITicketSerialPickerProps> = ({
           <span className={cx(controlStyles, "dropdownValue", !value && "dropdownPlaceholder")}>
             {value || "Nhập ít nhất 3 ký tự để lọc..."}
           </span>
-          <Icon iconName={status === "checking" ? "Sync" : isOpen ? "ChevronUp" : "ChevronDown"} className={`${controlStyles.dropdownArrow} ${styles.serialPickerIcon}`} />
+          {status === "checking" ? (
+            <span className={`${styles.serialPickerIcon} ${styles.serialPickerSpin}`} aria-hidden="true" />
+          ) : (
+            <Icon
+              iconName={isOpen ? "ChevronUp" : "ChevronDown"}
+              className={`${controlStyles.dropdownArrow} ${styles.serialPickerIcon}`}
+            />
+          )}
         </button>
         {value && !disabled && (
           <button

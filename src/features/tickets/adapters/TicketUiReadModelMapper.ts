@@ -11,7 +11,7 @@ export const mapReadModelToTicket = (readModel: ITicketReadModel): ITicket => ({
   ticketNumber: readModel.ticketCode,
   source: readModel.source as TicketSource,
   status: mapCanonicalStatusToUiStatus(readModel.status),
-  region: undefined,
+  region: readModel.region as ITicket["region"],
   summary: readModel.subject,
   description: readModel.description,
   requesterEmail: readModel.requesterEmail || "",

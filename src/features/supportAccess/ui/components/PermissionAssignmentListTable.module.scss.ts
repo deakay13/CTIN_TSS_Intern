@@ -1,12 +1,12 @@
 
 require("./PermissionAssignmentListTable.module.css");
 const styles = {
-  toolbar: 'toolbar_1a2a48db',
-  searchField: 'searchField_1a2a48db',
-  filterFields: 'filterFields_1a2a48db',
-  actionButtons: 'actionButtons_1a2a48db',
-  resultCount: 'resultCount_1a2a48db',
-  noResults: 'noResults_1a2a48db'
+  toolbar: 'toolbar_24ac70e2',
+  searchField: 'searchField_24ac70e2',
+  filterFields: 'filterFields_24ac70e2',
+  actionButtons: 'actionButtons_24ac70e2',
+  resultCount: 'resultCount_24ac70e2',
+  noResults: 'noResults_24ac70e2'
 };
 
 export default styles;

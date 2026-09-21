@@ -485,6 +485,7 @@ export const TicketActionPanel: React.FC<ITicketActionPanelProps> = ({
       {(activeAction === "triage" || activeAction === "assign") && (
         <TicketStepperHeader
           currentStep={currentWizardStep}
+          canNavigateToStep1={effectiveCanTriage}
           canNavigateToStep2={allows("canAssign") && (currentStatusStr === "Triage" || currentWizardStep === 2)}
           onSelectStep={(step) => {
             setCurrentWizardStep(step);
@@ -555,6 +556,7 @@ export const TicketActionPanel: React.FC<ITicketActionPanelProps> = ({
       {isOpen && activeAction === "assign" && !catalog.isLoading && !catalog.error && (
         <TicketAssignmentStep
           key={assignmentLoadKey}
+          canBackToTriage={effectiveCanTriage}
           onInitialLoadComplete={handleInitialAssignmentLoad}
           availableTeams={effectiveAvailableTeams}
           catalogAdapter={catalogAdapter}

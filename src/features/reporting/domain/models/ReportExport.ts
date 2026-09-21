@@ -13,10 +13,22 @@ export interface IReportExportColumn {
 
 export type ReportExportCell = string | number | boolean | null;
 
+export interface IReportExportAdditionalSheet {
+  readonly name: string;
+  readonly title: string;
+  readonly metadata?: string;
+  readonly columns: readonly IReportExportColumn[];
+  readonly rows: readonly Readonly<Record<string, ReportExportCell>>[];
+  readonly dataQuality: IReportDataQuality;
+  readonly kind?: "detail" | "summary";
+}
+
 export interface IReportExportDataset {
   readonly columns: readonly IReportExportColumn[];
   readonly rows: readonly Readonly<Record<string, ReportExportCell>>[];
   readonly dataQuality: IReportDataQuality;
+  readonly metadata?: string;
+  readonly additionalSheets?: readonly IReportExportAdditionalSheet[];
 }
 
 export interface IReportExportArtifact {

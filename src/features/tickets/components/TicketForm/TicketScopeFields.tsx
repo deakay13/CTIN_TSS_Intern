@@ -14,6 +14,7 @@ export interface ITicketScopeProjectOption {
   code?: string;
   customerId?: number;
   region?: string;
+  serviceEndDate?: string;
   isActive?: boolean;
 }
 export interface ITicketDeviceOption {
@@ -167,9 +168,10 @@ export const TicketScopeFields: React.FC<ITicketScopeFieldsProps> = ({
 
         {loadDeviceOptions ? (
           <TicketDevicePicker
-            className={styles.selectField}
+            className={isLoadingDevices ? `${styles.selectField} ${styles.selectFieldLoading}` : styles.selectField}
             disabled={disabled || isOutOfScope || values.supportProjectId === undefined || isLoadingDevices}
             error={errors.deviceId}
+            isLoading={isLoadingDevices}
             loadOptions={loadDeviceOptions}
             onChange={(option) => {
               if (onDeviceSelected) {
@@ -184,10 +186,10 @@ export const TicketScopeFields: React.FC<ITicketScopeFieldsProps> = ({
           />
         ) : (
           <DropdownField
-            className={styles.selectField}
+            className={isLoadingDevices ? `${styles.selectField} ${styles.selectFieldLoading}` : styles.selectField}
             disabled={disabled || isOutOfScope || values.supportProjectId === undefined || isLoadingDevices}
             error={errors.deviceId}
-            label={isLoadingDevices ? "Thiết bị (Đang tải...)" : "Thiết bị"}
+            label="Thiết bị"
             onChange={(value) => {
               const deviceId = value ? Number(value) : undefined;
               const selected = deviceId === undefined
@@ -200,7 +202,7 @@ export const TicketScopeFields: React.FC<ITicketScopeFieldsProps> = ({
               onChange("deviceId", deviceId);
             }}
             options={visibleDevices.map((device) => ({ value: String(device.id), label: device.label }))}
-            placeholder={values.supportProjectId === undefined ? "Vui lòng chọn Dự án trước" : "Không bắt buộc"}
+            placeholder={isLoadingDevices ? "Đang tải danh sách thiết bị..." : values.supportProjectId === undefined ? "Vui lòng chọn Dự án trước" : "Không bắt buộc"}
             searchable
             value={values.deviceId === undefined ? "" : String(values.deviceId)}
           />
@@ -220,17 +222,17 @@ export const TicketScopeFields: React.FC<ITicketScopeFieldsProps> = ({
         />
 
         <DropdownField
-          className={styles.selectField}
+          className={isLoadingProjects ? `${styles.selectField} ${styles.selectFieldLoading}` : styles.selectField}
           disabled={disabled || isOutOfScope || (values.customerId === undefined && serialProjectIds.length === 0) || isLoadingProjects}
           error={errors.supportProjectId}
-          label={isLoadingProjects ? "Dự án (Đang tải...)" : "Dự án"}
+          label="Dự án"
           onChange={(value) => onChange("supportProjectId", value ? Number(value) : undefined)}
           options={visibleProjects.map((project) => ({
             value: String(project.id),
             label: project.label,
             badge: project.isActive === false ? "Hết hạn" : undefined,
           }))}
-          placeholder={values.customerId === undefined && serialProjectIds.length === 0 ? "Vui lòng chọn Khách hàng trước" : "Chọn Dự án..."}
+          placeholder={isLoadingProjects ? "Đang tải danh sách dự án..." : values.customerId === undefined && serialProjectIds.length === 0 ? "Vui lòng chọn Khách hàng trước" : "Chọn Dự án..."}
           required={manualScopeRequired}
           searchable
           value={values.supportProjectId === undefined ? "" : String(values.supportProjectId)}

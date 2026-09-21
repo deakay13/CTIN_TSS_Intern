@@ -343,7 +343,7 @@ export const TicketForm: React.FC<ITicketFormProps> = ({
         onChange={(field, value) => vm.updateField(field, value)}
         priorities={catalog.priorities}
         severities={catalog.severities}
-        severityLoading={catalog.isLoadingSeverities}
+        severityLoading={catalog.isLoadingSeverities || vm.serialLookupStatus === "checking"}
         severityConfigurationMessage={catalog.severityConfigurationMessage}
         severityDisplayOverride={isOutOfScope ? OUT_OF_SCOPE_SEVERITY_LABEL : undefined}
         severityRequired={!isOutOfScope}

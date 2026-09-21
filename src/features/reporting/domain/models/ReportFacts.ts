@@ -18,14 +18,22 @@ export type ReportScopeResolutionState = "Matched" | "NeedsReview" | "OutOfScope
 export interface IReportTicketFact {
   readonly id: number;
   readonly ticketCode: string;
+  readonly subject?: string;
+  readonly priority?: string;
+  readonly requesterName?: string;
+  readonly requesterEmail?: string;
   readonly createdAt: string;
+  readonly firstResponseAt?: string;
   readonly resolvedAt?: string;
   readonly closedAt?: string;
+  readonly resolution?: string;
   readonly currentStatus: ReportTicketStatus;
   readonly customerId?: number;
   readonly customerCode?: string;
+  readonly customerName?: string;
   readonly projectId?: number;
   readonly projectCode?: string;
+  readonly projectName?: string;
   readonly serialNumber?: string;
   readonly scopeResolutionState?: ReportScopeResolutionState;
   readonly assignedTeamId?: number;

@@ -10,11 +10,17 @@ interface IProjectSharePointRow {
   ProjectCode?: unknown;
   ProjectName?: unknown;
   CustomerId?: { Id?: unknown; CustomerCode?: unknown };
-  POId?: { Id?: unknown; POCode?: unknown };
+  POId?: IProjectLookup | IProjectLookup[] | { results?: IProjectLookup[] };
   ServiceStartDate?: unknown;
   ServiceEndDate?: unknown;
   CustomerWarning?: unknown;
   DeviceId?: Array<{ Id?: unknown }> | { results?: Array<{ Id?: unknown }> };
+}
+
+interface IProjectLookup {
+  Id?: unknown;
+  POCode?: unknown;
+  Title?: unknown;
 }
 
 interface ICollectionResponse {
@@ -54,7 +60,7 @@ export class ProjectImportPreviewRepository implements IProjectImportPreviewRepo
       projectCode: this.text(row.ProjectCode),
       projectName: this.text(row.ProjectName),
       customer: this.text(row.CustomerId?.CustomerCode),
-      po: this.text(row.POId?.POCode),
+      po: this.lookupCodes(row.POId).join("; "),
       startDate: this.text(row.ServiceStartDate),
       endDate: this.text(row.ServiceEndDate),
       customerWarning: this.text(row.CustomerWarning),
@@ -65,6 +71,16 @@ export class ProjectImportPreviewRepository implements IProjectImportPreviewRepo
   private lookupIds(value: IProjectSharePointRow["DeviceId"]): number[] {
     const items = Array.isArray(value) ? value : value?.results || [];
     return items.map(item => Number(item.Id)).filter(id => id > 0);
+  }
+
+  private lookupCodes(value: IProjectSharePointRow["POId"]): string[] {
+    let items: IProjectLookup[] = [];
+    if (Array.isArray(value)) items = value as IProjectLookup[];
+    else if (value && "results" in value) items = value.results || [];
+    else if (value) items = [value as IProjectLookup];
+    return items
+      .map(item => this.text(item.POCode || item.Title))
+      .filter(Boolean);
   }
 
   private text(value: unknown): string {

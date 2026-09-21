@@ -18,10 +18,11 @@ import { type IFormTemplateScope } from "../../models/formTemplate";
 import type { IFrmScopeCatalogPort } from "../../contracts/IFrmScopeCatalogPort";
 import type { IFrmTicketSample, ITicketSampleQueryPort } from "../../contracts/ITicketSampleQueryPort";
 import type { IEmailTemplatePreview } from "../../services/TemplatePreviewService";
-import { FrmManagementLayout } from "../FrmManagementLayout/FrmManagementLayout";
+import { PageLayout } from "@core/ui/page/PageLayout";
+import { ActionButton } from "@core/ui/buttons";
+import { useIsMobile } from "@core/hooks";
 import { TemplatePreview } from "../TemplatePreview/TemplatePreview";
 import styles from "../../styles/EmailTemplateEditor.module.scss";
-import mainStyles from "../../styles/DynamicForms.module.scss";
 import { getTemplateStatusLabel } from "../frmUiLabels";
 import { EmailTemplateStartDraft } from "./EmailTemplateStartDraft";
 import {
@@ -49,13 +50,15 @@ export interface IEmailTemplateEditorProps {
   previewTicket?: IFrmTicketSample;
   onPreviewTicketChange?(sample: IFrmTicketSample | undefined): void;
   isSaving?: boolean;
+  isLoading?: boolean;
   isDirty?: boolean;
   canEditIdentity?: boolean;
   canPreview?: boolean;
   canPublish?: boolean;
   canArchive?: boolean;
   canCreateEditDraft?: boolean;
-  onTemplates(): void;
+  onTemplates?(): void;
+  onReload?(): void;
   onSelect(template: IEmailTemplate): void;
   onStartDraft(
     name: string,
@@ -82,6 +85,7 @@ export const EmailTemplateEditor: React.FC<IEmailTemplateEditorProps> = ({
   previewTicket,
   onPreviewTicketChange,
   isSaving,
+  isLoading = false,
   isDirty = false,
   canEditIdentity = false,
   canPreview = false,
@@ -89,6 +93,7 @@ export const EmailTemplateEditor: React.FC<IEmailTemplateEditorProps> = ({
   canArchive = false,
   canCreateEditDraft = false,
   onTemplates,
+  onReload,
   onSelect,
   onStartDraft,
   onArchive,
@@ -99,6 +104,7 @@ export const EmailTemplateEditor: React.FC<IEmailTemplateEditorProps> = ({
   onPublish,
   openStartDraftRequest = 0,
 }) => {
+  const isMobile = useIsMobile(768);
   const [isStartingDraft, setIsStartingDraft] = React.useState(false);
   const [isVariablesExpanded, setIsVariablesExpanded] = React.useState(false);
   const [isTicketSearchOpen, setIsTicketSearchOpen] = React.useState(false);
@@ -159,27 +165,39 @@ export const EmailTemplateEditor: React.FC<IEmailTemplateEditorProps> = ({
   };
 
   return (
-    <FrmManagementLayout
-      activeArea="email"
-      onTemplates={onTemplates}
-      onEmailTemplates={() => undefined}
-    >
-      <section aria-labelledby="email-template-title" className={styles.container}>
-        <div className={mainStyles.header}>
-          <div>
-            <h1 id="email-template-title">Mẫu email</h1>
-            <p>Thiết lập nội dung thông báo email tự động khi xử lý yêu cầu hỗ trợ.</p>
-          </div>
-          <PrimaryButton
-            className={styles.desktopAddTemplateButton}
-            text="Thêm mẫu email"
-            iconProps={{ iconName: "Add" }}
-            aria-expanded={isStartingDraft}
-            aria-controls="frm-email-start-draft"
-            onClick={() => setIsStartingDraft(true)}
-            disabled={isSaving}
-          />
-        </div>
+    <div className={styles.container}>
+      <PageLayout
+        title="Mẫu email"
+        description="Thiết lập nội dung thông báo email tự động khi xử lý yêu cầu hỗ trợ."
+        actions={
+          !isMobile && (
+            <div className={styles.headerActions}>
+              <div className={styles.headerActionButtons}>
+                {onReload && (
+                  <ActionButton
+                    aria-label="Tải lại danh sách"
+                    iconName="Refresh"
+                    label="Làm mới"
+                    onClick={onReload}
+                    variant="ghost"
+                    loading={isLoading}
+                    disabled={isLoading || isSaving}
+                  />
+                )}
+                <PrimaryButton
+                  className={styles.desktopAddTemplateButton}
+                  text="Thêm mẫu email"
+                  iconProps={{ iconName: "Add" }}
+                  aria-expanded={isStartingDraft}
+                  aria-controls="frm-email-start-draft"
+                  onClick={() => setIsStartingDraft(true)}
+                  disabled={isSaving}
+                />
+              </div>
+            </div>
+          )
+        }
+      >
 
         {isStartingDraft && (
           <EmailTemplateStartDraft
@@ -389,7 +407,7 @@ export const EmailTemplateEditor: React.FC<IEmailTemplateEditorProps> = ({
             </section>
           </div>
         </div>
-      </section>
-    </FrmManagementLayout>
+      </PageLayout>
+    </div>
   );
 };

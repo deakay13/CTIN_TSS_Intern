@@ -59,12 +59,20 @@ No new helper methods needed — `lookupCollection`/`lookupIds` are already gene
 `SupportProjectCommandRepository.preparePayload` ([SupportProjectCommandRepository.ts:71-75](../../../src/features/supportCatalog/repositories/SupportProjectCommandRepository.ts)): replace the single `resolvePoId` call with per-item resolution and a multi-lookup payload, mirroring the `DeviceIdId` block immediately above it:
 
 ```ts
-const poReferences = Array.isArray(draft.poIds) && draft.poIds.length > 0
+const poReferences = Array.isArray(draft.poIds)
   ? draft.poIds
   : draft.poId ? [draft.poId] : [];
-const resolvedPoIds = (await Promise.all(
-  poReferences.map((ref) => SupportProjectLookupHelper.resolvePoId(this.repo, String(ref))),
-)).filter((id): id is number => Number.isInteger(id) && (id as number) > 0);
+const resolvedPoResults = await Promise.all(
+  poReferences.map(async (ref) => ({
+    reference: String(ref),
+    id: await SupportProjectLookupHelper.resolvePoId(this.repo, String(ref)),
+  })),
+);
+const unresolvedPo = resolvedPoResults.find(({ id }) => !Number.isInteger(id) || (id as number) <= 0);
+if (unresolvedPo) throw new Error(`Đơn hàng (PO) "${unresolvedPo.reference}" chưa có trên danh sách TSS_ProjectPOs của SharePoint.`);
+const resolvedPoIds = Array.from(new Set(
+  resolvedPoResults.map(({ id }) => id).filter((id): id is number => Number.isInteger(id) && id > 0),
+));
 if (resolvedPoIds.length > 0) {
   payload.POIdId = { results: resolvedPoIds };
 } else if (Array.isArray(draft.poIds)) {
@@ -83,7 +91,7 @@ if (resolvedPoIds.length > 0) {
 
 ## Import pipeline changes
 
-No parsing change needed: `ProjectDataParser.ts` and `ProjectDataTemplateService.ts` keep reading exactly one PO code per row — the source file never combines codes in one cell (see "Current state" above). The fix belongs entirely in how `ProjectDataImportRepository.upsertProject` accumulates PO across the many rows that share one `ProjectCode`, mirroring how it already accumulates `DeviceIdId`:
+No parsing change needed: `ProjectDataParser.ts` and `ProjectDataTemplateService.ts` keep reading exactly one PO code per row — the source file never combines codes in one cell (see "Current state" above). The import service already groups rows by `ProjectCode` for one project write, so it must carry every resolved PO ID from that group into `upsertProject`; the repository then accumulates those IDs across existing data, mirroring how it already accumulates `DeviceIdId`:
 
 ```ts
 // Existing DeviceIdId merge, ProjectDataImportRepository.ts:100-102 — apply the same shape to POIdId
@@ -95,13 +103,14 @@ if (mergedDeviceIds.length !== currentDeviceIds.length) patch.DeviceIdId = merge
 Concretely:
 
 - Remove `POIdId` from the `fields` array passed to `fillEmpty` ([ProjectDataImportRepository.ts:91](../../../src/features/supportImport/repositories/ProjectDataImportRepository.ts)) — PO no longer belongs to the "fill only if empty, else conflict" path; it becomes a merged multi-value set like `DeviceIdId`.
-- In `upsertProject`, compute `currentPoIds = this.lookupIds(existing.POIdId)` and merge with the current row's resolved `refs.poId` (when present), writing `patch.POIdId` only when the merged set grew — same condition style as `mergedDeviceIds`.
-- `projectPayload` ([ProjectDataImportRepository.ts:206](../../../src/features/supportImport/repositories/ProjectDataImportRepository.ts)) writes `POIdId` as a one-element array on first creation (`refs.poId !== undefined ? [refs.poId] : []`), matching how `DeviceIdId` is always an array there.
+- In `upsertProject`, compute `currentPoIds = this.lookupIds(existing.POIdId)` and merge with `refs.poIds` (falling back to the legacy `refs.poId` when needed), writing `patch.POIdId` only when the merged set grew — same condition style as `mergedDeviceIds`.
+- `projectPayload` ([ProjectDataImportRepository.ts:206](../../../src/features/supportImport/repositories/ProjectDataImportRepository.ts)) writes `POIdId` as a normalized array on first creation, using `[]` when no PO is supplied, matching how `DeviceIdId` is always an array there.
+- `ProjectDataImportService` passes a de-duplicated `poIds` array from all resolved rows in each `ProjectCode` group, while keeping `findOrCreateProjectPo` unchanged and still resolving one code per input row.
 - `findOrCreateProjectPo` ([ProjectDataImportRepository.ts:14,54](../../../src/features/supportImport/repositories/ProjectDataImportRepository.ts)) is unchanged — it already runs once per row, exactly as needed.
 
 `ProjectImportComparison.ts`: remove `po` from `PROJECT_FIELDS` ([ProjectImportComparison.ts:25](../../../src/features/supportImport/services/ProjectImportComparison.ts)) so `findProjectFieldConflicts` stops flagging "PO không thống nhất" across a project's rows — differing PO per device row is now the expected, valid shape, not a conflict to surface.
 
-`ProjectImportPreviewRepository` ([ProjectImportPreviewRepository.ts:13,34,57](../../../src/features/supportImport/repositories/ProjectImportPreviewRepository.ts)) reads `POId/POCode` off the already-imported `TSS_Projects` item (one row per Project, already carrying the merged PO set once the schema and `upsertProject` change land) as a single expanded value for the preview grid; it needs the same `lookupCollection`-style handling as the mapper to join multiple `POCode` values for display.
+`ProjectImportPreviewRepository` ([ProjectImportPreviewRepository.ts:13,34,57](../../../src/features/supportImport/repositories/ProjectImportPreviewRepository.ts)) reads `POId/POCode` off the already-imported `TSS_Projects` item (one row per Project, already carrying the merged PO set once the schema and `upsertProject` change land) as a collection for the preview grid; it joins multiple `POCode` values with `"; "` using the same `lookupCollection`-style handling as the mapper.
 
 ## SharePoint schema change
 

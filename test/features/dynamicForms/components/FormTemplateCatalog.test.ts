@@ -1,10 +1,11 @@
 import * as React from "react";
-import { create } from "react-test-renderer";
+import { act, create } from "react-test-renderer";
 import { initializeIcons } from "@fluentui/react/lib/Icons";
 import { ResponsiveMode, setResponsiveMode } from "@fluentui/react";
 import type { IFormTemplateVersion } from "@features/dynamicForms";
 import { FormTemplateCatalog } from "@features/dynamicForms/components/FormTemplateCatalog/FormTemplateCatalog";
 import { FormTemplateCatalogFilter } from "@features/dynamicForms/components/FormTemplateCatalog/FormTemplateCatalogFilter";
+import { FormTemplateCatalogMetrics } from "@features/dynamicForms/components/FormTemplateCatalog/FormTemplateCatalogMetrics";
 
 beforeAll(() => {
   initializeIcons(undefined, { disableWarnings: true });
@@ -237,6 +238,81 @@ describe("FormTemplateCatalog", () => {
       expect(clearBtn).toBeDefined();
       clearBtn.props.onClick();
       expect(onClearFilters).toHaveBeenCalledTimes(1);
+
+      renderer.unmount();
+    });
+  });
+
+  describe("FormTemplateCatalogMetrics", () => {
+    it("renders 5 stat cards with correct values and responds to click and keyboard", () => {
+      const onSelectMetric = jest.fn();
+      const renderer = create(
+        React.createElement(FormTemplateCatalogMetrics, {
+          metrics: {
+            total: 10,
+            published: 6,
+            draft: 2,
+            defaultScope: 3,
+            archived: 2,
+          },
+          selectedMetric: "published",
+          onSelectMetric,
+        }),
+      );
+
+      const cards = renderer.root.findAllByType("article");
+      expect(cards).toHaveLength(5);
+
+      const labels = cards.map((c) => c.props["aria-label"]);
+      expect(labels).toEqual([
+        "Tổng biểu mẫu: 10",
+        "Đã phát hành: 6",
+        "Bản nháp: 2",
+        "Mặc định hệ thống: 3",
+        "Đã lưu trữ: 2",
+      ]);
+
+      // Click card
+      cards[1].props.onClick();
+      expect(onSelectMetric).toHaveBeenCalledWith("published");
+
+      // Keyboard support
+      const preventDefault = jest.fn();
+      cards[2].props.onKeyDown({ key: "Enter", preventDefault });
+      expect(preventDefault).toHaveBeenCalled();
+      expect(onSelectMetric).toHaveBeenCalledWith("draft");
+
+      renderer.unmount();
+    });
+
+    it("filters template list when metric cards are selected in FormTemplateCatalog", () => {
+      const renderer = create(
+        React.createElement(FormTemplateCatalog, {
+          templates: TEMPLATES,
+          search: "",
+          onSearch: jest.fn(),
+          onOpen: jest.fn(),
+          onEmailTemplates: jest.fn(),
+        }),
+      );
+
+      // Default: both templates visible
+      expect(renderer.root.findAllByProps({ className: "templateMobileCard" })).toHaveLength(2);
+
+      // Click "Đã phát hành" card (cards[1])
+      const cards = renderer.root.findAllByType("article");
+      act(() => {
+        cards[1].props.onClick();
+      });
+
+      // Only published template remains (CLOSE-DEFAULT)
+      expect(renderer.root.findAllByProps({ className: "templateMobileCard" })).toHaveLength(1);
+
+      // Click "Tổng biểu mẫu" card to reset filter
+      act(() => {
+        cards[0].props.onClick();
+      });
+      expect(renderer.root.findAllByProps({ className: "templateMobileCard" })).toHaveLength(2);
 
       renderer.unmount();
     });

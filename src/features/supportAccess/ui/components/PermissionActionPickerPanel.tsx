@@ -1,4 +1,4 @@
-import { Checkbox, DefaultButton, PrimaryButton, Stack, Text } from "@fluentui/react";
+import { Checkbox, DefaultButton, mergeStyles, PrimaryButton, Stack, Text, TooltipHost } from "@fluentui/react";
 import * as React from "react";
 
 import { SidePanel } from "@core/ui/SidePanel";
@@ -20,6 +20,16 @@ export interface IPermissionActionPickerPanelProps {
 
 const uniqueActionCodes = (actionCodes: readonly string[]): string[] =>
   Array.from(new Set(actionCodes));
+
+const actionGridClassName = mergeStyles({
+  display: "grid",
+  gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, 260px), 1fr))",
+  gap: "8px 16px",
+  padding: "0 8px",
+  selectors: {
+    "@media (max-width: 768px)": { gridTemplateColumns: "minmax(0, 1fr)" },
+  },
+});
 
 export const PermissionActionPickerPanel: React.FC<IPermissionActionPickerPanelProps> = ({
   actionsByCategory,
@@ -65,7 +75,7 @@ export const PermissionActionPickerPanel: React.FC<IPermissionActionPickerPanelP
       footer={footer}
       isOpen={isOpen}
       onClose={onDismiss}
-      title="Gán Mã Hành động"
+      title="Chọn quyền thao tác"
       width="medium"
     >
       <div className="custom-scrollbar" style={{ marginTop: "16px", paddingRight: "4px" }}>
@@ -91,22 +101,41 @@ export const PermissionActionPickerPanel: React.FC<IPermissionActionPickerPanelP
                   onChange={() => toggleCategory(categoryActionCodes)}
                 />
               </Stack>
-              <Stack horizontal style={{ paddingLeft: "8px" }} tokens={{ childrenGap: 12 }} wrap>
+              <div className={actionGridClassName}>
                 {categoryActions.map((action) => (
-                  <Checkbox
-                    checked={draftActionCodes.indexOf(action.actionCode) >= 0}
-                    key={action.actionCode}
-                    label={`${action.actionCode} (${action.title})`}
-                    onChange={() => toggleAction(action.actionCode)}
-                    styles={{ label: { fontSize: "13px" } }}
-                  />
+                  <TooltipHost key={action.actionCode} content={action.actionCode} styles={{ root: { minWidth: 0 } }}>
+                    <Checkbox
+                      checked={draftActionCodes.indexOf(action.actionCode) >= 0}
+                      label={action.title}
+                      onChange={() => toggleAction(action.actionCode)}
+                      styles={({ theme }) => ({
+                        root: {
+                          minHeight: 44,
+                          height: "100%",
+                          borderRadius: 6,
+                          selectors: {
+                            "@media (hover: hover)": {
+                              ":hover": { backgroundColor: theme.palette.themeLighterAlt },
+                            },
+                            ":focus-within": {
+                              outline: `2px solid ${theme.palette.themePrimary}`,
+                              outlineOffset: "2px",
+                            },
+                          },
+                        },
+                        label: { alignItems: "flex-start", width: "100%", padding: "10px 8px", boxSizing: "border-box", cursor: "pointer" },
+                        checkbox: { flexShrink: 0 },
+                        text: { fontSize: "13px", whiteSpace: "normal", overflowWrap: "anywhere" },
+                      })}
+                    />
+                  </TooltipHost>
                 ))}
-              </Stack>
+              </div>
             </div>
           );
         })}
         {!hasActions && (
-          <Text style={{ color: "#94a3b8", fontSize: "13px" }}>Chưa có Mã Hành động nào trong hệ thống.</Text>
+          <Text style={{ color: "#94a3b8", fontSize: "13px" }}>Chưa có quyền thao tác nào trong hệ thống.</Text>
         )}
       </div>
     </SidePanel>

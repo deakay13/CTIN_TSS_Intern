@@ -1,4 +1,5 @@
 import type { IReportMetrics } from "../../../../src/features/reporting/domain/models/ReportMetrics";
+import type { IReportTicketFact, IReportTicketSlaFact } from "../../../../src/features/reporting/domain/models/ReportFacts";
 import type {
   IReportCustomerProjectMetrics,
   IReportSlaRiskRow,
@@ -11,7 +12,7 @@ import ReportExportDatasetAdapter, {
   type IReportExportDatasetAdapterServices,
 } from "../../../../src/features/reporting/repositories/ReportExportDatasetAdapter";
 import type { IReportAuthorizedRebuildScope } from "../../../../src/features/reporting/services/ReportRebuildService";
-import { completeDataQuality } from "../helpers/reportDataQualityFixtures";
+import { completeDataQuality, emptyQuarantineEvidence } from "../helpers/reportDataQualityFixtures";
 import { options, query } from "../helpers/reportPhase2Fixtures";
 
 const metrics: IReportMetrics = {
@@ -273,6 +274,94 @@ describe("ReportExportDatasetAdapter", () => {
       { metric: "At Risk", value: 9 },
       { metric: "Breached", value: 10 },
     ]);
+  });
+
+  it("adds filtered ticket details as a second Dashboard sheet", async () => {
+    const sourceTicket: IReportTicketFact = {
+      id: 1,
+      ticketCode: "TKT-0001",
+      subject: "Không truy cập được hệ thống",
+      priority: "High",
+      requesterName: "Nguyễn Văn B",
+      requesterEmail: "requester@ctin.vn",
+      createdAt: "2026-07-20T03:00:00.000Z",
+      currentStatus: "In Progress",
+      customerId: 11,
+      customerCode: "CUS-A",
+      customerName: "Khách A",
+      projectId: 21,
+      projectCode: "PRJ-A",
+      projectName: "Dự án A",
+      assignedTeamId: 31,
+      ticketType: "Incident",
+      severityCode: "Critical",
+      primaryAssigneeId: 41,
+      primaryAssigneeEmail: "engineer@ctin.vn",
+      resolvedAt: undefined,
+      closedAt: undefined,
+      resolution: undefined,
+    };
+    const sourceSla: IReportTicketSlaFact = {
+      id: 101,
+      ticketId: 1,
+      currentStatus: "At Risk",
+      resolutionDueAt: "2026-07-20T11:00:00.000Z",
+    };
+    const baseServices = createServices();
+    const services = {
+      ...baseServices,
+      filterOptions: {
+        ...baseServices.filterOptions,
+        resolve: jest.fn().mockReturnValue({
+          customerIds: [], projectIds: [], teamIds: [], assigneeIds: [],
+          ticketTypes: [], severityIds: [], statuses: [], slaStatuses: [],
+        }),
+      },
+      query: { normalize: jest.fn((value: typeof query) => value) },
+      sourceRepository: {
+        loadSourceData: jest.fn().mockResolvedValue({
+          tickets: [sourceTicket],
+          ticketSla: [sourceSla],
+          slaEvents: [],
+          statusActivities: [],
+          dataQuality: completeDataQuality(1),
+          quarantineEvidence: emptyQuarantineEvidence(),
+        }),
+      },
+    };
+    const adapter = new ReportExportDatasetAdapter(services);
+
+    await expect(adapter.count({ reportType: "Dashboard", query })).resolves.toBe(1);
+    const dataset = await adapter.load({ reportType: "Dashboard", query });
+    const detail = dataset.additionalSheets?.[0];
+
+    expect(services.filterOptions.resolve).toHaveBeenCalledWith(query.filter, options);
+    expect(services.sourceRepository.loadSourceData).toHaveBeenCalledWith(expect.objectContaining({
+      fromInclusiveUtc: query.dateRange.fromInclusive,
+      toExclusiveUtc: query.dateRange.toExclusive,
+      dataScope: expect.objectContaining({ all: true }),
+    }));
+    expect(dataset.rows).toHaveLength(10);
+    expect(detail).toEqual(expect.objectContaining({
+      name: "Chi tiết phiếu",
+      kind: "detail",
+      columns: expect.arrayContaining([
+        { key: "subject", label: "Tiêu đề" },
+        { key: "assigneeName", label: "Kỹ sư xử lý" },
+      ]),
+      rows: [expect.objectContaining({
+        ticketCode: "TKT-0001",
+        status: "Đang xử lý",
+        priority: "High",
+        customer: "Khách A",
+        project: "Dự án A",
+        requesterName: "Nguyễn Văn B",
+        assigneeName: "Nguyễn Văn A",
+        teamName: "Đội L1",
+        ticketType: "Sự cố",
+        slaStatus: "Có nguy cơ quá hạn",
+      })],
+    }));
   });
 
   it("loads options and only the matching service once for every closed report type", async () => {

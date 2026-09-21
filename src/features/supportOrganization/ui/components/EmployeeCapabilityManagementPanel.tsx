@@ -6,6 +6,7 @@ import {
   type IButtonStyles,
   MessageBar,
   MessageBarType,
+  PrimaryButton,
   Stack,
 } from "@fluentui/react";
 import type { WebPartContext } from "@microsoft/sp-webpart-base";
@@ -34,7 +35,6 @@ import { EmployeeCapabilityViewModel } from "../viewModels/EmployeeCapabilityVie
 import { EmployeeCapabilityFormDialog } from "./EmployeeCapabilityFormDialog";
 import { EmployeeCapabilityFilters } from "./EmployeeCapabilityFilters";
 import { EmployeeCapabilityImportDialog } from "./EmployeeCapabilityImportDialog";
-import { AdmTabHeader } from "./AdmTabHeader";
 
 export interface IEmployeeCapabilityManagementPanelProps {
   readonly service: EmployeeCapabilityService;
@@ -593,16 +593,6 @@ export const EmployeeCapabilityManagementPanel: React.FC<IEmployeeCapabilityMana
 
   return (
     <Stack tokens={{ childrenGap: 16 }} data-revision={revision}>
-      <AdmTabHeader
-        title="Ma trận năng lực"
-        subtitle="Quản lý năng lực hỗ trợ theo nhân sự, chuyên môn và khu vực."
-        badgeText="Ma trận năng lực"
-        iconName="PeopleAdd"
-        actionText={isMobile ? undefined : "Thêm năng lực"}
-        actionIconName="Add"
-        onActionClick={openCreate}
-      />
-
       {viewModel.errorMessage && (
         <MessageBar messageBarType={MessageBarType.error} role="alert" dismissButtonAriaLabel="Đóng thông báo lỗi" onDismiss={() => { viewModel.errorMessage = undefined; forceRender(); }}>
           {viewModel.errorMessage}
@@ -655,9 +645,29 @@ export const EmployeeCapabilityManagementPanel: React.FC<IEmployeeCapabilityMana
               styles={excelActionStyles(isMobile, true)}
               onClick={() => setIsImportOpen(true)}
             />
+            <div style={{ marginLeft: "auto" }}>
+              <PrimaryButton
+                text="Thêm năng lực"
+                iconProps={{ iconName: "Add" }}
+                disabled={viewModel.isSaving}
+                onClick={openCreate}
+                styles={{
+                  root: {
+                    height: isMobile ? 44 : 36,
+                    borderRadius: "8px",
+                    fontSize: "13px",
+                    fontWeight: 600,
+                    backgroundColor: "#0078d4",
+                    whiteSpace: "nowrap",
+                    boxShadow: "0 1px 2px 0 rgba(0, 120, 212, 0.2)",
+                  },
+                }}
+              />
+            </div>
           </>
         )}
       />
+
 
       {records.length === 0 ? (
         <Stack

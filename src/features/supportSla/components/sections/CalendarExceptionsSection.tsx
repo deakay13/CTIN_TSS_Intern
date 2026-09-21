@@ -16,7 +16,6 @@ import type { ICalendarException } from "../../models/ICalendarException";
 import type { SlaAdministrationVM } from "../SlaAdministrationUiTypes";
 import { CalendarExceptionFlow } from "../forms";
 import { slaCatalogStatusLabel } from "../SlaUiLabels";
-import { SlaMetricStrip } from "../layout/SlaMetricStrip";
 import { SlaMobileCardList, SlaStatusDotBadge, type SlaStatusDotTone } from "../layout/SlaMobileCardList";
 import { SlaOverflowActions } from "../SlaOverflowActions";
 import styles from "../../styles/SlaManagementPage.module.scss";
@@ -195,22 +194,6 @@ export const CalendarExceptionsSection: React.FC<{
 
   return (
     <>
-      <SlaMetricStrip metrics={[
-        { label: "Tổng ngày dùng chung", value: vm.calendarExceptions.length },
-        {
-          label: "Ngày nghỉ lễ",
-          value: vm.calendarExceptions.filter((item) => item.dayType === "Holiday").length,
-          tone: "success",
-        },
-        {
-          label: "Ngày làm bù",
-          value: vm.calendarExceptions.filter((item) => item.dayType === "SpecialWorkday").length,
-        },
-        {
-          label: "Đang sử dụng",
-          value: vm.calendarExceptions.filter((item) => item.status !== "Archived").length,
-        },
-      ]} />
       <div className={styles.sectionToolbar}>
         <div className={styles.toolbarSearchField}>
           <SearchBox
@@ -238,6 +221,7 @@ export const CalendarExceptionsSection: React.FC<{
               label="Quay lại lịch chính sách"
               onClick={openCalendars}
               variant="full"
+              className={styles.backNavButton}
             />
           )}
           {!isMobile && vm.canManageCalendar && (

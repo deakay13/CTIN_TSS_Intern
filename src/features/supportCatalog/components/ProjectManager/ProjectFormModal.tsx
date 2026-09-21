@@ -11,6 +11,7 @@ import { type ISupportCategory } from "../../models/ISupportCategory";
 import { MdmLockedRelationField } from "../../ui/MdmLockedRelationField";
 import { type IProjectCreationContext } from "../../viewmodels/useProjectForm";
 import { ProjectDevicePicker, type IProjectDeviceOption } from "./ProjectDevicePicker";
+import { ProjectPoPicker, type IProjectPoOption } from "./ProjectPoPicker";
 import { CustomCheckbox } from "@core/ui/Checkbox/CustomCheckbox";
 import { ConfirmDialog } from "@core/ui/fields";
 
@@ -66,6 +67,7 @@ export const ProjectFormModal: React.FC<IProjectFormModalProps> = ({
     name: validationAttempted && !draft.projectName.trim() ? "Vui lòng nhập Tên dự án." : getFieldError(formError, ["Tên dự án", "Tên Dự án"]),
     customer: validationAttempted && !draft.customerName ? "Vui lòng chọn Khách hàng." : getFieldError(formError, ["Khách hàng"]),
     device: getFieldError(formError, ["Thiết bị"]),
+    po: getFieldError(formError, ["Đơn hàng", "PO"]),
   };
   const hasInlineErrors = Object.values(fieldErrors).some(Boolean);
   const handleSubmit = (event: React.FormEvent) => {
@@ -87,6 +89,11 @@ export const ProjectFormModal: React.FC<IProjectFormModalProps> = ({
     key: String(option.value),
     text: option.label,
   })), [dynamicDeviceOptions]);
+
+  const poOptions = React.useMemo<IProjectPoOption[]>(() => dynamicPoOptions.map((option) => ({
+    key: String(option.value),
+    text: option.label,
+  })), [dynamicPoOptions]);
 
   const slaOptions = React.useMemo(() => [
     { value: "", label: "Không sử dụng SLA mặc định" },
@@ -176,13 +183,11 @@ export const ProjectFormModal: React.FC<IProjectFormModalProps> = ({
             }))}
           />
           
-          <FeatureDropdownField2
-            label="Đơn hàng (PO)"
-            searchable
-            placeholder="Chọn PO..."
-            value={draft.poId}
-            options={dynamicPoOptions}
-            onChange={(val) => setDraft((c) => ({ ...c, poId: val || "" }))}
+          <ProjectPoPicker
+            options={poOptions}
+            value={draft.poIds}
+            error={fieldErrors.po}
+            onChange={(val) => setDraft((c) => ({ ...c, poIds: val, poId: val[0] || "" }))}
           />
           
           <div style={{ minWidth: 0 }}>

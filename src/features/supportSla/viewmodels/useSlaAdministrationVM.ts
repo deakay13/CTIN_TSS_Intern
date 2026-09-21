@@ -158,74 +158,82 @@ export const useSlaAdministrationVM = (
     : true,
   [access]);
 
-  React.useEffect(() => {
-    let disposed = false;
+  const loadSlaData = React.useCallback(async (signal?: { isDisposed?: () => boolean }): Promise<void> => {
     setIsLoading(true);
     setError(undefined);
     if (!access || !access.can(SLA_PERMISSION_ACTION_CODES.view)) {
-      return () => {
-        disposed = true;
-      };
+      setIsLoading(false);
+      return;
     }
-    Promise.all([
-      dataSource.load(),
-      dataSource.getProjectOptions
-        ? dataSource.getProjectOptions()
-        : Promise.resolve([]),
-      dataSource.loadSeverities
-        ? dataSource.loadSeverities()
-        : Promise.resolve([]),
-    ])
-      .then(([snapshot, projectOptions, severities]) => {
-        if (disposed) return;
-        setPolicies(snapshot.policies);
-        setWarnings(snapshot.warnings);
-        setCalendars(snapshot.calendars);
-        setCalendarExceptions(snapshot.calendarExceptions);
-        const visibleMappings = snapshot.mappings.filter((mapping) => isResourceAllowed(
-          mappingReadActionCode,
-          { id: mapping.id, projectKey: mapping.projectCode || String(mapping.projectId) },
+    try {
+      const [snapshot, projectOptions, severities] = await Promise.all([
+        dataSource.load(),
+        dataSource.getProjectOptions
+          ? dataSource.getProjectOptions()
+          : Promise.resolve([]),
+        dataSource.loadSeverities
+          ? dataSource.loadSeverities()
+          : Promise.resolve([]),
+      ]);
+      if (signal?.isDisposed?.()) return;
+      setPolicies(snapshot.policies);
+      setWarnings(snapshot.warnings);
+      setCalendars(snapshot.calendars);
+      setCalendarExceptions(snapshot.calendarExceptions);
+      const visibleMappings = snapshot.mappings.filter((mapping) => isResourceAllowed(
+        mappingReadActionCode,
+        { id: mapping.id, projectKey: mapping.projectCode || String(mapping.projectId) },
+      ));
+      const visibleTicketSlas = (snapshot.ticketSlas || [snapshot.ticketSla]).filter((aggregate) =>
+        isResourceAllowed(
+          SLA_PERMISSION_ACTION_CODES.ticketView,
+          {
+            id: aggregate.snapshot.ticketId,
+            projectKey: aggregate.snapshot.projectCode || String(aggregate.snapshot.projectId),
+          },
         ));
-        const visibleTicketSlas = (snapshot.ticketSlas || [snapshot.ticketSla]).filter((aggregate) =>
-          isResourceAllowed(
-            SLA_PERMISSION_ACTION_CODES.ticketView,
-            {
-              id: aggregate.snapshot.ticketId,
-              projectKey: aggregate.snapshot.projectCode || String(aggregate.snapshot.projectId),
-            },
-          ));
-        const selectedTicketSla = visibleTicketSlas.find((aggregate) =>
-          aggregate.snapshot.ticketId === snapshot.ticketSla.snapshot.ticketId,
-        ) || visibleTicketSlas[0] || EMPTY_TICKET_SLA;
-        setMappings(visibleMappings);
-        const loadedProjects = projectOptions as readonly ISlaProjectOption[];
-        setProjects(loadedProjects.filter((project: ISlaProjectOption) =>
-          isResourceAllowed(
-            mappingReadActionCode,
-            { id: project.id, projectKey: project.code },
-          )));
-        const configuredSeverities = severities as readonly string[];
-        const loadedSeverities = configuredSeverities
-          .map((value) => value.trim())
-          .filter((value, index, values) => !!value && values.indexOf(value) === index);
-        setSeverityOptions(loadedSeverities);
-        setTicketSla(selectedTicketSla);
-        setTicketSlas(visibleTicketSlas);
-        setNotificationLogs(snapshot.notificationLogs.filter((log) => isResourceAllowed(
-          SLA_PERMISSION_ACTION_CODES.notificationManage,
-          { id: log.ticketId, projectKey: String(log.projectId) },
+      const selectedTicketSla = visibleTicketSlas.find((aggregate) =>
+        aggregate.snapshot.ticketId === snapshot.ticketSla.snapshot.ticketId,
+      ) || visibleTicketSlas[0] || EMPTY_TICKET_SLA;
+      setMappings(visibleMappings);
+      const loadedProjects = projectOptions as readonly ISlaProjectOption[];
+      setProjects(loadedProjects.filter((project: ISlaProjectOption) =>
+        isResourceAllowed(
+          mappingReadActionCode,
+          { id: project.id, projectKey: project.code },
         )));
+      const configuredSeverities = severities as readonly string[];
+      const loadedSeverities = configuredSeverities
+        .map((value) => value.trim())
+        .filter((value, index, values) => !!value && values.indexOf(value) === index);
+      setSeverityOptions(loadedSeverities);
+      setTicketSla(selectedTicketSla);
+      setTicketSlas(visibleTicketSlas);
+      setNotificationLogs(snapshot.notificationLogs.filter((log) => isResourceAllowed(
+        SLA_PERMISSION_ACTION_CODES.notificationManage,
+        { id: log.ticketId, projectKey: String(log.projectId) },
+      )));
+    } catch (caught: unknown) {
+      if (signal?.isDisposed?.()) return;
+      setError(thisError(caught, "Không thể tải dữ liệu SLA."));
+    } finally {
+      if (!signal?.isDisposed?.()) {
         setIsLoading(false);
-      })
-      .catch((caught: unknown) => {
-        if (disposed) return;
-        setError(thisError(caught, "Không thể tải dữ liệu SLA."));
-        setIsLoading(false);
-      });
+      }
+    }
+  }, [access, dataSource, isResourceAllowed, mappingReadActionCode]);
+
+  React.useEffect(() => {
+    let disposed = false;
+    void loadSlaData({ isDisposed: () => disposed });
     return () => {
       disposed = true;
     };
-  }, [access, dataSource, isResourceAllowed, mappingReadActionCode]);
+  }, [loadSlaData]);
+
+  const reload = React.useCallback(async (): Promise<void> => {
+    await loadSlaData();
+  }, [loadSlaData]);
 
   const canManageCatalog = actorAccess.canManageCatalog;
   const canPublishCatalog = actorAccess.canPublishCatalog;
@@ -1178,6 +1186,7 @@ export const useSlaAdministrationVM = (
     evaluateNotifications,
     previewNotifications,
     replayNotification,
+    reload,
   };
 };
 

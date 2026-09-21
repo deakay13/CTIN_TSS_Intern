@@ -11,39 +11,84 @@
   width: 100%;
 }
 
+.headerActions {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.headerActionButtons {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
 .desktopAddTemplateButton {
-  background-color: #0066cc !important;
-  border: 1px solid #0066cc !important;
-  border-radius: 8px !important;
-  box-shadow: 0 2px 6px rgba(0, 102, 204, 0.22) !important;
-  color: $frm-color-bg-white !important;
-  font-size: 13px !important;
-  font-weight: 600 !important;
-  height: 38px !important;
-  padding: 0 18px !important;
-  transition: all 0.2s cubic-bezier(0.4, 0, 0.2, 1) !important;
+  align-items: center;
+  background-color: #0078d4 !important;
+  border: none !important;
+  border-radius: 4px !important;
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.05) !important;
+  box-sizing: border-box !important;
+  color: #ffffff !important;
+  cursor: pointer;
+  display: inline-flex;
+  font-family: inherit;
+  font-size: 14px !important;
+  font-weight: 500 !important;
+  height: 32px !important;
+  min-height: 32px !important;
+  justify-content: center;
+  outline: none;
+  padding: 6px 12px !important;
+  position: relative;
+  transition: all 0.2s ease-in-out !important;
 
   &:hover:not(:disabled) {
-    background-color: #0052a3 !important;
-    border-color: #0052a3 !important;
-    box-shadow: 0 4px 10px rgba(0, 102, 204, 0.32) !important;
-    transform: translateY(-1px);
+    background-color: #106ebe !important;
+    border-color: transparent !important;
+    box-shadow: 0 2px 4px rgba(0, 0, 0, 0.1) !important;
+    transform: none !important;
   }
 
   &:active:not(:disabled) {
-    transform: translateY(0);
+    background-color: #005a9e !important;
+    transform: none !important;
+  }
+
+  &:focus {
+    outline: 2px solid #0078d4 !important;
+    outline-offset: 2px;
   }
 
   &:disabled {
     opacity: 0.6;
     box-shadow: none !important;
-    transform: none !important;
     cursor: not-allowed;
+    transform: none !important;
+  }
+
+  :global(.ms-Button-flexContainer) {
+    align-items: center;
+    display: inline-flex;
+    gap: 6px;
+    justify-content: center;
   }
 
   :global(.ms-Button-icon) {
+    color: #ffffff !important;
     font-size: 14px !important;
-    font-weight: 700 !important;
+    height: 14px !important;
+    line-height: 14px !important;
+    margin: 0 !important;
+  }
+
+  :global(.ms-Button-label) {
+    color: #ffffff !important;
+    font-size: 14px !important;
+    font-weight: 500 !important;
+    line-height: 1 !important;
+    margin: 0 !important;
   }
 
   @include frm-mobile {
@@ -62,15 +107,15 @@
 }
 
 .emailTemplateWorkspace {
-  background: #f8fafc;
-  border: 1px solid #e2e8f0;
-  border-radius: 14px;
+  background: transparent;
+  border: none;
   box-sizing: border-box;
-  display: grid;
+  display: flex;
+  flex-direction: column;
   gap: $frm-spacing-lg;
   max-width: 100%;
   min-width: 0;
-  padding: $frm-spacing-lg;
+  padding: 0;
   width: 100%;
 }
 

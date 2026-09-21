@@ -144,16 +144,21 @@ export class ProjectDataImportService {
 
     await this.runWithConcurrency(rowsToImport, concurrency, resolveRow);
 
-    // Phase 2: one write per distinct project, carrying every device resolved for it —
-    // avoids re-patching the same project's DeviceId lookup array once per row.
+    // Phase 2: one write per distinct project, carrying every device and PO resolved for it —
+    // avoids re-patching the same project's lookup arrays once per row.
     const projectGroups = this.groupByProjectCode(resolvedRows);
     let projectsWritten = 0;
     const writeProjectGroup = async (group: IResolvedRow[]): Promise<void> => {
       const representative = group[0];
+      const poIds = Array.from(new Set(
+        group
+          .map(row => row.poId)
+          .filter((poId): poId is number => Number.isInteger(poId) && poId > 0),
+      ));
       const references = {
         customerId: representative.customerId,
         deviceIds: group.map(row => row.deviceId).filter((deviceId): deviceId is number => deviceId !== undefined),
-        ...(representative.poId !== undefined ? { poId: representative.poId } : {}),
+        ...(poIds.length > 0 ? { poIds } : {}),
       };
       try {
         const projectConflicts = await this.importStage(representative.sourceRow, representative.record, "project", () => this.repository.upsertProject(representative.record, references));

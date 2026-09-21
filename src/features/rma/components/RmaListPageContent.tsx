@@ -573,7 +573,7 @@ export const RmaListPageContent: React.FC<IRmaListPageContentProps> = ({ actor, 
           action={{ label: "Thử lại", onClick: () => { void vm.retry(); void vm.retrySummary(); } }}
         />
       ) : (
-        <div className={styles.surface}>
+        <>
           {initialDeviceId && (
             <div className={styles.consistencyInfo} role="status">
               Đang lọc lịch sử RMA theo thiết bị #{initialDeviceId}.
@@ -630,7 +630,8 @@ export const RmaListPageContent: React.FC<IRmaListPageContentProps> = ({ actor, 
             </div>
           )}
 
-        <RmaFilter
+          <div className={styles.surface}>
+            <RmaFilter
           keyword={vm.filters.keyword}
           onKeywordChange={(val) => vm.setFilter("keyword", val)}
           selectedStatus={selectedStatusKey}
@@ -742,8 +743,9 @@ export const RmaListPageContent: React.FC<IRmaListPageContentProps> = ({ actor, 
             </div>
           </>
         )}
-      </div>
-    )}
+          </div>
+        </>
+      )}
 
       <SidePanel
         isOpen={isPanelOpen}

@@ -231,7 +231,7 @@ export class SharePointTicketCatalogGateway
     return rows[0];
   }
 
-  public async getProjects(customerId: number): Promise<readonly { id: number; customerId: number; code: string; name: string; region?: string; isActive: boolean }[]> {
+  public async getProjects(customerId: number): Promise<readonly { id: number; customerId: number; code: string; name: string; region?: string; serviceEndDate?: string; isActive: boolean }[]> {
     const listTitle = this.requiredList(ENV_TSS_PROJECTS_LIST_TITLE, "TSS_PROJECTS_LIST_TITLE");
     const filter = customerId > 0 ? `CustomerIdId eq ${customerId} and IsActive eq 1` : "IsActive eq 1";
     const items = await this.getAllItems<IProjectRow>(listTitle, {
@@ -252,6 +252,7 @@ export class SharePointTicketCatalogGateway
         code: this.requiredText(item.ProjectCode, "ProjectCode"),
         name: this.requiredText(item.ProjectName, "ProjectName"),
         region: this.optionalText(item.Region),
+        serviceEndDate: this.optionalText(item.ServiceEndDate),
         isActive: isTicketProjectServiceActive(item.ServiceStartDate, item.ServiceEndDate, now),
       }))
       .filter((item) => customerId <= 0 || item.customerId === customerId);
@@ -331,7 +332,7 @@ export class SharePointTicketCatalogGateway
   }
 
   /** Bounded catalog read used only when an OutOfScope user may choose a Project. */
-  public async getAllProjects(): Promise<readonly { id: number; customerId: number; code: string; name: string; region?: string; isActive: boolean }[]> {
+  public async getAllProjects(): Promise<readonly { id: number; customerId: number; code: string; name: string; region?: string; serviceEndDate?: string; isActive: boolean }[]> {
     const listTitle = this.requiredList(ENV_TSS_PROJECTS_LIST_TITLE, "TSS_PROJECTS_LIST_TITLE");
     const page = await this.getItems<IProjectRow>(listTitle, {
       select: ["Id", "CustomerId/Id", "ProjectCode", "ProjectName", "Region", "ServiceStartDate", "ServiceEndDate", "IsActive"],
@@ -352,6 +353,7 @@ export class SharePointTicketCatalogGateway
         code: this.requiredText(item.ProjectCode, "ProjectCode"),
         name: this.requiredText(item.ProjectName, "ProjectName"),
         region: this.optionalText(item.Region),
+        serviceEndDate: this.optionalText(item.ServiceEndDate),
         isActive: isTicketProjectServiceActive(item.ServiceStartDate, item.ServiceEndDate, now),
       }));
   }
@@ -552,6 +554,7 @@ export class SharePointTicketCatalogGateway
         code: this.requiredText(project.ProjectCode, "ProjectCode"),
         name: this.optionalText(project.ProjectName),
         serviceStartDate: this.optionalText(project.ServiceStartDate),
+        serviceEndDate: this.optionalText(project.ServiceEndDate),
         isActive: isTicketProjectServiceActive(project.ServiceStartDate, project.ServiceEndDate, now),
       })),
     };

@@ -642,24 +642,13 @@ export const AdmHubPage: React.FC<IAdmHubPageProps> = ({ runtime, context }) => 
                 </MessageBar>
               )}
 
-              <AdmTabHeader
-                title="Quản lý & Tra cứu Phân quyền RBAC"
-                subtitle="Quản lý danh sách gán phân quyền cho User, M365 Group, Support Team và kiểm tra ma trận hiệu lực."
-                badgeText="Hệ thống RBAC"
-                iconName="Permissions"
-                actionText={isMobile ? undefined : "Quản lý Tập quyền"}
-                actionIconName="Shield"
-                onActionClick={() => setIsCatalogModalOpen(true)}
-                secondaryActionText={isMobile ? undefined : "Xem trước Phân quyền"}
-                secondaryActionIconName="Permissions"
-                onSecondaryActionClick={() => setIsPermissionPanelOpen(true)}
-              />
-
               <PermissionAssignmentListTable
                 assignments={assignmentVM.assignments}
                 isLoading={assignmentVM.isLoading}
                 resolvePrincipalName={resolvePrincipalName}
                 onViewScope={handleOpenDataScopePreview}
+                onOpenCatalogModal={() => setIsCatalogModalOpen(true)}
+                onOpenPermissionPreview={() => setIsPermissionPanelOpen(true)}
                 onEdit={(item) => {
                   if (!employeeVM.employees || employeeVM.employees.length === 0) {
                     void employeeVM.loadEmployees().then(() => setRefreshTrigger((prev) => prev + 1));

@@ -386,44 +386,6 @@ export const TssEmployeeListPanel: React.FC<ITssEmployeeListPanelProps> = ({
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: '20px' }}>
       <style>{SPIN_ANIMATION_STYLE}</style>
-      <div
-        style={{
-          display: 'flex',
-          justifyContent: 'space-between',
-          alignItems: 'center',
-          flexWrap: 'wrap',
-          gap: '12px',
-          paddingBottom: '12px',
-          borderBottom: '1px solid #f1f5f9',
-        }}
-      >
-        <div>
-          <h2 style={{ margin: 0, fontSize: '18px', fontWeight: 600, color: '#0f172a' }}>
-            Quản lý Nhân sự TSS
-          </h2>
-          <span style={{ fontSize: '12px', color: '#64748b' }}>
-            Danh sách nhân sự đã được phân bổ vào TSS.
-          </span>
-        </div>
-        {!isMobile && <PrimaryButton
-          text={viewModel.isSynchronizing ? 'Đang đồng bộ...' : 'Đồng bộ'}
-          ariaLabel="Đồng bộ toàn bộ nhân sự thuộc Trung tâm Triển khai"
-          disabled={viewModel.isSynchronizing}
-          iconProps={{
-            iconName: 'Sync',
-            className: viewModel.isSynchronizing ? 'tss-spin-icon' : undefined,
-          }}
-          onClick={handleOpenSyncConfirmation}
-          styles={{
-            root: {
-              borderRadius: '6px',
-              height: '36px',
-              backgroundColor: '#0078d4',
-              borderColor: '#0078d4',
-            },
-          }}
-        />}
-      </div>
 
       {viewModel.synchronizationError && (
         <MessageBar
@@ -542,7 +504,32 @@ export const TssEmployeeListPanel: React.FC<ITssEmployeeListPanelProps> = ({
             }}
           />
         </div>
+
+        {!isMobile && (
+          <div style={{ marginLeft: 'auto' }}>
+            <PrimaryButton
+              text={viewModel.isSynchronizing ? 'Đang đồng bộ...' : 'Đồng bộ'}
+              ariaLabel="Đồng bộ toàn bộ nhân sự thuộc Trung tâm Triển khai"
+              disabled={viewModel.isSynchronizing}
+              iconProps={{
+                iconName: 'Sync',
+                className: viewModel.isSynchronizing ? 'tss-spin-icon' : undefined,
+              }}
+              onClick={handleOpenSyncConfirmation}
+              styles={{
+                root: {
+                  borderRadius: '6px',
+                  height: '36px',
+                  backgroundColor: '#0078d4',
+                  borderColor: '#0078d4',
+                  whiteSpace: 'nowrap',
+                },
+              }}
+            />
+          </div>
+        )}
       </Stack>
+
 
       {/* Data Table */}
       {isMobile ? (

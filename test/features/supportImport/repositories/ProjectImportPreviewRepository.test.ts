@@ -9,7 +9,7 @@ describe("ProjectImportPreviewRepository", () => {
           value: [{
             ProjectCode: "DA-1", ProjectName: "Dự án 1",
             CustomerId: { Id: 2, CustomerCode: "KH-1" },
-            POId: { Id: 3, POCode: "PO-1" },
+            POId: [{ Id: 3, POCode: "PO-1" }, { Id: 4, POCode: "PO-2" }],
             ServiceStartDate: "2026-01-01T00:00:00Z", ServiceEndDate: "2026-12-31T00:00:00Z",
             CustomerWarning: "30", DeviceId: [{ Id: 10 }, { Id: 11 }],
           }],
@@ -20,7 +20,7 @@ describe("ProjectImportPreviewRepository", () => {
     const repository = new ProjectImportPreviewRepository({ get } as any, "https://tenant.example/site/");
 
     await expect(repository.getProjects()).resolves.toEqual([expect.objectContaining({
-      projectCode: "DA-1", customer: "KH-1", po: "PO-1", deviceIds: [10, 11],
+      projectCode: "DA-1", customer: "KH-1", po: "PO-1; PO-2", deviceIds: [10, 11],
     })]);
     expect(get).toHaveBeenCalledTimes(2);
     const firstUrl = get.mock.calls[0][0] as string;

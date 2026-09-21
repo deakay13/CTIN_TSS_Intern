@@ -7,6 +7,7 @@ import {
   getProjectPrimaryGridColumns,
   ProjectFormModal,
 } from "../../../../src/features/supportCatalog/components/ProjectManager/ProjectFormModal";
+import { ProjectPoPicker } from "../../../../src/features/supportCatalog/components/ProjectManager/ProjectPoPicker";
 import { EMPTY_DRAFT } from "../../../../src/features/supportCatalog/viewmodels/useProjectForm";
 
 describe("ProjectFormModal responsive layout", () => {
@@ -33,7 +34,7 @@ describe("ProjectFormModal responsive layout", () => {
         isTablet: false,
         dynamicCategories: [],
         dynamicDeviceOptions: [],
-        dynamicPoOptions: [],
+        dynamicPoOptions: [{ value: "2", label: "PO 2" }],
         dynamicSlaOptions: [],
         isSlaOptionsLoading: false,
         onRetrySlaOptions: jest.fn(),
@@ -46,5 +47,6 @@ describe("ProjectFormModal responsive layout", () => {
     expect(warningField?.props.value).toBe("WARNING");
     expect(warningField?.props.readOnly).toBe(true);
     expect(renderer.root.findAllByType(CustomCheckbox)).toHaveLength(1);
+    expect(renderer.root.findByType(ProjectPoPicker).props.options).toEqual([{ key: "2", text: "PO 2" }]);
   });
 });

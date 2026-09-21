@@ -35,6 +35,7 @@ export interface ITicketQueueDataSource {
       status?: TktStatus | readonly TktStatus[];
       priority?: string;
       ticketType?: string;
+      region?: string;
       assigneeId?: string;
       requesterEmail?: string;
       createdFrom?: Date;
@@ -94,6 +95,7 @@ export interface ITicketListServerFilters {
   readonly status?: TktStatus | readonly TktStatus[];
   readonly priority?: string;
   readonly ticketType?: string;
+  readonly region?: string;
   readonly assigneeId?: string;
   readonly requesterEmail?: string;
   readonly createdFrom?: Date;

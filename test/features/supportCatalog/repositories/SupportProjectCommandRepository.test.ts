@@ -170,8 +170,53 @@ describe("SupportProjectCommandRepository", () => {
 
     expect(repo.addItem).toHaveBeenCalledWith(
       expect.any(String),
-      expect.objectContaining({ POIdId: 15 }),
+      expect.objectContaining({ POIdId: { results: [15] } }),
     );
+  });
+
+  it("writes every selected PO to the LookupMulti payload", async () => {
+    const { repo, commandRepository } = setup();
+    repo.addItem = jest.fn().mockResolvedValue({ Id: 42 });
+    repo.getItemById.mockReset().mockResolvedValue({ Id: 42, ProjectCode: "PRJ-42" });
+
+    await commandRepository.create({
+      ...draft,
+      poIds: [15, 16, 15],
+    });
+
+    expect(repo.addItem).toHaveBeenCalledWith(
+      expect.any(String),
+      expect.objectContaining({ POIdId: { results: [15, 16] } }),
+    );
+  });
+
+  it("clears the PO LookupMulti payload when all PO selections are removed", async () => {
+    const { repo, commandRepository } = setup();
+    repo.addItem = jest.fn().mockResolvedValue({ Id: 42 });
+    repo.getItemById.mockReset().mockResolvedValue({ Id: 42, ProjectCode: "PRJ-42" });
+
+    await commandRepository.create({
+      ...draft,
+      poIds: [],
+    });
+
+    expect(repo.addItem).toHaveBeenCalledWith(
+      expect.any(String),
+      expect.objectContaining({ POIdId: { results: [] } }),
+    );
+  });
+
+  it("does not silently drop a PO that cannot be resolved", async () => {
+    const { repo, commandRepository } = setup();
+    repo.addItem = jest.fn().mockResolvedValue({ Id: 42 });
+    repo.getItemById.mockReset().mockResolvedValue({ Id: 42, ProjectCode: "PRJ-42" });
+    repo.getAllItems.mockResolvedValue([]);
+
+    await expect(commandRepository.create({
+      ...draft,
+      poCode: "PO-KHONG-TON-TAI",
+    })).rejects.toThrow("Đơn hàng (PO) \"PO-KHONG-TON-TAI\" chưa có");
+    expect(repo.addItem).not.toHaveBeenCalled();
   });
 
   it("writes an empty LookupMulti payload for a license or software project", async () => {

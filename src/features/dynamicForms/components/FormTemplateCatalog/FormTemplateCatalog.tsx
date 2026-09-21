@@ -1,18 +1,23 @@
 import * as React from "react";
 import { PrimaryButton } from "@fluentui/react";
+import { PageLayout } from "@core/ui/page/PageLayout";
+import { ActionButton } from "@core/ui/buttons";
+import { useIsMobile } from "@core/hooks";
 import { PageState } from "@core/ui/page/PageState";
 import { PaginationControls } from "@core/ui/pagination";
 import type { IFormTemplateVersion } from "../../models/formTemplate";
 import styles from "../../styles/FormTemplateCatalog.module.scss";
-import mainStyles from "../../styles/DynamicForms.module.scss";
 import {
   getFormActionLabel,
   getFormScopeLabel,
   getTemplateStatusLabel,
 } from "../frmUiLabels";
-import { FrmManagementLayout } from "../FrmManagementLayout/FrmManagementLayout";
-import { FormTemplateCatalogHeader } from "./FormTemplateCatalogHeader";
 import { FormTemplateCatalogFilter } from "./FormTemplateCatalogFilter";
+import {
+  FormTemplateCatalogMetrics,
+  type FormTemplateMetricKey,
+  type IFormTemplateMetricsValues,
+} from "./FormTemplateCatalogMetrics";
 import {
   FormTemplateCatalogResults,
   type SortField,
@@ -21,10 +26,14 @@ import {
 export interface IFormTemplateCatalogProps {
   templates: readonly IFormTemplateVersion[];
   search: string;
+  metrics?: IFormTemplateMetricsValues;
   pageIndex?: number;
   pageSize?: number;
   totalPages?: number;
   totalItems?: number;
+  isLoading?: boolean;
+  isSaving?: boolean;
+  onReload?(): void;
   onPageChange?(pageIndex: number): void;
   onPageSizeChange?(pageSize: number): void;
   onSearch(value: string): void;
@@ -42,10 +51,14 @@ export interface IFormTemplateCatalogProps {
 export const FormTemplateCatalog: React.FC<IFormTemplateCatalogProps> = ({
   templates,
   search,
+  metrics: customMetrics,
   pageIndex = 1,
   pageSize = 10,
   totalPages = 1,
   totalItems,
+  isLoading = false,
+  isSaving = false,
+  onReload,
   onPageChange,
   onPageSizeChange,
   onSearch,
@@ -59,11 +72,65 @@ export const FormTemplateCatalog: React.FC<IFormTemplateCatalogProps> = ({
   onAdd,
   onEmailTemplates,
 }) => {
+  const isMobile = useIsMobile(768);
   const [selectedAction, setSelectedAction] = React.useState("ALL");
   const [selectedScope, setSelectedScope] = React.useState("ALL");
   const [selectedStatus, setSelectedStatus] = React.useState("ALL");
   const [sortField, setSortField] = React.useState<SortField | null>(null);
   const [sortDirection, setSortDirection] = React.useState<"asc" | "desc">("asc");
+
+  const computedMetrics = React.useMemo<IFormTemplateMetricsValues>(() => {
+    let published = 0;
+    let draft = 0;
+    let defaultScope = 0;
+    let archived = 0;
+
+    for (const t of templates) {
+      if (t.status === "Published") published++;
+      else if (t.status === "Draft") draft++;
+      else if (t.status === "Archived") archived++;
+
+      if (t.scope.type === "Default") defaultScope++;
+    }
+
+    return {
+      total: totalItems !== undefined ? totalItems : templates.length,
+      published,
+      draft,
+      defaultScope,
+      archived,
+    };
+  }, [templates, totalItems]);
+
+  const activeMetric: FormTemplateMetricKey | undefined = React.useMemo(() => {
+    if (selectedStatus === "Published") return "published";
+    if (selectedStatus === "Draft") return "draft";
+    if (selectedStatus === "Archived") return "archived";
+    if (selectedScope === "Default" && selectedStatus === "ALL") return "default";
+    if (selectedStatus === "ALL" && selectedScope === "ALL") return "all";
+    return undefined;
+  }, [selectedStatus, selectedScope]);
+
+  const handleSelectMetric = (metric: FormTemplateMetricKey): void => {
+    switch (metric) {
+      case "all":
+        setSelectedStatus("ALL");
+        setSelectedScope("ALL");
+        break;
+      case "published":
+        setSelectedStatus((prev) => (prev === "Published" ? "ALL" : "Published"));
+        break;
+      case "draft":
+        setSelectedStatus((prev) => (prev === "Draft" ? "ALL" : "Draft"));
+        break;
+      case "default":
+        setSelectedScope((prev) => (prev === "Default" ? "ALL" : "Default"));
+        break;
+      case "archived":
+        setSelectedStatus((prev) => (prev === "Archived" ? "ALL" : "Archived"));
+        break;
+    }
+  };
 
   const filteredTemplates = templates.filter((template) => {
     if (selectedAction !== "ALL" && template.action !== selectedAction) return false;
@@ -128,16 +195,44 @@ export const FormTemplateCatalog: React.FC<IFormTemplateCatalogProps> = ({
   };
 
   return (
-    <FrmManagementLayout
-      activeArea="templates"
-      onTemplates={() => undefined}
-      onEmailTemplates={onEmailTemplates}
-    >
-      <section
-        aria-labelledby="frm-template-catalog-title"
-        className={styles.catalogPage}
+    <div className={styles.catalogPage}>
+      <PageLayout
+        title="Biểu mẫu"
+        description="Quản lý và kiểm soát các biểu mẫu được sử dụng trong hệ thống."
+        actions={
+          !isMobile && (
+            <div className={styles.headerActions}>
+              <div className={styles.headerActionButtons}>
+                {onReload && (
+                  <ActionButton
+                    aria-label="Tải lại danh sách"
+                    iconName="Refresh"
+                    label="Làm mới"
+                    onClick={onReload}
+                    variant="ghost"
+                    loading={isLoading}
+                    disabled={isLoading || isSaving}
+                  />
+                )}
+                {onAdd && (
+                  <PrimaryButton
+                    className={styles.desktopAddTemplateButton}
+                    text="Thêm biểu mẫu"
+                    iconProps={{ iconName: "Add" }}
+                    onClick={onAdd}
+                    disabled={isSaving}
+                  />
+                )}
+              </div>
+            </div>
+          )
+        }
       >
-        <FormTemplateCatalogHeader onAdd={onAdd} />
+        <FormTemplateCatalogMetrics
+          metrics={customMetrics || computedMetrics}
+          selectedMetric={activeMetric}
+          onSelectMetric={handleSelectMetric}
+        />
 
         <div className={styles.catalogCard}>
           <FormTemplateCatalogFilter
@@ -189,16 +284,7 @@ export const FormTemplateCatalog: React.FC<IFormTemplateCatalogProps> = ({
             </>
           )}
         </div>
-        {onAdd && (
-          <div className={`${mainStyles.mobileOnly} ${styles.primaryAddButton}`}>
-            <PrimaryButton
-              text="Thêm biểu mẫu"
-              iconProps={{ iconName: "Add" }}
-              onClick={onAdd}
-            />
-          </div>
-        )}
-      </section>
-    </FrmManagementLayout>
+      </PageLayout>
+    </div>
   );
 };

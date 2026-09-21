@@ -1,17 +1,60 @@
 import type {
+  IReportExportAdditionalSheet,
   IReportExportColumn,
   IReportExportDataset,
 } from "../models/ReportExport";
-import { readReportDataQuality } from "../models/ReportDataQuality";
+import {
+  createNotEvaluatedReportDataQuality,
+  readReportDataQuality,
+} from "../models/ReportDataQuality";
 
 export class ReportExportPolicy {
   public project(dataset: IReportExportDataset): IReportExportDataset {
-    if (!dataset || !Array.isArray(dataset.columns) || !Array.isArray(dataset.rows)) {
+    if (!dataset || !Array.isArray(dataset.columns) || !Array.isArray(dataset.rows) ||
+      (dataset.metadata !== undefined && typeof dataset.metadata !== "string") ||
+      (dataset.additionalSheets !== undefined && !Array.isArray(dataset.additionalSheets))) {
       this.throwInvalidDataset();
     }
+    const projected = this.projectSheet(dataset.columns, dataset.rows);
+    return {
+      ...projected,
+      ...(dataset.metadata === undefined ? {} : { metadata: this.neutralizeFormula(dataset.metadata) }),
+      ...(dataset.additionalSheets === undefined ? {} : {
+        additionalSheets: dataset.additionalSheets.map((sheet) => this.projectAdditionalSheet(sheet)),
+      }),
+      dataQuality: dataset.dataQuality === undefined
+        ? createNotEvaluatedReportDataQuality()
+        : readReportDataQuality(dataset.dataQuality),
+    };
+  }
 
+  private projectAdditionalSheet(sheet: IReportExportAdditionalSheet): IReportExportAdditionalSheet {
+    if (!sheet || typeof sheet.name !== "string" || sheet.name.trim().length === 0 ||
+      typeof sheet.title !== "string" || sheet.title.trim().length === 0 ||
+      (sheet.metadata !== undefined && typeof sheet.metadata !== "string") ||
+      (sheet.kind !== undefined && sheet.kind !== "detail" && sheet.kind !== "summary") ||
+      !Array.isArray(sheet.columns) || !Array.isArray(sheet.rows)) {
+      this.throwInvalidDataset();
+    }
+    const projected = this.projectSheet(sheet.columns, sheet.rows);
+    return {
+      name: sheet.name,
+      title: this.neutralizeFormula(sheet.title),
+      ...(sheet.metadata === undefined ? {} : { metadata: this.neutralizeFormula(sheet.metadata) }),
+      ...(sheet.kind === undefined ? {} : { kind: sheet.kind }),
+      ...projected,
+      dataQuality: sheet.dataQuality === undefined
+        ? createNotEvaluatedReportDataQuality()
+        : readReportDataQuality(sheet.dataQuality),
+    };
+  }
+
+  private projectSheet(
+    sourceColumns: readonly IReportExportColumn[],
+    sourceRows: readonly Readonly<Record<string, unknown>>[],
+  ): Pick<IReportExportDataset, "columns" | "rows"> {
     const keys = new Set<string>();
-    const columns = dataset.columns.map((column) => {
+    const columns = sourceColumns.map((column) => {
       if (!column || typeof column.key !== "string" || column.key.trim().length === 0 ||
         typeof column.label !== "string" || keys.has(column.key)) {
         this.throwInvalidDataset();
@@ -25,8 +68,7 @@ export class ReportExportPolicy {
 
     return {
       columns,
-      rows: dataset.rows.map((row) => this.projectRow(row, columns.map((column) => column.key), keys)),
-      dataQuality: readReportDataQuality(dataset.dataQuality),
+      rows: sourceRows.map((row) => this.projectRow(row, columns.map((column) => column.key), keys)),
     };
   }
 

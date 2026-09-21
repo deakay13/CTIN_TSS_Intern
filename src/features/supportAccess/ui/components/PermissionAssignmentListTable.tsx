@@ -27,6 +27,8 @@ export interface IPermissionAssignmentListTableProps {
   onViewScope: (assignment: PermissionAssignment) => void;
   onEdit?: (assignment: PermissionAssignment) => void;
   onOpenCreateDialog?: () => void;
+  onOpenCatalogModal?: () => void;
+  onOpenPermissionPreview?: () => void;
   resolvePrincipalName?: (key: string, type: PrincipalType) => string | undefined;
 }
 
@@ -106,6 +108,8 @@ export const PermissionAssignmentListTable: React.FC<IPermissionAssignmentListTa
   onViewScope,
   onEdit,
   onOpenCreateDialog,
+  onOpenCatalogModal,
+  onOpenPermissionPreview,
   resolvePrincipalName,
 }) => {
   const isMobile = useIsMobile();
@@ -520,10 +524,67 @@ export const PermissionAssignmentListTable: React.FC<IPermissionAssignmentListTa
             styles={{ root: { height: isMobile ? 44 : 36, borderRadius: 8, fontSize: 13 } }}
           />
         )}
+        {onOpenPermissionPreview && (
+          <DefaultButton
+            text={isMobile ? "Xem trước quyền" : "Xem trước"}
+            iconProps={{ iconName: "Permissions" }}
+            ariaLabel="Xem trước ma trận phân quyền"
+            onClick={onOpenPermissionPreview}
+            styles={{
+              root: {
+                height: isMobile ? 44 : 36,
+                borderRadius: "8px",
+                fontSize: "13px",
+                fontWeight: 600,
+                color: "#0078d4",
+                borderColor: "#bfdbfe",
+                backgroundColor: "#eff6ff",
+                whiteSpace: "nowrap",
+                boxShadow: "0 1px 2px 0 rgba(0, 120, 212, 0.08)",
+                selectors: {
+                  ":hover": {
+                    backgroundColor: "#dbeafe",
+                    borderColor: "#93c5fd",
+                    color: "#1d4ed8",
+                  },
+                },
+              },
+            }}
+          />
+        )}
+        {onOpenCatalogModal && (
+          <DefaultButton
+            text="Quản lý Tập quyền"
+            iconProps={{ iconName: "Shield" }}
+            ariaLabel="Quản lý danh mục tập quyền"
+            onClick={onOpenCatalogModal}
+            styles={{
+              root: {
+                height: isMobile ? 44 : 36,
+                borderRadius: "8px",
+                fontSize: "13px",
+                fontWeight: 600,
+                color: "#334155",
+                borderColor: "#cbd5e1",
+                backgroundColor: "#ffffff",
+                whiteSpace: "nowrap",
+                boxShadow: "0 1px 2px 0 rgba(15, 23, 42, 0.04)",
+                selectors: {
+                  ":hover": {
+                    backgroundColor: "#f8fafc",
+                    borderColor: "#94a3b8",
+                    color: "#0f172a",
+                  },
+                },
+              },
+            }}
+          />
+        )}
         {onOpenCreateDialog && (
           <PrimaryButton
             iconProps={{ iconName: "Add" }}
             text="Gán quyền mới"
+            ariaLabel="Tạo bản ghi gán quyền mới"
             onClick={onOpenCreateDialog}
             styles={{
               root: {
@@ -532,6 +593,7 @@ export const PermissionAssignmentListTable: React.FC<IPermissionAssignmentListTa
                 fontSize: "13px",
                 fontWeight: 600,
                 backgroundColor: "#0078d4",
+                whiteSpace: "nowrap",
                 boxShadow: "0 1px 2px 0 rgba(0, 120, 212, 0.2)",
               },
             }}
@@ -565,6 +627,11 @@ export const PermissionAssignmentListTable: React.FC<IPermissionAssignmentListTa
     return (
       <>
         {toolbar}
+        {hasActiveFilters && (
+          <Text className={styles.resultCount}>
+            Hiển thị {filteredAssignments.length} / {assignments.length} bản ghi
+          </Text>
+        )}
         {filteredAssignments.length === 0 ? noResultsState : (
           <Stack tokens={{ childrenGap: 10 }} style={{ marginTop: 12 }}>
             {filteredAssignments.map((item) => {
@@ -685,6 +752,11 @@ export const PermissionAssignmentListTable: React.FC<IPermissionAssignmentListTa
   return (
     <>
       {toolbar}
+      {hasActiveFilters && (
+        <Text className={styles.resultCount}>
+          Hiển thị {filteredAssignments.length} / {assignments.length} bản ghi
+        </Text>
+      )}
 
       {filteredAssignments.length === 0 ? noResultsState : (
         <div style={{ marginTop: "12px", border: "1px solid #e2e8f0", borderRadius: "8px", overflow: "hidden" }}>

@@ -68,8 +68,8 @@ export interface ITicketCatalogGateway {
     displayName?: string;
     customerCode?: string;
   }): Promise<{ email: string; displayName: string; customerCode?: string }>;
-  getProjects(customerId: number): Promise<readonly { id: number; customerId: number; code: string; name: string; region?: string; isActive: boolean }[]>;
-  getAllProjects?(): Promise<readonly { id: number; customerId: number; code: string; name: string; region?: string; isActive: boolean }[]>;
+  getProjects(customerId: number): Promise<readonly { id: number; customerId: number; code: string; name: string; region?: string; serviceEndDate?: string; isActive: boolean }[]>;
+  getAllProjects?(): Promise<readonly { id: number; customerId: number; code: string; name: string; region?: string; serviceEndDate?: string; isActive: boolean }[]>;
   getDevices(projectId: number): Promise<readonly { id: number; projectId: number; code: string; name?: string; serialNumber: string; isActive: boolean; supportEndAt?: string }[]>;
   getDevicePage?(
     projectId: number,
@@ -101,6 +101,7 @@ export interface ITicketCatalogGateway {
       code: string;
       name?: string;
       serviceStartDate?: string;
+      serviceEndDate?: string;
       isActive?: boolean;
     }[];
   } | undefined>;

@@ -25,7 +25,6 @@ import {
 import type { SlaAdministrationVM } from "../SlaAdministrationUiTypes";
 import { SlaMappingFlow } from "../forms";
 import { slaSeverityLabel } from "../SlaUiLabels";
-import { SlaMetricStrip } from "../layout/SlaMetricStrip";
 import { SlaMobileCardList, SlaStatusDotBadge, type SlaStatusDotTone } from "../layout/SlaMobileCardList";
 import { SlaOverflowActions } from "../SlaOverflowActions";
 import styles from "../../styles/SlaManagementPage.module.scss";
@@ -253,23 +252,6 @@ export const SlaMappingsSection: React.FC<{
 
   return (
     <>
-      <SlaMetricStrip metrics={[
-        { label: "T\u1ed5ng li\u00ean k\u1ebft", value: vm.mappings.length },
-        {
-          label: "\u0110ang hi\u1ec7u l\u1ef1c",
-          value: effectiveMappings.length,
-          tone: "success",
-        },
-        {
-          label: "Hết hạn",
-          value: expiredMappings.length,
-          tone: expiredMappings.length ? "danger" : "default",
-        },
-        {
-          label: "D\u1ef1 \u00e1n \u0111\u01b0\u1ee3c \u00e1p d\u1ee5ng",
-          value: new Set(vm.mappings.map((item) => item.projectId)).size,
-        },
-      ]} />
       <div className={styles.sectionToolbar}>
         <div className={styles.toolbarSearchField}>
           <SearchBox

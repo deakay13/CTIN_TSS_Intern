@@ -21,9 +21,15 @@ export interface INavigationPermissionSnapshot {
 const explicitlyDenied = (...decisions: readonly (boolean | undefined)[]): boolean =>
   decisions.length > 0 && decisions.every((decision) => decision === false);
 
+const isGranted = (...decisions: readonly (boolean | undefined)[]): boolean =>
+  decisions.some((decision) => decision === true);
+
 /**
- * Maps explicit RBAC denials to sidebar item ids. Undefined means the
- * permission is still loading or unavailable, so the menu remains visible.
+ * Maps RBAC permissions to hidden sidebar item IDs.
+ * - Core operations (dashboard, tickets, intake, support catalog): visible by default,
+ *   hidden only when explicitly denied (hideWhenDenied) to avoid initial flicker.
+ * - Privileged / sensitive operations (ADM, SLA, Data Import, RMA): follow zero-trust
+ *   (hideUnlessGranted), remaining hidden while loading until an explicit grant is confirmed.
  */
 export const resolveHiddenSidebarItems = (
   permissions: INavigationPermissionSnapshot,
@@ -33,28 +39,31 @@ export const resolveHiddenSidebarItems = (
   const hideWhenDenied = (itemId: string, ...decisions: readonly (boolean | undefined)[]): void => {
     if (explicitlyDenied(...decisions)) hidden.add(itemId);
   };
+  const hideUnlessGranted = (itemId: string, ...decisions: readonly (boolean | undefined)[]): void => {
+    if (!isGranted(...decisions)) hidden.add(itemId);
+  };
 
   hideWhenDenied("dashboard", permissions.reportView);
   hideWhenDenied("intakeRequest", permissions.intakeRead);
   hideWhenDenied("tickets", permissions.ticketRead);
-  hideWhenDenied("rma", permissions.rmaRead);
+  hideUnlessGranted("rma", permissions.rmaRead);
 
   hideWhenDenied("supportCategories", permissions.mdmCustomerView);
   hideWhenDenied("assets", permissions.mdmDeviceView);
   hideWhenDenied("supportProjects", permissions.mdmProjectView);
   hideWhenDenied("ticketChannels", permissions.mdmTicketChannelView);
-  hideWhenDenied("projectDataImport", permissions.mdmImportExecute);
+  hideUnlessGranted("projectDataImport", permissions.mdmImportExecute);
 
-  hideWhenDenied("slaPolicies", permissions.slaView);
+  hideUnlessGranted("slaPolicies", permissions.slaView);
   hideWhenDenied("frmTemplates", permissions.frmTemplateView);
   hideWhenDenied("frmEmailTemplates", permissions.frmTemplateView);
 
-  hideWhenDenied("admEmployees", permissions.admEmployeeRead, permissions.admEmployeeSync);
-  hideWhenDenied("admTeams", permissions.admTeamManage);
-  hideWhenDenied("admTaxonomy", permissions.admTeamManage);
-  hideWhenDenied("admRbac", permissions.admRoleManage, permissions.admPermissionView);
-  hideWhenDenied("admDataScope", permissions.admPermissionView);
-  hideWhenDenied("admRouting", permissions.admRoutingEvaluate);
+  hideUnlessGranted("admEmployees", permissions.admEmployeeRead, permissions.admEmployeeSync);
+  hideUnlessGranted("admTeams", permissions.admTeamManage);
+  hideUnlessGranted("admTaxonomy", permissions.admTeamManage);
+  hideUnlessGranted("admRbac", permissions.admRoleManage, permissions.admPermissionView);
+  hideUnlessGranted("admDataScope", permissions.admPermissionView);
+  hideUnlessGranted("admRouting", permissions.admRoutingEvaluate);
 
   return Array.from(hidden);
 };

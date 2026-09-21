@@ -64,6 +64,7 @@ import {
   TICKET_PERMISSION_ACTION_CODES,
   type TicketPermissionActionCode,
 } from "../contracts/TicketAuthorization";
+import { resolveTicketRoutingRegion } from "../services/policies/TicketRoutingContextPolicy";
 
 export { mapCanonicalStatusToUiStatus, mapReadModelToQueueItem, mapReadModelToTicket } from "./TicketUiReadModelMapper";
 export const dedupeTicketActivityRecords = (
@@ -582,6 +583,7 @@ export class TicketCatalogAdapter {
         label: p.name && p.name !== p.code ? `${p.code} - ${p.name}` : p.code,
         customerId: p.customerId,
         region: p.region,
+        serviceEndDate: p.serviceEndDate,
         isActive: p.isActive,
       }));
     return this.filterOptionsByAction(options, (option) => ({
@@ -683,6 +685,7 @@ export class TicketCatalogAdapter {
         code: project.code,
         label: project.name && project.name !== project.code ? `${project.code} - ${project.name}` : project.code,
         customerId: project.customerId,
+        serviceEndDate: project.serviceEndDate,
         isActive: project.isActive !== false,
       })),
     };
@@ -794,6 +797,52 @@ export class TicketCatalogAdapter {
 export class TicketQueueAdapter implements ITicketQueueDataSource {
   public constructor(private readonly runtime: ITicketUiRuntime) {}
 
+  // Region is a Choice field on Customer/Project and cannot be projected
+  // through the Ticket's CustomerId/ProjectId lookup via SharePoint REST
+  // $select (SharePoint rejects it with "Truy vấn đến trường ... không hợp
+  // lệ"). It is instead read directly off the Customer/Project catalog and
+  // joined here client-side. Cached for this adapter instance's lifetime
+  // since Region rarely changes and every queue reload would otherwise
+  // re-fetch the full Customer/Project catalog.
+  private regionMapsPromise?: Promise<{ customerRegion: Map<number, string>; projectRegion: Map<number, string> }>;
+
+  private async fetchRegionMaps(): Promise<{ customerRegion: Map<number, string>; projectRegion: Map<number, string> }> {
+    const customerRegion = new Map<number, string>();
+    const projectRegion = new Map<number, string>();
+    try {
+      const customers = await this.runtime.catalogGateway.getCustomers();
+      customers.forEach((customer) => { if (customer.region) customerRegion.set(customer.id, customer.region); });
+    } catch (error) {
+      ticketDiagnosticWarn("[TKT_QUEUE_REGION_CATALOG_FAILED]", { scope: "Customer", message: getTicketAdapterErrorMessage(error) });
+    }
+    try {
+      const projects = this.runtime.catalogGateway.getAllProjects ? await this.runtime.catalogGateway.getAllProjects() : [];
+      projects.forEach((project) => { if (project.region) projectRegion.set(project.id, project.region); });
+    } catch (error) {
+      ticketDiagnosticWarn("[TKT_QUEUE_REGION_CATALOG_FAILED]", { scope: "Project", message: getTicketAdapterErrorMessage(error) });
+    }
+    return { customerRegion, projectRegion };
+  }
+
+  private loadRegionMaps(): Promise<{ customerRegion: Map<number, string>; projectRegion: Map<number, string> }> {
+    if (!this.regionMapsPromise) {
+      this.regionMapsPromise = this.fetchRegionMaps().catch(() => {
+        this.regionMapsPromise = undefined;
+        return { customerRegion: new Map<number, string>(), projectRegion: new Map<number, string>() };
+      });
+    }
+    return this.regionMapsPromise;
+  }
+
+  private async resolveTicketRegion(customerId?: number, projectId?: number): Promise<string | undefined> {
+    if (!customerId && !projectId) return undefined;
+    const { customerRegion, projectRegion } = await this.loadRegionMaps();
+    return resolveTicketRoutingRegion(
+      projectId ? projectRegion.get(projectId) : undefined,
+      customerId ? customerRegion.get(customerId) : undefined,
+    );
+  }
+
   public async loadQueue(
     _access?: unknown,
     queueKind: TicketQueueKind = "active",
@@ -803,6 +852,7 @@ export class TicketQueueAdapter implements ITicketQueueDataSource {
       status?: TktStatus | readonly TktStatus[];
       priority?: string;
       ticketType?: string;
+      region?: string;
       assigneeId?: string;
       requesterEmail?: string;
       createdFrom?: Date;
@@ -825,6 +875,7 @@ export class TicketQueueAdapter implements ITicketQueueDataSource {
       assignedTeamId: options?.teamId,
       priority: options?.priority,
       ticketType: options?.ticketType,
+      region: options?.region,
       assigneeId: options?.assigneeId,
       requesterEmail: options?.requesterEmail,
       createdFrom: options?.createdFrom,
@@ -888,6 +939,7 @@ export class TicketQueueAdapter implements ITicketQueueDataSource {
       : undefined;
     let items = await Promise.all(preparedItems.map(async (item, index) => ({
       ...item,
+      region: await this.resolveTicketRegion(item.readModel.customerId, item.readModel.projectId) as ITicket["region"],
       workflowCapabilities: batchCapabilities?.[index] || await getWorkflowCapabilities(this.runtime, item.readModel),
     })));
 
@@ -934,6 +986,7 @@ export class TicketQueueAdapter implements ITicketQueueDataSource {
     const queueItem = mapReadModelToQueueItem(current);
     return {
       ...queueItem,
+      region: await this.resolveTicketRegion(current.customerId, current.projectId) as ITicket["region"],
       slaState: relation.state === "Linked" ? queueItem.slaState : undefined,
       slaRelationState: relation.state,
       slaRelationMessage: relation.message,

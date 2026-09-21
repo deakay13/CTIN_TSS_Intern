@@ -95,6 +95,39 @@ describe("SupportProjectMapper - Unit Tests", () => {
       expect(result.deviceSerialNumber).toBe("SN-21");
     });
 
+    it("maps every PO from a SharePoint LookupMulti value while keeping the first PO for compatibility", () => {
+      const result = SupportProjectMapper.mapProject({
+        Id: 107,
+        ProjectCode: "PRJ-PO-MULTI",
+        CustomerIdId: 9,
+        POIdId: { results: [31, 32] },
+        POId: { results: [
+          { Id: 31, POCode: "PO-31" },
+          { Id: 32, POCode: "PO-32" },
+        ] },
+      });
+
+      expect(result.poId).toBe(31);
+      expect(result.poIds).toEqual([31, 32]);
+      expect(result.poCode).toBe("PO-31; PO-32");
+      expect(result.poCodes).toEqual(["PO-31", "PO-32"]);
+    });
+
+    it("keeps an expanded single PO lookup compatible with the multi-PO model", () => {
+      const result = SupportProjectMapper.mapProject({
+        Id: 108,
+        ProjectCode: "PRJ-PO-SINGLE",
+        CustomerIdId: 9,
+        POIdId: 33,
+        POId: { Id: 33, POCode: "PO-33" },
+      });
+
+      expect(result.poId).toBe(33);
+      expect(result.poIds).toEqual([33]);
+      expect(result.poCode).toBe("PO-33");
+      expect(result.poCodes).toEqual(["PO-33"]);
+    });
+
     it("computes Expired status if ServiceEndDate is in the past", () => {
       const pastDate = new Date();
       pastDate.setDate(pastDate.getDate() - 10);
@@ -123,6 +156,10 @@ describe("SupportProjectMapper - Unit Tests", () => {
       const result = SupportProjectMapper.mapProject(mockItem);
       expect(result.status).toBe("Draft");
       expect(result.isActive).toBe(false);
+      expect(result.poIds).toEqual([]);
+      expect(result.poCodes).toEqual([]);
+      expect(result.poCode).toBe("");
+      expect(result.poId).toBeUndefined();
     });
   });
 

@@ -90,7 +90,7 @@ export const FormTemplateCatalogPage: React.FC<IFormTemplateCatalogPageProps> = 
   ], [vm.canManageTemplates, vm.clearDraftFindings, vm.dismissMutationError, vm.isLoading, vm.reload]);
   useRegisterMobileActions("frm-templates", mobileActions);
 
-  if (vm.isLoading) return <PageState kind="loading" message="Đang tải danh sách biểu mẫu..." />;
+  if (vm.isLoading && vm.templates.length === 0) return <PageState kind="loading" message="Đang tải danh sách biểu mẫu..." />;
   if (vm.loadError) {
     return (
       <PageState
@@ -119,6 +119,9 @@ export const FormTemplateCatalogPage: React.FC<IFormTemplateCatalogPageProps> = 
         pageSize={vm.pageSize}
         totalPages={vm.totalPages}
         totalItems={vm.totalItems}
+        isLoading={vm.isLoading}
+        isSaving={vm.isSaving}
+        onReload={vm.reload}
         onPageChange={vm.setPageIndex}
         onPageSizeChange={vm.setPageSize}
         onSearch={vm.setSearch}

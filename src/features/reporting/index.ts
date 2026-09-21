@@ -9,6 +9,7 @@ import ReportExportDatasetAdapter from "./repositories/ReportExportDatasetAdapte
 import ReportFilterOptionRepository from "./repositories/ReportFilterOptionRepository";
 import ReportParticipantScopeRepository from "./repositories/ReportParticipantScopeRepository";
 import SharePointReportRepository from "./repositories/SharePointReportRepository";
+import type { IReportRepository } from "./repositories/interfaces/IReportRepository";
 import { createReportPhase2Services } from "./services/createReportPhase2Services";
 import { createReportPhase3Services } from "./services/createReportPhase3Services";
 import ReportDashboardService from "./services/ReportDashboardService";
@@ -63,6 +64,7 @@ export type {
 export type { IReportSavedViewShareOption } from "./domain/models/ReportSavedView";
 
 interface IReportCoreServices {
+  readonly repository: IReportRepository;
   readonly dashboard: ReportDashboardService;
   readonly rebuild: ReportRebuildService;
   readonly query: ReportQueryService;
@@ -86,6 +88,7 @@ const createReportCoreServices = (
   );
 
   return {
+    repository,
     dashboard: new ReportDashboardService(repository, query, undefined, runtimeAccess),
     rebuild: new ReportRebuildService(
       repository,
@@ -150,6 +153,8 @@ export function createReportServices(
     }, options),
   });
   const dataset = new ReportExportDatasetAdapter({
+    sourceRepository: core.repository,
+    query: core.query,
     dashboard: core.dashboard,
     dashboardRebuild: core.rebuild,
     filterOptions: core.filterOptions,

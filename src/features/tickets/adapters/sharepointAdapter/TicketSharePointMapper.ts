@@ -13,6 +13,7 @@ import {
 } from "../../contracts/ITicketContracts";
 import { TICKET_FIELDS } from "../../config/ticketSharePointSchema";
 import { ticketDiagnosticWarn } from "../../services/ticketDiagnostics";
+import { resolveTicketRoutingRegion } from "../../services/policies/TicketRoutingContextPolicy";
 
 export type TicketListItem = Record<string, unknown>;
 
@@ -185,6 +186,10 @@ export function mapSharePointTicket(item: TicketListItem): ITicketReadModel {
     customerId,
     projectId,
     deviceId,
+    // Region is not stored on TSS_Tickets; it is resolved live from the
+    // linked Project's Region, falling back to the Customer's Region, so it
+    // always reflects current master data instead of a frozen snapshot.
+    region: resolveTicketRoutingRegion(projectLookup?.Region, customerLookup?.Region),
     severityId,
     severityCode: optionalText(severityLookup?.SeverityCode),
     severityLevel: optionalText(severityLookup?.Level),
@@ -282,6 +287,7 @@ function lookupObject(value: unknown): {
   Level?: string;
   TeamCode?: string;
   ChannelCode?: string;
+  Region?: string;
 } | undefined {
   return value && typeof value === "object" ? value as { Id?: number; Title?: string } : undefined;
 }

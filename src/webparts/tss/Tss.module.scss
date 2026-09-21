@@ -76,11 +76,13 @@
 
 .tss {
   position: relative;
-  min-height: calc(100vh - 5rem);
-  background: var(--color-surface-base);
+  min-height: auto;
+  background: #f4f6f8;
   color: var(--color-neutral-900);
   font-family: "Segoe UI", ui-rounded, system-ui, -apple-system,
     BlinkMacSystemFont, sans-serif;
+  display: flex;
+  flex-direction: column;
 
   &.inTeams {
     height: 100vh;
@@ -95,9 +97,17 @@
       }
     }
 
+    .layoutWithSidebar {
+      height: 100%;
+    }
+
     .contentArea {
       height: 100%;
       overflow-y: auto;
+    }
+
+    .mainContent {
+      overflow: auto;
     }
 
     .homeShell {
@@ -109,6 +119,7 @@
 
 .homeShell {
   min-height: 100vh;
+  background: var(--color-surface-base);
   padding: 120px 24px 96px;
   display: flex;
   flex-direction: column;
@@ -476,7 +487,9 @@
 
 .layoutWithSidebar {
   display: flex;
-  height: 100%;
+  flex: 1 1 auto;
+  min-height: 0;
+  height: auto;
   width: 100%;
 }
 
@@ -487,8 +500,9 @@
   flex-direction: column;
   width: 100%;
 
-  height: calc(100vh - 60px);
-  overflow: hidden;
+  min-height: auto;
+  height: auto;
+  overflow: visible;
   background-color: #f4f6f8;
 }
 
@@ -518,8 +532,8 @@
 
 .mainContent {
   flex: 1 1 auto;
-  overflow: auto;
-  padding: 16px 24px 24px 24px;
+  overflow: visible;
+  padding: 24px;
   display: flex;
   flex-direction: column;
   min-height: 0;

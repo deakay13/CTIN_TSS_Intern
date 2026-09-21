@@ -18,7 +18,9 @@ export interface ISupportProject {
   devicePartNumber?: string;
   deviceSerialNumber?: string;
   poId?: number;
+  poIds?: number[];
   poCode?: string;
+  poCodes?: string[];
   vendorId?: number;
   vendorID?: string;
   slaDefinitionId?: number;

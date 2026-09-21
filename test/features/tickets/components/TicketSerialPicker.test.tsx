@@ -7,6 +7,22 @@ import { act, create } from "react-test-renderer";
 import { TicketSerialPicker } from "@features/tickets/components/TicketForm/TicketSerialPicker";
 
 describe("TicketSerialPicker", () => {
+  it("shows the loading ring only while checking the serial", () => {
+    const props = {
+      value: "SN-123",
+      loadOptions: jest.fn().mockResolvedValue([]),
+      onInputChange: jest.fn(),
+      onCommit: jest.fn(),
+    };
+    const renderer = create(<TicketSerialPicker {...props} status="checking" />);
+    expect(renderer.root.findAllByType("span").some((node) =>
+      String(node.props.className || "").includes("serialPickerSpin"))).toBe(true);
+
+    act(() => renderer.update(<TicketSerialPicker {...props} status="found" />));
+    expect(renderer.root.findAllByType("span").some((node) =>
+      String(node.props.className || "").includes("serialPickerSpin"))).toBe(false);
+  });
+
   beforeEach(() => {
     window.sessionStorage.clear();
   });

@@ -68,10 +68,29 @@ export class SupportProjectCommandRepository {
       payload.DeviceIdId = { results: [] };
     }
 
-    const poReference = draft.poId || draft.poCode;
-    if (poReference) {
-      const resolvedPoId = await SupportProjectLookupHelper.resolvePoId(this.repo, String(poReference));
-      if (resolvedPoId) payload.POIdId = resolvedPoId;
+    const poReferences: Array<string | number> = Array.isArray(draft.poIds)
+      ? draft.poIds
+      : (draft.poId || draft.poCode ? [draft.poId || draft.poCode] : []);
+    const normalizedPoReferences = poReferences
+      .map((reference) => String(reference).trim())
+      .filter(Boolean);
+    const resolvedPoResults = await Promise.all(normalizedPoReferences.map(async (reference) => ({
+      reference,
+      id: await SupportProjectLookupHelper.resolvePoId(this.repo, reference),
+    })));
+    const unresolvedPo = resolvedPoResults.find(({ id }) => !Number.isInteger(id) || (id as number) <= 0);
+    if (unresolvedPo) {
+      throw new Error(`Đơn hàng (PO) "${unresolvedPo.reference}" chưa có trên danh sách TSS_ProjectPOs của SharePoint.`);
+    }
+    const resolvedPoIds = Array.from(new Set(
+      resolvedPoResults
+        .map(({ id }) => id)
+        .filter((id): id is number => Number.isInteger(id) && id > 0),
+    ));
+    if (resolvedPoIds.length > 0) {
+      payload.POIdId = { results: resolvedPoIds };
+    } else if (Array.isArray(draft.poIds)) {
+      payload.POIdId = { results: [] };
     }
 
     return payload;

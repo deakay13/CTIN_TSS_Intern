@@ -21,7 +21,6 @@ import type {
 import type { SlaAdministrationVM } from "../SlaAdministrationUiTypes";
 import { slaCatalogStatusLabel } from "../SlaUiLabels";
 import { BusinessCalendarFlow } from "../forms";
-import { SlaMetricStrip } from "../layout/SlaMetricStrip";
 import { SlaMobileCardList, SlaStatusDotBadge, type SlaStatusDotTone } from "../layout/SlaMobileCardList";
 import { SlaOverflowActions } from "../SlaOverflowActions";
 import styles from "../../styles/SlaManagementPage.module.scss";
@@ -243,25 +242,6 @@ export const SlaCalendarsSection: React.FC<{
 
   return (
     <>
-      <SlaMetricStrip metrics={[
-        { label: "Tổng lịch chính sách", value: vm.calendars.length },
-        {
-          label: "Đã phát hành",
-          value: vm.calendars.filter((item) => calendarStatus(item) === "Published").length,
-          tone: "success",
-        },
-        {
-          label: "Bản nháp",
-          value: vm.calendars.filter((item) => calendarStatus(item) === "Draft").length,
-        },
-        {
-          label: "Ngày nghỉ cấu hình",
-          value: vm.calendars.reduce(
-            (total, item) => total + item.holidays.length,
-            0,
-          ),
-        },
-      ]} />
       <div className={styles.sectionToolbar}>
         <div className={styles.toolbarSearchField}>
           <SearchBox

@@ -44,14 +44,45 @@ describe("resolveHiddenSidebarItems", () => {
     ]);
   });
 
-  it("keeps items visible while a decision is loading or unavailable", () => {
+  it("keeps core operation items visible while loading, but hides privileged destinations under zero-trust", () => {
     expect(resolveHiddenSidebarItems({
       reportView: undefined,
-      admEmployeeRead: false,
+      ticketRead: undefined,
+      intakeRead: undefined,
+      mdmCustomerView: undefined,
+      rmaRead: undefined,
+      slaView: undefined,
+      mdmImportExecute: undefined,
+      admEmployeeRead: undefined,
       admEmployeeSync: undefined,
+      admTeamManage: undefined,
       admRoleManage: undefined,
-      admPermissionView: false,
-    })).toEqual(["admDataScope"]);
+      admPermissionView: undefined,
+      admRoutingEvaluate: undefined,
+    })).toEqual([
+      "rma",
+      "projectDataImport",
+      "slaPolicies",
+      "admEmployees",
+      "admTeams",
+      "admTaxonomy",
+      "admRbac",
+      "admDataScope",
+      "admRouting",
+    ]);
+  });
+
+  it("reveals privileged destinations when explicitly granted", () => {
+    expect(resolveHiddenSidebarItems({
+      rmaRead: true,
+      slaView: true,
+      mdmImportExecute: true,
+      admEmployeeRead: true,
+      admTeamManage: true,
+      admRoleManage: true,
+      admPermissionView: true,
+      admRoutingEvaluate: true,
+    })).toEqual([]);
   });
 
   it("uses the same combined ADM tab permissions as the ADM hub", () => {
@@ -60,6 +91,11 @@ describe("resolveHiddenSidebarItems", () => {
       admEmployeeSync: true,
       admRoleManage: false,
       admPermissionView: true,
+      admTeamManage: true,
+      admRoutingEvaluate: true,
+      rmaRead: true,
+      slaView: true,
+      mdmImportExecute: true,
     })).toEqual([]);
 
     expect(resolveHiddenSidebarItems({
@@ -67,18 +103,63 @@ describe("resolveHiddenSidebarItems", () => {
       admEmployeeSync: false,
       admRoleManage: false,
       admPermissionView: false,
+      admTeamManage: true,
+      admRoutingEvaluate: true,
+      rmaRead: true,
+      slaView: true,
+      mdmImportExecute: true,
     })).toEqual(["admEmployees", "admRbac", "admDataScope"]);
   });
 
   it("hides the ticket channel destination before or without a view grant", () => {
-    expect(resolveHiddenSidebarItems({ mdmTicketChannelView: false })).toEqual(["ticketChannels"]);
-    expect(resolveHiddenSidebarItems({ mdmTicketChannelView: true })).toEqual([]);
-    expect(resolveHiddenSidebarItems({ mdmTicketChannelView: undefined })).toEqual([]);
+    expect(resolveHiddenSidebarItems({
+      mdmTicketChannelView: false,
+      rmaRead: true,
+      slaView: true,
+      mdmImportExecute: true,
+      admEmployeeRead: true,
+      admTeamManage: true,
+      admRoleManage: true,
+      admPermissionView: true,
+      admRoutingEvaluate: true,
+    })).toEqual(["ticketChannels"]);
+    expect(resolveHiddenSidebarItems({
+      mdmTicketChannelView: true,
+      rmaRead: true,
+      slaView: true,
+      mdmImportExecute: true,
+      admEmployeeRead: true,
+      admTeamManage: true,
+      admRoleManage: true,
+      admPermissionView: true,
+      admRoutingEvaluate: true,
+    })).toEqual([]);
+    expect(resolveHiddenSidebarItems({
+      mdmTicketChannelView: undefined,
+      rmaRead: true,
+      slaView: true,
+      mdmImportExecute: true,
+      admEmployeeRead: true,
+      admTeamManage: true,
+      admRoleManage: true,
+      admPermissionView: true,
+      admRoutingEvaluate: true,
+    })).toEqual([]);
   });
 
   it("preserves and de-duplicates caller-supplied hidden ids", () => {
     expect(resolveHiddenSidebarItems(
-      { ticketRead: false },
+      {
+        ticketRead: false,
+        rmaRead: true,
+        slaView: true,
+        mdmImportExecute: true,
+        admEmployeeRead: true,
+        admTeamManage: true,
+        admRoleManage: true,
+        admPermissionView: true,
+        admRoutingEvaluate: true,
+      },
       ["custom", "tickets"],
     )).toEqual(["custom", "tickets"]);
   });

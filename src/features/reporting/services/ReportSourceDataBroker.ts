@@ -52,12 +52,10 @@ export class ReportSourceDataBroker {
       dataScope: scopeKey(request.dataScope),
     });
     if (this.completed?.key === key && this.completed.expiresAt > this.now()) {
-      this.log("completed-hit");
       return this.withBudget(Promise.resolve(this.completed.source), request);
     }
     const current = this.inFlight.get(key);
     if (current) {
-      this.log("in-flight-hit");
       return this.withBudget(current, request);
     }
 
@@ -67,7 +65,6 @@ export class ReportSourceDataBroker {
       budget: new ReportWorkBudget(),
       signal: undefined,
     });
-    this.log("miss");
     this.inFlight.set(key, shared);
     void shared.then(
       (source) => {
@@ -86,14 +83,6 @@ export class ReportSourceDataBroker {
     const result = await source;
     request.budget.assertActive();
     return result;
-  }
-
-  private log(event: "miss" | "in-flight-hit" | "completed-hit"): void {
-    // eslint-disable-next-line no-console
-    console.info("[TSS_REP_SOURCE_BROKER]", JSON.stringify({
-      timestamp: new Date().toISOString(),
-      event,
-    }));
   }
 }
 

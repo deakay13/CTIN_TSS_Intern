@@ -22,7 +22,7 @@ const FIELD_LABELS: Record<ProjectRecordField, string> = {
 };
 
 const RECORD_FIELDS = Object.keys(FIELD_LABELS) as ProjectRecordField[];
-const PROJECT_FIELDS: readonly ProjectRecordField[] = ["projectName", "customer", "po", "startDate", "endDate", "customerWarning"];
+const PROJECT_FIELDS: readonly ProjectRecordField[] = ["projectName", "customer", "startDate", "endDate", "customerWarning"];
 const DEVICE_FIELDS: readonly ProjectRecordField[] = ["deviceName", "partNumber", "supplier", "startDateSup", "endDateSup"];
 
 export function buildProjectImportPreview(
@@ -127,7 +127,8 @@ function liveFieldComparison(field: ProjectRecordField, incomingValue: string, p
   else if (assignsUnknownVendor) resultLabel = "Bổ sung UNKNOWN trên SharePoint";
   else if (replacesUnknownVendor) resultLabel = "Thay UNKNOWN bằng nhà cung cấp Excel";
   else if (preservesNamedVendor) resultLabel = "Giữ nhà cung cấp hiện có trên SharePoint";
-  else if (!hasPrevious) resultLabel = PROJECT_FIELDS.indexOf(field) >= 0 || field === "projectCode"
+  else if (field === "po" && previous && incoming && !sameLiveValue(field, previous, incoming)) resultLabel = "Sẽ gộp PO vào Dự án";
+  else if (!hasPrevious) resultLabel = PROJECT_FIELDS.indexOf(field) >= 0 || field === "po" || field === "projectCode"
     ? "Chưa tìm thấy dự án trên SharePoint" : "Chưa tìm thấy thiết bị trên SharePoint";
   else if (!previous && !incoming) resultLabel = "Cả hai đều trống";
   else if (previous && !incoming) resultLabel = "Excel trống — giữ dữ liệu SharePoint";
@@ -176,7 +177,7 @@ export interface IProjectFieldConflict {
 
 const MAX_PROJECT_CONFLICT_VALUES = 8;
 
-/** Finds, per project code, which project-level fields (start/end date, PO, …) disagree across the project's Excel rows. */
+/** Finds, per project code, which project-level fields disagree across the project's Excel rows. */
 export function findProjectFieldConflicts(records: readonly IParsedProjectRecord[]): Map<string, IProjectFieldConflict[]> {
   const conflicts = new Map<string, IProjectFieldConflict[]>();
   groupBy(records, record => repositoryKey(record.projectCode)).forEach((group, key) => {
@@ -259,7 +260,7 @@ function datePart(value: string): string {
 }
 
 function isPersistedField(field: ProjectRecordField): boolean {
-  return PROJECT_FIELDS.indexOf(field) >= 0 || DEVICE_FIELDS.indexOf(field) >= 0;
+  return PROJECT_FIELDS.indexOf(field) >= 0 || field === "po" || DEVICE_FIELDS.indexOf(field) >= 0;
 }
 
 function isVendorPlaceholderTransition(field: ProjectRecordField, previous: string, incoming: string): boolean {
