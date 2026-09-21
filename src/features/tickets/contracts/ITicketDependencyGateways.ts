@@ -51,7 +51,16 @@ export interface ITicketTeamMemberOption {
   readonly isActive: boolean;
 }
 
+export interface ITicketDeviceSupportPeriod {
+  readonly id: number;
+  readonly deviceId: number;
+  readonly poCode?: string;
+  readonly startAt?: string;
+  readonly endAt?: string;
+}
+
 export interface ITicketCatalogGateway {
+  getDeviceSupportPeriods?(projectId: number): Promise<readonly ITicketDeviceSupportPeriod[]>;
   getTicketChannels?(): Promise<readonly ITicketChannelOption[]>;
   getCustomers(): Promise<readonly { id: number; code: string; name: string; email?: string; region?: string; isActive: boolean }[]>;
   createCustomer?(customer: {

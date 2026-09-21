@@ -24,6 +24,8 @@ export interface ITicketDeviceOption {
   serialNumber?: string;
   supportProjectId?: number;
   supportEndAt?: string;
+  supportPeriods?: readonly import("../../contracts/ITicketDependencyGateways").ITicketDeviceSupportPeriod[];
+  supportSource?: "relation" | "legacy-device";
 }
 
 export interface ITicketScopeValues {

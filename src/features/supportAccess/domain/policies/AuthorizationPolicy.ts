@@ -8,16 +8,10 @@ const equalsNormalized = (left?: string, right?: string): boolean =>
 const includesNormalized = (values: string[] | undefined, candidate?: string): boolean =>
   Boolean(candidate && values?.some((value) => equalsNormalized(value, candidate)));
 
-/**
- * Region keys mix English codes ("Central") with raw SharePoint region text
- * ("Miền Trung", "Toàn quốc"). A resource explicitly tagged nationwide/all
- * matches any single-region scope; anything else falls back to normalized
- * code equality. A resource with no region at all still fails closed.
- */
+/** Region keys are normalized before strict comparison; missing values fail closed. */
 const regionMatches = (scopedRegions: string[] | undefined, resourceRegionKey?: string): boolean => {
   if (!scopedRegions || scopedRegions.length === 0 || !resourceRegionKey) return false;
   const normalizedResource = normalizeRegionCode(resourceRegionKey);
-  if (normalizedResource === 'NATIONWIDE' || normalizedResource === 'ALL') return true;
   return scopedRegions.some((value) => normalizeRegionCode(value) === normalizedResource);
 };
 

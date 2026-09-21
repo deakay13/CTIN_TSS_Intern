@@ -3,7 +3,9 @@ import { ActionButton } from "@core/ui/buttons";
 
 import type { IRmaActor } from "../domain/RmaCommands";
 import type { RmaAccessService } from "../access/RmaAccessService";
+import { useRmaAccess } from "../access/RmaAccessContext";
 import type { RmaCaseService } from "../services/RmaCaseService";
+import type { RmaBulkCreateService } from "../services/RmaBulkCreateService";
 import type { RmaWorkflowService } from "../services/RmaWorkflowService";
 import { RmaCreatePanel } from "./RmaCreatePanel";
 
@@ -13,68 +15,43 @@ export interface ITicketRmaExtensionProps {
     readonly actor: IRmaActor;
     readonly accessService: RmaAccessService;
     readonly caseService: RmaCaseService;
+    readonly bulkCreateService: RmaBulkCreateService;
     readonly workflowService: RmaWorkflowService;
   };
 }
 
-const eligibilityText: Readonly<Record<string, string>> = {
-  RMA_TICKET_TYPE_NOT_SUPPORTED: "RMA không áp dụng cho Ticket Phần mềm/Dịch vụ.",
-  RMA_TICKET_TERMINAL: "Ticket đã kết thúc",
-  RMA_TICKET_NOT_IN_PROGRESS: "Ticket chưa bắt đầu xử lý nên chưa thể tạo RMA.",
-  RMA_TICKET_SCOPE_INCOMPLETE: "Ticket chưa đủ phạm vi Khách hàng/Dự án",
-  RMA_ACTIVE_CASE_EXISTS: "Thiết bị đã có RMA đang hoạt động",
-  RMA_DEVICE_PROJECT_MISMATCH: "Thiết bị không thuộc đúng dự án",
-  RMA_OPERATION_FAILED: "Không tải được dữ liệu tạo RMA. Vui lòng tải lại trang.",
+const logRmaEligibility = (details: Readonly<Record<string, string | number | boolean | undefined>>): void => {
+  console.log("[RMA_CREATE_ELIGIBILITY]", JSON.stringify(details));
 };
 
 export const TicketRmaExtension: React.FC<ITicketRmaExtensionProps> = ({ ticketId, runtime }) => {
   const [isOpen, setIsOpen] = React.useState(false);
-  const [canCreate, setCanCreate] = React.useState<boolean>();
-  const [canCorrect, setCanCorrect] = React.useState(false);
-  const [disabledReason, setDisabledReason] = React.useState<string>();
-  const [eligibilityState, setEligibilityState] = React.useState<"loading" | "ready">("loading");
+  const { isLoading, access } = useRmaAccess();
+  const canCreate = access?.can("rma.create") === true;
+  const canCorrect = access?.can("rma.correct") === true;
 
   React.useEffect(() => {
-    let active = true;
-    setEligibilityState("loading");
-    void runtime.accessService.resolve(runtime.actor.email).then(async (access) => {
-      if (!active) return;
-      const allowed = access.can("rma.create");
-      setCanCreate(allowed);
-      setCanCorrect(access.can("rma.correct"));
-      if (!allowed) {
-        setEligibilityState("ready");
-        return;
-      }
-      try {
-        const result = await runtime.caseService.prepareCreate(ticketId, runtime.actor);
-        if (active) {
-          setDisabledReason(result.eligible ? undefined : result.disabledReason);
-          setEligibilityState("ready");
-        }
-      } catch {
-        if (active) {
-          setDisabledReason("RMA_OPERATION_FAILED");
-          setEligibilityState("ready");
-        }
-      }
+    if (isLoading || !access || canCreate) return;
+    logRmaEligibility({
+      ticketId,
+      permissionGranted: false,
+      status: "blocked",
+      eligible: false,
+      disabledReason: "RMA_PERMISSION_DENIED",
+      eligibleDeviceCount: 0,
     });
-    return () => { active = false; };
-  }, [runtime, ticketId]);
+  }, [access, canCreate, isLoading, ticketId]);
 
-  if (canCreate !== true || eligibilityState !== "ready") return null;
-  const reason = disabledReason ? eligibilityText[disabledReason] || "Chưa đủ điều kiện tạo RMA" : undefined;
-  if (disabledReason === "RMA_TICKET_TERMINAL") {
-    return <span role="status" title={reason}>RMA không khả dụng: {reason}</span>;
-  }
+  if (!isLoading && !canCreate) return null;
   return (
     <React.Fragment>
       <ActionButton
-        disabled={Boolean(reason)}
+        disabled={isLoading}
         iconName="Repair"
-        label="Tạo RMA"
+        label={isLoading ? "Đang kiểm tra RMA..." : "Tạo RMA"}
+        loading={isLoading}
         onClick={() => setIsOpen(true)}
-        title={reason}
+        title={isLoading ? "Đang kiểm tra quyền tạo RMA" : undefined}
         variant="full"
       />
       <RmaCreatePanel
@@ -82,6 +59,7 @@ export const TicketRmaExtension: React.FC<ITicketRmaExtensionProps> = ({ ticketI
         ticketId={ticketId}
         actor={runtime.actor}
         service={runtime.caseService}
+        bulkService={runtime.bulkCreateService}
         workflow={runtime.workflowService}
         canCorrect={canCorrect}
         onDismiss={() => setIsOpen(false)}

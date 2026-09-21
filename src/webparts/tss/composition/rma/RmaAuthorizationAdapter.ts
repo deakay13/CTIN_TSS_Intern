@@ -15,6 +15,29 @@ import type { RmaPermissionActionCode } from "@features/rma/domain/RmaPermission
 
 type AuthorizationEvaluator = Pick<AuthorizationService, "evaluateActions">;
 
+const summarizeEvaluation = (evaluation: IEffectivePermissionEvaluation | undefined) => ({
+  decision: evaluation?.decision || "missing",
+  issues: (evaluation?.issues || []).map((issue) => issue.code),
+  effectiveScope: {
+    all: evaluation?.effectiveScope.all === true,
+    isSystemAdmin: evaluation?.effectiveScope.isSystemAdmin === true,
+    keyedScopes: evaluation?.effectiveScope.keyedScopes || {},
+    dynamicScopes: evaluation?.effectiveScope.dynamicScopes || [],
+    issues: (evaluation?.effectiveScope.issues || []).map((issue) => issue.code),
+    sources: (evaluation?.effectiveScope.sources || []).map((source) => ({
+      assignmentId: source.assignmentId,
+      principalType: source.principalType,
+      permissionSetCode: source.permissionSetCode,
+      grantedScopeType: source.grantedScopeType,
+      grantedKeys: source.grantedKeys,
+    })),
+  },
+});
+
+const logAuthorization = (event: string, details: unknown): void => {
+  console.log(`[${event}]`, JSON.stringify(details));
+};
+
 /** RBAC v2 adapter. Every mutation gets a fresh evaluation. */
 export class RmaAuthorizationAdapter implements IRmaAuthorizationPort {
   private readonly policy = new AuthorizationPolicy();
@@ -31,7 +54,21 @@ export class RmaAuthorizationAdapter implements IRmaAuthorizationPort {
     resource: IRmaAuthorizationResource,
   ): Promise<boolean> {
     const evaluations = await this.evaluateRaw(actorEmail, [action]);
-    return this.isAllowed(evaluations[action], resource, actorEmail);
+    const evaluation = evaluations[action];
+    const allowed = this.isAllowed(evaluation, resource, actorEmail);
+    logAuthorization("RMA_AUTHORIZATION_RESOURCE", {
+      action,
+      ...summarizeEvaluation(evaluation),
+      resource: {
+        ticketId: resource.ticketId,
+        customerKey: resource.customerKey || String(resource.customerId),
+        projectKey: resource.projectKey || String(resource.projectId),
+        assignedTeamKey: resource.assignedTeamKey,
+        regionKey: resource.regionKey,
+      },
+      allowed,
+    });
+    return allowed;
   }
 
   /** Same RBAC decision, resolved once and applied to every resource — see interface doc. */
@@ -64,9 +101,15 @@ export class RmaAuthorizationAdapter implements IRmaAuthorizationPort {
     const evaluations = await this.evaluateRaw(actorEmail, actions);
     return actions.reduce<Record<RmaPermissionActionCode, boolean>>((result, action) => {
       const evaluation = evaluations[action];
-      result[action] = evaluation?.decision === "granted"
+      const allowed = evaluation?.decision === "granted"
         && evaluation.issues.length === 0
         && evaluation.effectiveScope.issues.length === 0;
+      logAuthorization("RMA_AUTHORIZATION_SNAPSHOT", {
+        action,
+        ...summarizeEvaluation(evaluation),
+        allowed,
+      });
+      result[action] = allowed;
       return result;
     }, {} as Record<RmaPermissionActionCode, boolean>);
   }

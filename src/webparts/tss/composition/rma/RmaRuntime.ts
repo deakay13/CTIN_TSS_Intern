@@ -53,6 +53,7 @@ import { SharePointRmaAttachmentRepository } from "@features/rma/repositories/sh
 import { SharePointRmaCaseRepository } from "@features/rma/repositories/sharepoint/SharePointRmaCaseRepository";
 import { SharePointRmaEventRepository } from "@features/rma/repositories/sharepoint/SharePointRmaEventRepository";
 import { RmaCaseService } from "@features/rma/services/RmaCaseService";
+import { RmaBulkCreateService } from "@features/rma/services/RmaBulkCreateService";
 import { RmaPostCommitEffects } from "@features/rma/services/RmaPostCommitEffects";
 import { RmaReplacementCoordinator } from "@features/rma/services/RmaReplacementCoordinator";
 import { RmaWorkflowService } from "@features/rma/services/RmaWorkflowService";
@@ -323,6 +324,7 @@ export const createRmaRuntime = (
 
   const effects = new RmaPostCommitEffects(tickets, notifications, recipients, employees);
   const caseService = new RmaCaseService(cases, events, tickets, mdm, authorization, employees, effects);
+  const bulkCreateService = new RmaBulkCreateService(caseService);
   const replacementCoordinator = new RmaReplacementCoordinator(cases, events, mdm, authorization, tickets, effects);
   const workflowService = new RmaWorkflowService(
     cases,
@@ -345,7 +347,7 @@ export const createRmaRuntime = (
   return {
     actor: { email, displayName, employeeId: isSharePointLive ? undefined : 1 },
     cases, events, attachments, tickets, mdm, authorization, communication,
-    accessService, caseService, workflowService, replacementCoordinator,
+    accessService, caseService, bulkCreateService, workflowService, replacementCoordinator,
     subscribeMdmChanges: mdmChanges.subscribe,
     getOperationWarnings: (rmaCaseId) => effects.getWarnings(rmaCaseId),
   };

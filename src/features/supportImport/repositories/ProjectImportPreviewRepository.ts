@@ -1,12 +1,16 @@
 import { SPHttpClient } from "@microsoft/sp-http";
-import { ENV_TSS_PROJECTS_LIST_TITLE } from "@config/EnvConfig";
-import type { IProjectImportProject } from "../models/IProjectImportComparison";
+import { ENV_TSS_PROJECTS_LIST_TITLE, ENV_TSS_PROJECT_POS_LIST_TITLE, ENV_TSS_PROJECT_PO_DEVICES_LIST_TITLE } from "@config/EnvConfig";
+import type { IProjectImportProject, IProjectImportProjectPo } from "../models/IProjectImportComparison";
+import type { IProjectPoDeviceAssignment } from "../models/IProjectPoImport";
 
 export interface IProjectImportPreviewRepository {
   getProjects(): Promise<IProjectImportProject[]>;
+  getProjectPos?(): Promise<IProjectImportProjectPo[]>;
+  getProjectPoAssignments?(): Promise<IProjectPoDeviceAssignment[]>;
 }
 
 interface IProjectSharePointRow {
+  Id?: unknown;
   ProjectCode?: unknown;
   ProjectName?: unknown;
   CustomerId?: { Id?: unknown; CustomerCode?: unknown };
@@ -35,7 +39,7 @@ export class ProjectImportPreviewRepository implements IProjectImportPreviewRepo
   public async getProjects(): Promise<IProjectImportProject[]> {
     const listTitle = (ENV_TSS_PROJECTS_LIST_TITLE || "TSS_Projects").replace(/'/g, "''");
     const select = [
-      "ProjectCode", "ProjectName",
+      "Id", "ProjectCode", "ProjectName",
       "CustomerId/Id", "CustomerId/CustomerCode",
       "POId/Id", "POId/POCode",
       "ServiceStartDate", "ServiceEndDate", "CustomerWarning",
@@ -57,6 +61,7 @@ export class ProjectImportPreviewRepository implements IProjectImportPreviewRepo
     }
 
     return rows.map(row => ({
+      id: Number(row.Id) || undefined,
       projectCode: this.text(row.ProjectCode),
       projectName: this.text(row.ProjectName),
       customer: this.text(row.CustomerId?.CustomerCode),
@@ -66,6 +71,49 @@ export class ProjectImportPreviewRepository implements IProjectImportPreviewRepo
       customerWarning: this.text(row.CustomerWarning),
       deviceIds: this.lookupIds(row.DeviceId),
     }));
+  }
+
+  public async getProjectPos(): Promise<IProjectImportProjectPo[]> {
+    const list = (ENV_TSS_PROJECT_POS_LIST_TITLE || "TSS_ProjectPOs").replace(/'/g, "''");
+    const rows = await this.getRows<Record<string, any>>(`${this.siteUrl.replace(/\/$/, "")}/_api/web/lists/getbytitle('${list}')/items?$select=Id,ProjectId/Id,POCode,ServiceStartDate,ServiceEndDate,Status&$expand=ProjectId&$top=500`, "PO dự án");
+    return rows.map(row => ({ id: Number(row.Id), projectId: Number(row.ProjectId?.Id), poCode: this.text(row.POCode), serviceStartDate: this.text(row.ServiceStartDate), serviceEndDate: this.text(row.ServiceEndDate), isActive: row.Status !== "Inactive" }));
+  }
+
+  public async getProjectPoAssignments(): Promise<IProjectPoDeviceAssignment[]> {
+    const list = (ENV_TSS_PROJECT_PO_DEVICES_LIST_TITLE || "TSS_ProjectPODevices").replace(/'/g, "''");
+    const [projectPos, rows] = await Promise.all([
+      this.getProjectPos(),
+      this.getRows<Record<string, any>>(`${this.siteUrl.replace(/\/$/, "")}/_api/web/lists/getbytitle('${list}')/items?$select=Id,ProjectId/Id,ProjectPOId/Id,DeviceId/Id,IsActive,SupportStartAt,SupportEndAt,ProjectPODeviceKey&$expand=ProjectId,ProjectPOId,DeviceId&$top=500`, "quan hệ PO và thiết bị"),
+    ]);
+    const projectPoById = new Map(projectPos.map(projectPo => [projectPo.id, projectPo]));
+    return rows.map(row => {
+      const projectPoId = Number(row.ProjectPOId?.Id);
+      const projectPo = projectPoById.get(projectPoId);
+      return {
+        id: Number(row.Id),
+        projectId: Number(row.ProjectId?.Id),
+        projectPoId: projectPoId || undefined,
+        supportStartAt: this.text(row.SupportStartAt),
+        supportEndAt: this.text(row.SupportEndAt),
+        key: this.text(row.ProjectPODeviceKey),
+        poCode: this.text(projectPo?.poCode),
+        deviceId: Number(row.DeviceId?.Id),
+        isActive: row.IsActive !== false,
+      };
+    });
+  }
+
+  private async getRows<T>(initialUrl: string, label: string): Promise<T[]> {
+    const rows: T[] = [];
+    let url: string | undefined = initialUrl;
+    while (url) {
+      const response = await this.spHttpClient.get(url, SPHttpClient.configurations.v1);
+      if (!response.ok) throw new Error(`Không thể đọc ${label}. Mã lỗi ${response.status}. ${await response.text()}`.trim());
+      const body = await response.json() as { value?: T[]; "@odata.nextLink"?: string; d?: { results?: T[]; __next?: string } };
+      rows.push(...(body.value || body.d?.results || []));
+      url = body["@odata.nextLink"] || body.d?.__next;
+    }
+    return rows;
   }
 
   private lookupIds(value: IProjectSharePointRow["DeviceId"]): number[] {

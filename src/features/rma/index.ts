@@ -16,6 +16,7 @@ export * from "./components/RmaListPageContent";
 export * from "./components/RmaStatusBar";
 export * from "./pages/RmaRoutePage";
 export * from "./services/RmaCaseService";
+export * from "./services/RmaBulkCreateService";
 export * from "./services/RmaReplacementCoordinator";
 export * from "./services/RmaWorkflowService";
 export * from "./viewmodels/useRmaCreateVM";

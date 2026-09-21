@@ -276,6 +276,19 @@ implements IAuthorizedTicketQueryGateway {
 
     this.logDataQualityIssues("queue", mapped.failures);
     const hasNextPage = Boolean(result.nextLink);
+    // Intentionally always on while validating Ticket data-scope behavior in the deployed web part.
+    // eslint-disable-next-line no-console
+    console.log("[TKT_DATA_SCOPE_CHECK]", JSON.stringify({
+      stage: "queue-result",
+      actorEmail,
+      effectiveScope: scope,
+      authorizationFilter,
+      businessFilter,
+      appliedFilter: filter,
+      sharePointItemCount: result.items.length,
+      renderedItemCount: enrichedItems.length,
+      tickets: enrichedItems.map((item) => ({ id: item.id, code: item.ticketCode })),
+    }, null, 2));
     ticketDiagnosticInfo("[TKT_QUERY_PERFORMANCE]", JSON.stringify({
       durationMs: Date.now() - startedAt,
       projection: "queue",
@@ -391,6 +404,17 @@ implements IAuthorizedTicketQueryGateway {
     if (!actor.email.trim()) return undefined;
     const runtime = await this.access.getRuntimeAccess(actor.email);
     const decision = runtime.snapshot.decisions[TICKET_PERMISSION_ACTION_CODES.read];
+    // Intentionally bypasses ticketDiagnostics so this authorization evidence needs no debug flag.
+    // eslint-disable-next-line no-console
+    console.log("[TKT_DATA_SCOPE_CHECK]", JSON.stringify({
+      stage: "authorization-decision",
+      actorEmail: actor.email,
+      action: TICKET_PERMISSION_ACTION_CODES.read,
+      allowed: decision?.allowed === true,
+      decision: decision?.decision,
+      issues: decision?.issues || [],
+      effectiveScope: decision?.effectiveScope,
+    }, null, 2));
     return decision?.allowed && decision.issues.length === 0 ? decision.effectiveScope : undefined;
   }
 
@@ -633,8 +657,8 @@ implements IAuthorizedTicketQueryGateway {
    * codes), a literal `Region eq '<code>'` OData filter silently matches
    * nothing once the Customers list stores Vietnamese labels. This loads
    * every active customer's region once and matches client-side with
-   * normalizeRegionCode, treating a customer tagged nationwide ("Toàn quốc")
-   * as visible to any single-region scope.
+   * normalizeRegionCode. Region authorization remains strict after
+   * normalization, so a nationwide customer does not match North/Central/South.
    */
   private async resolveRegionCustomerIds(regionKeys: readonly string[]): Promise<readonly number[]> {
     const scopedRegions = new Set(regionKeys.map(normalizeRegionCode).filter(Boolean));
@@ -646,7 +670,7 @@ implements IAuthorizedTicketQueryGateway {
     return rows
       .filter((row) => {
         const region = normalizeRegionCode(typeof row.Region === "string" ? row.Region : undefined);
-        return region === "NATIONWIDE" || region === "ALL" || scopedRegions.has(region);
+        return scopedRegions.has(region);
       })
       .map((row) => Number(row.Id))
       .filter((id) => Number.isInteger(id) && id > 0);
@@ -707,11 +731,11 @@ implements IAuthorizedTicketQueryGateway {
       TICKET_FIELDS.ticketType, TICKET_FIELDS.serialNumber, TICKET_FIELDS.scopeResolutionState, TICKET_FIELDS.customerCode,
       TICKET_FIELDS.projectCode, TICKET_FIELDS.customerLookupId, TICKET_FIELDS.projectLookupId,
       TICKET_FIELDS.assignedTeamLookupId, TICKET_FIELDS.severityLookupId,
-      `${TICKET_FIELDS.customerLookup}/Id`, `${TICKET_FIELDS.customerLookup}/CustomerCode`,
-      `${TICKET_FIELDS.projectLookup}/Id`, `${TICKET_FIELDS.projectLookup}/ProjectCode`,
-      `${TICKET_FIELDS.assignedTeamLookup}/Id`, `${TICKET_FIELDS.assignedTeamLookup}/TeamCode`,
-      `${TICKET_FIELDS.severityLookup}/Id`, `${TICKET_FIELDS.severityLookup}/SeverityCode`, `${TICKET_FIELDS.severityLookup}/Level`,
-      `${TICKET_FIELDS.primaryAssignee}/Id`, `${TICKET_FIELDS.primaryAssignee}/EMail`, `${TICKET_FIELDS.primaryAssignee}/Title`,
+      `${TICKET_FIELDS.customerLookup}/CustomerCode`,
+      `${TICKET_FIELDS.projectLookup}/ProjectCode`,
+      `${TICKET_FIELDS.assignedTeamLookup}/TeamCode`,
+      `${TICKET_FIELDS.severityLookup}/SeverityCode`, `${TICKET_FIELDS.severityLookup}/Level`,
+      `${TICKET_FIELDS.primaryAssignee}/EMail`, `${TICKET_FIELDS.primaryAssignee}/Title`,
       "Author/EMail", TICKET_FIELDS.createdAt, TICKET_FIELDS.modifiedAt, TICKET_FIELDS.slaSnapshotJson,
     ];
   }

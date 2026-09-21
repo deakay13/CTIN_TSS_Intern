@@ -115,6 +115,44 @@ const PAGE_ANIMATION_STYLE = `
   outline: 2px solid #107c41 !important;
   outline-offset: 2px;
 }
+.tss-import-sticky-footer {
+  position: sticky;
+  bottom: 0;
+  z-index: 50;
+  background: rgba(255, 255, 255, 0.96);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+  border-top: 1px solid #e2e8f0;
+  box-shadow: 0 -4px 12px rgba(15, 23, 42, 0.08);
+  padding: 14px 20px;
+  display: flex;
+  align-items: center;
+  justifyContent: space-between;
+  gap: 16px;
+  margin-top: 20px;
+  margin-left: -20px;
+  margin-right: -20px;
+  margin-bottom: -20px;
+  border-bottom-left-radius: 8px;
+  border-bottom-right-radius: 8px;
+}
+@media (max-width: 1024px) and (min-width: 769px) {
+  .tss-import-sticky-footer {
+    padding: 14px 18px;
+    gap: 14px;
+  }
+}
+@media (max-width: 768px) {
+  .tss-import-sticky-footer {
+    flex-direction: column;
+    align-items: stretch;
+    padding: 12px 16px;
+    margin-left: -16px;
+    margin-right: -16px;
+    margin-bottom: -16px;
+    gap: 12px;
+  }
+}
 @media (prefers-reduced-motion: reduce) {
   .tss-import-tab-content { animation: none !important; }
   .tss-import-card { animation: none !important; }
@@ -185,7 +223,7 @@ const ColumnMappingGrid: React.FC<{ mapping: { field: string; label: string; mat
   <div
     style={{
       display: "grid",
-      gridTemplateColumns: isMobile ? "1fr" : "repeat(3, 1fr)",
+      gridTemplateColumns: isMobile ? "1fr" : "repeat(auto-fit, minmax(240px, 1fr))",
       gap: 8,
     }}
   >
@@ -202,16 +240,52 @@ const ColumnMappingGrid: React.FC<{ mapping: { field: string; label: string; mat
           border: `1px solid ${m.matchedHeader ? "#edebe9" : "#f7e08a"}`,
           background: m.matchedHeader ? "#fcfcfc" : "#fff9e6",
           transition: "all 0.15s ease",
+          minWidth: 0,
         }}
       >
-        <span style={{ fontSize: 13, fontWeight: 500, color: "#323130" }}>{m.label}</span>
+        <span
+          style={{
+            fontSize: 13,
+            fontWeight: 500,
+            color: "#323130",
+            overflow: "hidden",
+            textOverflow: "ellipsis",
+            whiteSpace: "nowrap",
+            minWidth: 0,
+          }}
+          title={m.label}
+        >
+          {m.label}
+        </span>
         {m.matchedHeader ? (
-          <span style={{ fontSize: 12, color: "#107c41", fontWeight: 600, display: "flex", alignItems: "center", gap: 4, whiteSpace: "nowrap" }}>
+          <span
+            style={{
+              fontSize: 12,
+              color: "#107c41",
+              fontWeight: 600,
+              display: "flex",
+              alignItems: "center",
+              gap: 4,
+              whiteSpace: "nowrap",
+              flexShrink: 0,
+            }}
+          >
             <Icon iconName="CheckMark" style={{ fontSize: 11, fontWeight: "bold" }} />
             {m.matchedHeader}
           </span>
         ) : (
-          <span style={{ fontSize: 12, color: "#8a6d00", fontWeight: 600, display: "flex", alignItems: "center", gap: 4, whiteSpace: "nowrap" }}>
+          <span
+            style={{
+              fontSize: 12,
+              color: "#8a6d00",
+              fontWeight: 600,
+              display: "flex",
+              alignItems: "center",
+              gap: 4,
+              whiteSpace: "nowrap",
+              flexShrink: 0,
+            }}
+          >
             <Icon iconName="Warning" style={{ fontSize: 11 }} />
             Không tìm thấy
           </span>
@@ -230,6 +304,13 @@ const ProjectDataImportPage: React.FC<IProjectDataImportPageProps> = ({ dependen
   const fileInputRef = React.useRef<HTMLInputElement | null>(null);
   const [isDragging, setIsDragging] = React.useState(false);
   const [isMappingCollapsed, setIsMappingCollapsed] = React.useState(false);
+
+  React.useEffect(() => {
+    if (vm.columnMapping.length > 0) {
+      const allMatched = vm.columnMapping.every((m) => !!m.matchedHeader);
+      setIsMappingCollapsed(allMatched);
+    }
+  }, [vm.columnMapping]);
   const [isDownloadingTemplate, setIsDownloadingTemplate] = React.useState(false);
 
   const [activeTab, setActiveTab] = React.useState("import");
@@ -282,10 +363,16 @@ const ProjectDataImportPage: React.FC<IProjectDataImportPageProps> = ({ dependen
   const getImportButtonLabel = (): string => {
     if (vm.isWorking) return "Đang xử lý...";
     if (vm.isCheckingExisting) return "Đang đối soát dữ liệu...";
-    const count = vm.importPlan?.eligibleRecords.length || 0;
-    if (count === 0) return "Chưa có nhóm dữ liệu đủ điều kiện nhập";
-    const suffix = eligibleNewDeviceCount > 0 ? ` (${eligibleNewDeviceCount.toLocaleString("vi-VN")} thiết bị mới)` : "";
-    return `Nhập ${count.toLocaleString("vi-VN")} dòng đủ điều kiện${suffix}`;
+    if (vm.importPlan) {
+      const count = vm.importPlan.eligibleRecords.length;
+      if (count === 0) return "Chưa có nhóm dữ liệu đủ điều kiện nhập";
+      const suffix = eligibleNewDeviceCount > 0 ? ` (${eligibleNewDeviceCount.toLocaleString("vi-VN")} thiết bị mới)` : "";
+      return `Nhập ${count.toLocaleString("vi-VN")} dòng đủ điều kiện${suffix}`;
+    }
+    if (vm.blockingDeviceIssueCount > 0 && vm.reviewRowCount > 0) {
+      return `Chưa thể nhập (${vm.reviewRowCount.toLocaleString("vi-VN")} dòng cần xử lý)`;
+    }
+    return `Xác nhận nhập (${validRowCount.toLocaleString("vi-VN")} dòng)`;
   };
 
   const downloadTemplate = async (): Promise<void> => {
@@ -682,8 +769,8 @@ const ProjectDataImportPage: React.FC<IProjectDataImportPageProps> = ({ dependen
                   <span
                     style={{
                       fontSize: 12,
-                      color: "#107c41",
-                      backgroundColor: "#e7f4ea",
+                      color: matchedColumnCount === vm.columnMapping.length ? "#107c41" : "#8a6d00",
+                      backgroundColor: matchedColumnCount === vm.columnMapping.length ? "#e7f4ea" : "#fff4ce",
                       borderRadius: 10,
                       padding: "1px 8px",
                       fontWeight: 600,
@@ -791,16 +878,74 @@ const ProjectDataImportPage: React.FC<IProjectDataImportPageProps> = ({ dependen
 
               {vm.isReady && <ProjectImportComparisonTable rows={vm.comparisonRows} heldRows={vm.importPlan?.heldRows} />}
 
-              <div style={{ display: "flex", flexDirection: isMobile ? "column" : "row", justifyContent: "flex-end", marginTop: 20 }}>
-                <ActionButton
-                  variant="full"
-                  iconName="CloudImportExport"
-                  label={getImportButtonLabel()}
-                  disabled={!vm.canStartImport}
-                  className={isMobile ? "tss-import-full-action" : undefined}
-                  loading={vm.isWorking}
-                  onClick={() => setConfirmImport(true)}
-                />
+              <div
+                className="tss-import-sticky-footer"
+                role="region"
+                aria-label="Thao tác nhập dữ liệu"
+              >
+                <div style={{ display: "flex", alignItems: "center", gap: 10, flexWrap: "wrap" }}>
+                  {vm.importPlan ? (
+                    <>
+                      <div style={{ display: "flex", alignItems: "center", gap: 6 }}>
+                        <Icon iconName="Completed" style={{ color: "#107c41", fontSize: 16 }} />
+                        <span style={{ fontSize: 13, color: "#323130" }}>
+                          Đủ điều kiện:{" "}
+                          <strong style={{ color: "#107c41" }}>
+                            {vm.importPlan.eligibleRecords.length.toLocaleString("vi-VN")} dòng
+                          </strong>
+                          {eligibleNewDeviceCount > 0 && (
+                            <span style={{ color: "#605e5c", fontSize: 12 }}>
+                              {" "}({eligibleNewDeviceCount.toLocaleString("vi-VN")} thiết bị mới)
+                            </span>
+                          )}
+                        </span>
+                      </div>
+                      {vm.importPlan.heldRows.length > 0 && (
+                        <div
+                          style={{
+                            display: "flex",
+                            alignItems: "center",
+                            gap: 4,
+                            fontSize: 12,
+                            color: "#8a6d00",
+                            backgroundColor: "#fff4ce",
+                            padding: "2px 8px",
+                            borderRadius: 10,
+                            fontWeight: 600,
+                          }}
+                        >
+                          <Icon iconName="Warning" style={{ fontSize: 11 }} />
+                          Tạm giữ: {vm.importPlan.heldRows.length.toLocaleString("vi-VN")} dòng
+                        </div>
+                      )}
+                    </>
+                  ) : (
+                    <div style={{ display: "flex", alignItems: "center", gap: 6 }}>
+                      <Icon iconName="Info" style={{ color: "#0078d4", fontSize: 14 }} />
+                      <span style={{ fontSize: 13, color: "#605e5c" }}>
+                        Tổng hợp lệ: <strong>{validRowCount.toLocaleString("vi-VN")} dòng</strong>
+                      </span>
+                    </div>
+                  )}
+                </div>
+
+                <div style={{ display: "flex", alignItems: "center", gap: 8, justifyContent: isMobile ? "stretch" : "flex-end" }}>
+                  <ActionButton
+                    variant="full"
+                    iconName="CloudImportExport"
+                    label={getImportButtonLabel()}
+                    disabled={
+                      !vm.canStartImport ||
+                      vm.isCheckingExisting ||
+                      (vm.importPlan
+                        ? vm.importPlan.eligibleRecords.length === 0
+                        : (validRowCount === 0 || vm.blockingDeviceIssueCount > 0))
+                    }
+                    className={isMobile ? "tss-import-full-action" : undefined}
+                    loading={vm.isWorking}
+                    onClick={() => setConfirmImport(true)}
+                  />
+                </div>
               </div>
             </section>
           )}
@@ -870,7 +1015,7 @@ const ProjectDataImportPage: React.FC<IProjectDataImportPageProps> = ({ dependen
               </div>}>
               <p>Nhập {(vm.importPlan?.eligibleRecords.length || 0).toLocaleString("vi-VN")} dòng đủ điều kiện thuộc {(vm.importPlan?.eligibleProjectCount || 0).toLocaleString("vi-VN")} dự án từ tập tin <strong>{vm.file?.name}</strong>?</p>
               {!!vm.importPlan?.heldRows.length && <p>Tạm giữ {vm.importPlan.heldRows.length.toLocaleString("vi-VN")} dòng thuộc {vm.importPlan.heldProjectCount.toLocaleString("vi-VN")} dự án để xử lý sau. Phần này chưa được gửi nhập.</p>}
-              <p>Trong số dòng đủ điều kiện, chỉ {eligibleNewDeviceCount.toLocaleString("vi-VN")} thiết bị đang mới sẽ được tạo; phần còn lại đã có trên hệ thống, hệ thống chỉ đối soát, bổ sung ô trống và liên kết dự án cho các dòng đó. Giá trị đã có được giữ nguyên khi khác tập tin.</p>
+              <p>Trong số dòng đủ điều kiện, chỉ {eligibleNewDeviceCount.toLocaleString("vi-VN")} thiết bị đang mới sẽ được tạo; phần còn lại được đối soát, bổ sung ô trống và liên kết dự án. Có PO: ngày hỗ trợ không trống trong Excel cập nhật đúng liên kết PO–thiết bị. Không có PO: lưu từng khoảng hỗ trợ lịch sử riêng, nhập lại cùng khoảng không tạo trùng. Không ghi đè ngày hỗ trợ toàn cục của thiết bị.</p>
             </Modal>
         </>
       )}

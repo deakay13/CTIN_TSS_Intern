@@ -5,6 +5,10 @@ import { prepareProjectDeviceSource, shouldIgnoreProjectDeviceSerial, type IPrep
 import { ProjectDeviceAuditRepository, type IProjectDeviceAuditRepository } from "../repositories/ProjectDeviceAuditRepository";
 import { buildProjectImportPreview, findProjectGroupConflicts } from "./ProjectImportComparison";
 import { PROJECT_IMPORT_UNKNOWN_VENDOR_CODE } from "../constants";
+import { ProjectPoImportRepository, type IProjectPoImportRepository } from "../repositories/ProjectPoImportRepository";
+import { ProjectPoDeviceImportRepository, type IProjectPoDeviceImportRepository } from "../repositories/ProjectPoDeviceImportRepository";
+import { groupProjectPoRows, validateProjectPoGroup } from "./ProjectPoImportPolicy";
+import { projectDeviceSupportPeriodKey, type IProjectDeviceSupportPeriodInput } from "./ProjectDeviceSupportPeriodPolicy";
 
 export interface IProjectDataImportFailure {
   sourceRow: number;
@@ -16,6 +20,12 @@ export interface IProjectDataImportResult {
   failedRows: IProjectDataImportFailure[];
   conflicts: Array<IProjectImportConflict & { sourceRow: number }>;
   skippedRows: number;
+  projectPosCreated: number;
+  projectPosUpdated: number;
+  assignmentsCreated: number;
+  assignmentsUpdated?: number;
+  assignmentsSkipped: number;
+  unassignedRows: number;
 }
 
 type ProjectDataImportStage = "validation" | "customer" | "vendor" | "po" | "device" | "project";
@@ -24,7 +34,6 @@ interface IResolvedRow {
   sourceRow: number;
   record: IParsedProjectRecord;
   customerId: number;
-  poId?: number;
   deviceId?: number;
   isNewDevice: boolean;
   isProjectOnly: boolean;
@@ -35,15 +44,31 @@ const DEFAULT_IMPORT_CONCURRENCY = 3;
 export class ProjectDataImportService {
   private readonly repository: IProjectDataImportRepository;
   private readonly deviceReader: IProjectDeviceAuditRepository;
+  private readonly projectPoRepository: IProjectPoImportRepository;
+  private readonly projectPoDeviceRepository: IProjectPoDeviceImportRepository;
 
   public constructor(
     spHttpClient: SPHttpClient,
     siteUrl: string,
     repository?: IProjectDataImportRepository,
     deviceReader?: IProjectDeviceAuditRepository,
+    projectPoRepository?: IProjectPoImportRepository,
+    projectPoDeviceRepository?: IProjectPoDeviceImportRepository,
   ) {
     this.repository = repository || new ProjectDataImportRepository(spHttpClient, siteUrl);
     this.deviceReader = deviceReader || new ProjectDeviceAuditRepository(spHttpClient, siteUrl);
+    // The adapter keeps older isolated service tests usable; production SPHttpClient always takes
+    // the normalized repositories. It can be removed when all external callers inject the new ports.
+    const canReadSharePoint = typeof (spHttpClient as unknown as { get?: unknown }).get === "function";
+    this.projectPoRepository = projectPoRepository || (canReadSharePoint
+      ? new ProjectPoImportRepository(spHttpClient, siteUrl)
+      : { findOrCreate: async input => {
+        const resolved = await this.repository.findOrCreateProjectPo(input.poCode);
+        return { ...resolved, updated: false };
+      } });
+    this.projectPoDeviceRepository = projectPoDeviceRepository || (canReadSharePoint
+      ? new ProjectPoDeviceImportRepository(spHttpClient, siteUrl)
+      : { getAssignments: async () => [], ensureAssignment: async () => ({ created: false }) });
   }
 
   public async importData(
@@ -54,6 +79,11 @@ export class ProjectDataImportService {
     const failedRows: IProjectDataImportFailure[] = [];
     const conflicts: Array<IProjectImportConflict & { sourceRow: number }> = [];
     let importedRows = 0;
+    let projectPosCreated = 0;
+    let projectPosUpdated = 0;
+    let assignmentsCreated = 0;
+    let assignmentsUpdated = 0;
+    let assignmentsSkipped = 0;
 
     onProgress("Đang kiểm tra tính nhất quán của dữ liệu thiết bị...", 2);
 
@@ -69,6 +99,7 @@ export class ProjectDataImportService {
     const devices = needsSupplierRead ? await this.deviceReader.getAllDevices() : [];
     const preview = buildProjectImportPreview(deviceRecords, devices, []);
     const projectConflicts = findProjectGroupConflicts([...projectOnlyRecords, ...deviceRecords]);
+    const projectPoIssues = groupProjectPoRows([...projectOnlyRecords, ...deviceRecords]).flatMap(validateProjectPoGroup);
     const importableRecords = [...projectOnlyRecords, ...deviceRecords];
 
     // Check parser basic validation errors
@@ -78,7 +109,7 @@ export class ProjectDataImportService {
 
     // If any row is marked invalid by the preview logic (which includes duplicate keys, project field conflicts, missing names)
     // or has basic parser errors, reject the whole batch to prevent dirty writes.
-    const hasPreviewErrors = preview.some(r => r.status === "invalid") || projectConflicts.size > 0;
+    const hasPreviewErrors = preview.some(r => r.status === "invalid") || projectConflicts.size > 0 || projectPoIssues.length > 0;
 
     if (hasParserErrors || hasPreviewErrors || hasMissingProjectCode) {
       throw new Error("Không thể nhập dữ liệu vì danh sách được chọn chứa dòng lỗi hoặc mâu thuẫn dữ liệu dự án. Vui lòng kiểm tra lại quá trình phân nhóm hợp lệ.");
@@ -88,8 +119,10 @@ export class ProjectDataImportService {
     const rowsToImport = [...projectOnlyRecords, ...sourcePreparation.records];
     onProgress(`Dữ liệu hợp lệ. Đang xử lý ${rowsToImport.length} dòng...`, 5);
 
-    if (rowsToImport.length === 0) return { importedRows, failedRows, conflicts, skippedRows };
+    const unassignedRows = rowsToImport.filter(row => !row.po.trim()).length;
+    if (rowsToImport.length === 0) return { importedRows, failedRows, conflicts, skippedRows, projectPosCreated, projectPosUpdated, assignmentsCreated, assignmentsSkipped, unassignedRows };
 
+    await this.projectPoDeviceRepository.assertSupportPeriodSchema?.();
     const firstDeviceRecord = sourcePreparation.records[0];
     const unknownVendor = firstDeviceRecord
       ? await this.importStage(firstDeviceRecord.sourceRow || 0, firstDeviceRecord, "vendor", () =>
@@ -108,13 +141,9 @@ export class ProjectDataImportService {
       } else {
         try {
           const customer = await this.importStage(sourceRow, record, "customer", () => this.repository.findOrCreateCustomer(record.customer));
-          const po = record.po ? await this.importStage(sourceRow, record, "po", () => this.repository.findOrCreateProjectPo(record.po)) : undefined;
           if (!record.serialNumber.trim()) {
-            conflicts.push(...[
-              ...customer.conflicts,
-              ...(po ? po.conflicts : []),
-            ].map(conflict => ({ ...conflict, sourceRow })));
-            resolvedRows.push({ sourceRow, record, customerId: customer.id, poId: po?.id, isNewDevice: false, isProjectOnly: true });
+            conflicts.push(...customer.conflicts.map(conflict => ({ ...conflict, sourceRow })));
+            resolvedRows.push({ sourceRow, record, customerId: customer.id, isNewDevice: false, isProjectOnly: true });
           } else {
             const supplierCode = record.supplier.trim();
             const usesUnknownVendor = record.preserveExistingSupplier || !supplierCode || supplierCode.toLocaleUpperCase() === PROJECT_IMPORT_UNKNOWN_VENDOR_CODE;
@@ -129,10 +158,9 @@ export class ProjectDataImportService {
             conflicts.push(...[
               ...customer.conflicts,
               ...(usesUnknownVendor ? [] : vendor.conflicts),
-              ...(po ? po.conflicts : []),
               ...device.conflicts,
             ].map(conflict => ({ ...conflict, sourceRow })));
-            resolvedRows.push({ sourceRow, record, customerId: customer.id, poId: po?.id, deviceId: device.id, isNewDevice: device.created, isProjectOnly: false });
+            resolvedRows.push({ sourceRow, record, customerId: customer.id, deviceId: device.id, isNewDevice: device.created, isProjectOnly: false });
           }
         } catch (error) {
           failedRows.push({ sourceRow, message: error instanceof Error ? error.message : String(error) });
@@ -149,20 +177,45 @@ export class ProjectDataImportService {
     const projectGroups = this.groupByProjectCode(resolvedRows);
     let projectsWritten = 0;
     const writeProjectGroup = async (group: IResolvedRow[]): Promise<void> => {
+      const processedPeriodKeys = new Set<string>();
+      const savePeriod = async (input: IProjectDeviceSupportPeriodInput): Promise<void> => {
+        const key = projectDeviceSupportPeriodKey(input);
+        if (processedPeriodKeys.has(key)) return;
+        const assignment = await this.projectPoDeviceRepository.ensureAssignment(input);
+        processedPeriodKeys.add(key);
+        if (assignment.created) assignmentsCreated++;
+        else if (assignment.updated) assignmentsUpdated++;
+        else assignmentsSkipped++;
+      };
       const representative = group[0];
-      const poIds = Array.from(new Set(
-        group
-          .map(row => row.poId)
-          .filter((poId): poId is number => Number.isInteger(poId) && poId > 0),
-      ));
       const references = {
         customerId: representative.customerId,
         deviceIds: group.map(row => row.deviceId).filter((deviceId): deviceId is number => deviceId !== undefined),
-        ...(poIds.length > 0 ? { poIds } : {}),
       };
       try {
-        const projectConflicts = await this.importStage(representative.sourceRow, representative.record, "project", () => this.repository.upsertProject(representative.record, references));
-        conflicts.push(...projectConflicts.map(conflict => ({ ...conflict, sourceRow: representative.sourceRow })));
+        const project = await this.importStage(representative.sourceRow, representative.record, "project", () => this.repository.upsertProject(representative.record, references));
+        conflicts.push(...project.conflicts.map(conflict => ({ ...conflict, sourceRow: representative.sourceRow })));
+        const poGroups = groupProjectPoRows(group.map(row => row.record));
+        for (const poGroup of poGroups) {
+          const projectPo = await this.importStage(poGroup.sourceRows[0], poGroup.records[0], "po", () => this.projectPoRepository.findOrCreate({
+            projectId: project.id,
+            poCode: poGroup.poCode,
+            serviceStartDate: poGroup.serviceStartDate,
+            serviceEndDate: poGroup.serviceEndDate,
+          }));
+          conflicts.push(...projectPo.conflicts.map(conflict => ({ entity: "PO dự án", ...conflict, sourceRow: poGroup.sourceRows[0] })));
+          if (projectPo.created) projectPosCreated++;
+          else if (projectPo.updated) projectPosUpdated++;
+          const poRows = group.filter(row => row.record.po.trim().toLocaleLowerCase() === poGroup.poCode.toLocaleLowerCase());
+          for (const row of poRows) {
+            if (row.deviceId !== undefined) {
+              await savePeriod({ projectId: project.id, projectPoId: projectPo.id, deviceId: row.deviceId, supportStartAt: row.record.startDateSup, supportEndAt: row.record.endDateSup });
+            }
+          }
+        }
+        for (const row of group.filter(item => !item.record.po.trim() && item.deviceId !== undefined)) {
+          await savePeriod({ projectId: project.id, deviceId: row.deviceId!, supportStartAt: row.record.startDateSup, supportEndAt: row.record.endDateSup });
+        }
         const newDeviceRowCount = group.filter(row => row.isNewDevice).length;
         const projectOnlyRowCount = group.filter(row => row.isProjectOnly).length;
         importedRows += newDeviceRowCount + projectOnlyRowCount;
@@ -177,7 +230,7 @@ export class ProjectDataImportService {
 
     await this.runWithConcurrency(projectGroups, concurrency, writeProjectGroup);
 
-    return { importedRows, failedRows, conflicts, skippedRows };
+    return { importedRows, failedRows, conflicts, skippedRows, projectPosCreated, projectPosUpdated, assignmentsCreated, assignmentsUpdated, assignmentsSkipped, unassignedRows };
   }
 
   private groupByProjectCode(rows: readonly IResolvedRow[]): IResolvedRow[][] {

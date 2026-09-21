@@ -41,6 +41,22 @@ describe("SharePointRmaCaseRepository", () => {
     expect(getItems).toHaveBeenCalledTimes(1);
   });
 
+  test("keeps active-device lookup batches small enough for SharePoint query-string limits", async () => {
+    const repository = new SharePointRmaCaseRepository(fakeContext());
+    const getItems = jest.spyOn(repository, "getItems").mockResolvedValue({ items: [], nextLink: undefined });
+
+    await repository.getActiveByDeviceIds(Array.from({ length: 25 }, (_, index) => index + 1));
+
+    expect(getItems).toHaveBeenCalledTimes(3);
+    getItems.mock.calls.forEach(([, options]) => {
+      const filter = options?.filter || "";
+      const keyCount = (filter.match(/ActiveDeviceKey eq/g) || []).length;
+      expect(keyCount).toBeGreaterThan(0);
+      expect(keyCount).toBeLessThanOrEqual(10);
+      expect(filter.length).toBeLessThan(500);
+    });
+  });
+
   test("maps HTTP 412 to the stable concurrency error without exposing the response body", async () => {
     const post = jest.fn().mockResolvedValue({
       ok: false,

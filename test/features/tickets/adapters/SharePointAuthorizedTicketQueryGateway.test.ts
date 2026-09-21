@@ -108,6 +108,26 @@ describe("SharePointAuthorizedTicketQueryGateway", () => {
     expect(gateway.queueSelect()).not.toEqual(expect.arrayContaining(["ScopeStatus"]));
   });
 
+  it("keeps the queue projection compact by not selecting duplicate expanded lookup ids", () => {
+    const effectiveScope = scope(["All"]);
+    const access = { getRuntimeAccess: jest.fn().mockResolvedValue({ snapshot: { decisions: { "ticket.read": { allowed: true, issues: [], effectiveScope } } } }) };
+    const gateway = new SharePointAuthorizedTicketQueryGateway(context, access as any) as any;
+
+    expect(gateway.queueSelect()).toEqual(expect.arrayContaining([
+      TICKET_FIELDS.customerLookupId,
+      TICKET_FIELDS.projectLookupId,
+      TICKET_FIELDS.assignedTeamLookupId,
+      TICKET_FIELDS.severityLookupId,
+    ]));
+    expect(gateway.queueSelect()).not.toEqual(expect.arrayContaining([
+      `${TICKET_FIELDS.customerLookup}/Id`,
+      `${TICKET_FIELDS.projectLookup}/Id`,
+      `${TICKET_FIELDS.assignedTeamLookup}/Id`,
+      `${TICKET_FIELDS.severityLookup}/Id`,
+      `${TICKET_FIELDS.primaryAssignee}/Id`,
+    ]));
+  });
+
   it("loads tickets for Region All without resolving a literal All customer region", async () => {
     const effectiveScope = scope([" All "]);
     const access = {
@@ -155,6 +175,57 @@ describe("SharePointAuthorizedTicketQueryGateway", () => {
       TICKET_FIELDS.workaround,
       TICKET_FIELDS.resolution,
     ]));
+  });
+
+  it("always logs the ticket.read decision and applied data-scope filter as JSON", async () => {
+    const effectiveScope = scope(["North"]);
+    const access = { getRuntimeAccess: jest.fn().mockResolvedValue({ snapshot: { decisions: { "ticket.read": { allowed: true, decision: "granted", issues: [], effectiveScope } } } }) };
+    const gateway = new SharePointAuthorizedTicketQueryGateway(context, access as any);
+    jest.spyOn(gateway as any, "resolveRegionCustomerIds").mockResolvedValue([11]);
+    jest.spyOn(gateway as any, "resolveIds").mockResolvedValue([]);
+    jest.spyOn((gateway as any).teamVisibility, "listActiveTeamIdsForUser").mockResolvedValue([]);
+    jest.spyOn(gateway, "getItems").mockResolvedValue({ items: [], nextLink: undefined } as any);
+    const log = jest.spyOn(console, "log").mockImplementation(() => undefined);
+
+    try {
+      await gateway.listReadablePage(actor, { pageSize: 10 });
+
+      const entries = log.mock.calls
+        .filter(([label]) => label === "[TKT_DATA_SCOPE_CHECK]")
+        .map(([, payload]) => JSON.parse(String(payload)));
+      expect(entries).toEqual(expect.arrayContaining([
+        expect.objectContaining({
+          stage: "authorization-decision",
+          actorEmail: actor.email,
+          action: "ticket.read",
+          allowed: true,
+          effectiveScope,
+        }),
+        expect.objectContaining({
+          stage: "queue-result",
+          actorEmail: actor.email,
+          effectiveScope,
+          sharePointItemCount: 0,
+          renderedItemCount: 0,
+        }),
+      ]));
+      expect(entries.find((entry) => entry.stage === "queue-result")?.authorizationFilter).toContain("CustomerIdId eq 11");
+    } finally {
+      log.mockRestore();
+    }
+  });
+
+  it("resolves a concrete Region scope without including nationwide customers", async () => {
+    const effectiveScope = scope(["North"]);
+    const access = { getRuntimeAccess: jest.fn().mockResolvedValue({ snapshot: { decisions: { "ticket.read": { allowed: true, issues: [], effectiveScope } } } }) };
+    const gateway = new SharePointAuthorizedTicketQueryGateway(context, access as any) as any;
+    jest.spyOn(gateway, "getAllItems").mockResolvedValue([
+      { Id: 1, Region: "Toàn quốc" },
+      { Id: 2, Region: "Miền Bắc" },
+      { Id: 3, Region: "Miền Trung" },
+    ]);
+
+    await expect(gateway.resolveRegionCustomerIds(["North"])).resolves.toEqual([2]);
   });
 
   it("passes SharePoint nextLink through and rejects a repeated continuation", async () => {

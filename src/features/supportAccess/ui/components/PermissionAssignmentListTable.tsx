@@ -12,6 +12,7 @@ import {
   ISearchBoxStyles,
   Spinner,
   SpinnerSize,
+  IButtonStyles,
 } from "@fluentui/react";
 import { DataTable, Column } from "@core/ui";
 import { PermissionAssignment, PrincipalType } from "../../domain/models";
@@ -32,28 +33,43 @@ export interface IPermissionAssignmentListTableProps {
   resolvePrincipalName?: (key: string, type: PrincipalType) => string | undefined;
 }
 
-const getScopePreviewButtonStyles = (height: number) => ({
+const getScopePreviewButtonStyles = (height: number, fullWidth = false): IButtonStyles => ({
   root: {
     height,
     padding: "0 10px",
     fontSize: "12px",
+    fontWeight: "600",
     borderRadius: "4px",
     color: "#005a9e",
     backgroundColor: "#ffffff",
     borderColor: "#0078d4",
     boxShadow: "0 1px 2px rgba(0, 120, 212, 0.18)",
-    selectors: {
-      ":hover": {
-        color: "#ffffff",
-        backgroundColor: "#0078d4",
-        borderColor: "#0078d4",
-        boxShadow: "0 2px 5px rgba(0, 120, 212, 0.3)",
-      },
-      ":focus-visible": {
-        outline: "2px solid #005a9e",
-        outlineOffset: "2px",
-      },
-    },
+    transition: "all 0.15s ease-in-out",
+    ...(fullWidth ? { width: "100%", justifyContent: "center" } : {}),
+  },
+  icon: {
+    color: "#0078d4",
+  },
+  rootHovered: {
+    color: "#005a9e !important",
+    backgroundColor: "#eff6ff !important",
+    borderColor: "#0078d4 !important",
+    boxShadow: "0 2px 5px rgba(0, 120, 212, 0.25)",
+  },
+  iconHovered: {
+    color: "#005a9e !important",
+  },
+  rootPressed: {
+    backgroundColor: "#dbeafe !important",
+    borderColor: "#004578 !important",
+    color: "#004578 !important",
+  },
+  iconPressed: {
+    color: "#004578 !important",
+  },
+  rootFocused: {
+    outline: "2px solid #005a9e",
+    outlineOffset: "2px",
   },
 });
 
@@ -339,18 +355,43 @@ export const PermissionAssignmentListTable: React.FC<IPermissionAssignmentListTa
                 height: "30px",
                 padding: "0 10px",
                 fontSize: "12px",
+                fontWeight: 600,
                 color: "#0078d4",
+                backgroundColor: "#f0f7ff",
                 borderColor: "#93c5fd",
                 borderRadius: "4px",
                 whiteSpace: "nowrap",
                 minWidth: "auto",
                 flexShrink: 0,
-                selectors: {
-                  ":hover": {
-                    backgroundColor: "#eff6ff",
-                    color: "#1d4ed8",
-                  },
-                },
+                transition: "all 0.15s ease-in-out",
+              },
+              icon: {
+                color: "#0078d4",
+              },
+              rootHovered: {
+                backgroundColor: "#dbeafe !important",
+                borderColor: "#3b82f6 !important",
+                color: "#1d4ed8 !important",
+                boxShadow: "0 2px 4px rgba(37, 99, 235, 0.15)",
+              },
+              iconHovered: {
+                color: "#1d4ed8 !important",
+              },
+              rootPressed: {
+                backgroundColor: "#bfdbfe !important",
+                borderColor: "#2563eb !important",
+                color: "#1e40af !important",
+              },
+              iconPressed: {
+                color: "#1e40af !important",
+              },
+              rootDisabled: {
+                backgroundColor: "#f8fafc !important",
+                borderColor: "#e2e8f0 !important",
+                color: "#94a3b8 !important",
+              },
+              iconDisabled: {
+                color: "#94a3b8 !important",
               },
               label: {
                 whiteSpace: "nowrap",
@@ -367,18 +408,43 @@ export const PermissionAssignmentListTable: React.FC<IPermissionAssignmentListTa
                 height: "30px",
                 padding: "0 10px",
                 fontSize: "12px",
+                fontWeight: 600,
                 color: "#dc2626",
+                backgroundColor: "#fef2f2",
                 borderColor: "#fca5a5",
                 borderRadius: "4px",
                 whiteSpace: "nowrap",
                 minWidth: "auto",
                 flexShrink: 0,
-                selectors: {
-                  ":hover": {
-                    backgroundColor: "#fef2f2",
-                    color: "#991b1b",
-                  },
-                },
+                transition: "all 0.15s ease-in-out",
+              },
+              icon: {
+                color: "#dc2626",
+              },
+              rootHovered: {
+                backgroundColor: "#fee2e2 !important",
+                borderColor: "#ef4444 !important",
+                color: "#b91c1c !important",
+                boxShadow: "0 2px 4px rgba(220, 38, 38, 0.15)",
+              },
+              iconHovered: {
+                color: "#b91c1c !important",
+              },
+              rootPressed: {
+                backgroundColor: "#fecaca !important",
+                borderColor: "#dc2626 !important",
+                color: "#991b1b !important",
+              },
+              iconPressed: {
+                color: "#991b1b !important",
+              },
+              rootDisabled: {
+                backgroundColor: "#f8fafc !important",
+                borderColor: "#e2e8f0 !important",
+                color: "#94a3b8 !important",
+              },
+              iconDisabled: {
+                color: "#94a3b8 !important",
               },
               label: {
                 whiteSpace: "nowrap",
@@ -509,7 +575,28 @@ export const PermissionAssignmentListTable: React.FC<IPermissionAssignmentListTa
           iconProps={{ iconName: "Filter" }}
           ariaLabel={isMobileFilterOpen ? "Đóng bộ lọc phân quyền" : "Mở bộ lọc phân quyền"}
           onClick={() => setIsMobileFilterOpen((current) => !current)}
-          styles={{ root: { height: 44, borderRadius: 8 } }}
+          styles={{
+            root: {
+              height: 44,
+              borderRadius: "8px",
+              fontWeight: 600,
+              color: "#0078d4",
+              borderColor: "#93c5fd",
+              backgroundColor: "#f0f7ff",
+              transition: "all 0.15s ease-in-out",
+            },
+            icon: {
+              color: "#0078d4",
+            },
+            rootHovered: {
+              backgroundColor: "#dbeafe !important",
+              borderColor: "#3b82f6 !important",
+              color: "#1d4ed8 !important",
+            },
+            iconHovered: {
+              color: "#1d4ed8 !important",
+            },
+          }}
         />
       )}
 
@@ -521,7 +608,38 @@ export const PermissionAssignmentListTable: React.FC<IPermissionAssignmentListTa
             text="Xóa bộ lọc"
             iconProps={{ iconName: "ClearFilter" }}
             onClick={clearFilters}
-            styles={{ root: { height: isMobile ? 44 : 36, borderRadius: 8, fontSize: 13 } }}
+            styles={{
+              root: {
+                height: isMobile ? 44 : 36,
+                borderRadius: "8px",
+                fontSize: "13px",
+                fontWeight: 600,
+                color: "#475569",
+                borderColor: "#cbd5e1",
+                backgroundColor: "#ffffff",
+                transition: "all 0.15s ease-in-out",
+              },
+              icon: {
+                color: "#64748b",
+              },
+              rootHovered: {
+                backgroundColor: "#f1f5f9 !important",
+                borderColor: "#94a3b8 !important",
+                color: "#0f172a !important",
+                boxShadow: "0 2px 4px rgba(15, 23, 42, 0.08)",
+              },
+              iconHovered: {
+                color: "#0f172a !important",
+              },
+              rootPressed: {
+                backgroundColor: "#e2e8f0 !important",
+                borderColor: "#64748b !important",
+                color: "#0f172a !important",
+              },
+              iconPressed: {
+                color: "#0f172a !important",
+              },
+            }}
           />
         )}
         {onOpenPermissionPreview && (
@@ -541,13 +659,27 @@ export const PermissionAssignmentListTable: React.FC<IPermissionAssignmentListTa
                 backgroundColor: "#eff6ff",
                 whiteSpace: "nowrap",
                 boxShadow: "0 1px 2px 0 rgba(0, 120, 212, 0.08)",
-                selectors: {
-                  ":hover": {
-                    backgroundColor: "#dbeafe",
-                    borderColor: "#93c5fd",
-                    color: "#1d4ed8",
-                  },
-                },
+                transition: "all 0.15s ease-in-out",
+              },
+              icon: {
+                color: "#0078d4",
+              },
+              rootHovered: {
+                backgroundColor: "#dbeafe !important",
+                borderColor: "#60a5fa !important",
+                color: "#005a9e !important",
+                boxShadow: "0 2px 5px rgba(0, 120, 212, 0.18)",
+              },
+              iconHovered: {
+                color: "#005a9e !important",
+              },
+              rootPressed: {
+                backgroundColor: "#bfdbfe !important",
+                borderColor: "#3b82f6 !important",
+                color: "#004578 !important",
+              },
+              iconPressed: {
+                color: "#004578 !important",
               },
             }}
           />
@@ -569,13 +701,27 @@ export const PermissionAssignmentListTable: React.FC<IPermissionAssignmentListTa
                 backgroundColor: "#ffffff",
                 whiteSpace: "nowrap",
                 boxShadow: "0 1px 2px 0 rgba(15, 23, 42, 0.04)",
-                selectors: {
-                  ":hover": {
-                    backgroundColor: "#f8fafc",
-                    borderColor: "#94a3b8",
-                    color: "#0f172a",
-                  },
-                },
+                transition: "all 0.15s ease-in-out",
+              },
+              icon: {
+                color: "#475569",
+              },
+              rootHovered: {
+                backgroundColor: "#eff6ff !important",
+                borderColor: "#0078d4 !important",
+                color: "#0078d4 !important",
+                boxShadow: "0 2px 5px rgba(0, 120, 212, 0.14)",
+              },
+              iconHovered: {
+                color: "#0078d4 !important",
+              },
+              rootPressed: {
+                backgroundColor: "#dbeafe !important",
+                borderColor: "#005a9e !important",
+                color: "#005a9e !important",
+              },
+              iconPressed: {
+                color: "#005a9e !important",
               },
             }}
           />
@@ -617,7 +763,43 @@ export const PermissionAssignmentListTable: React.FC<IPermissionAssignmentListTa
       <Text style={{ fontSize: "13px", color: "#64748b", textAlign: "center" }}>
         Hãy thử từ khóa khác hoặc xóa bớt điều kiện lọc.
       </Text>
-      <DefaultButton text="Xóa bộ lọc" iconProps={{ iconName: "ClearFilter" }} onClick={clearFilters} />
+      <DefaultButton
+        text="Xóa bộ lọc"
+        iconProps={{ iconName: "ClearFilter" }}
+        onClick={clearFilters}
+        styles={{
+          root: {
+            height: "36px",
+            borderRadius: "8px",
+            fontSize: "13px",
+            fontWeight: 600,
+            color: "#475569",
+            borderColor: "#cbd5e1",
+            backgroundColor: "#ffffff",
+            transition: "all 0.15s ease-in-out",
+          },
+          icon: {
+            color: "#64748b",
+          },
+          rootHovered: {
+            backgroundColor: "#f1f5f9 !important",
+            borderColor: "#94a3b8 !important",
+            color: "#0f172a !important",
+            boxShadow: "0 2px 4px rgba(15, 23, 42, 0.08)",
+          },
+          iconHovered: {
+            color: "#0f172a !important",
+          },
+          rootPressed: {
+            backgroundColor: "#e2e8f0 !important",
+            borderColor: "#64748b !important",
+            color: "#0f172a !important",
+          },
+          iconPressed: {
+            color: "#0f172a !important",
+          },
+        }}
+      />
     </Stack>
   );
 
@@ -699,7 +881,7 @@ export const PermissionAssignmentListTable: React.FC<IPermissionAssignmentListTa
                   iconProps={{ iconName: "Filter" }}
                   ariaLabel={`Xem phễu lọc cho ${item.principalKey}`}
                   onClick={() => onViewScope(item)}
-                  styles={{ root: { ...getScopePreviewButtonStyles(44).root, width: "100%", justifyContent: "center" } }}
+                  styles={getScopePreviewButtonStyles(44, true)}
                 />
                 <Stack horizontal tokens={{ childrenGap: 8 }}>
                   <DefaultButton
@@ -717,6 +899,34 @@ export const PermissionAssignmentListTable: React.FC<IPermissionAssignmentListTa
                         backgroundColor: "#f0f7ff",
                         borderColor: "#93c5fd",
                         borderRadius: "6px",
+                        transition: "all 0.15s ease-in-out",
+                      },
+                      icon: {
+                        color: "#0078d4",
+                      },
+                      rootHovered: {
+                        backgroundColor: "#dbeafe !important",
+                        borderColor: "#3b82f6 !important",
+                        color: "#1d4ed8 !important",
+                      },
+                      iconHovered: {
+                        color: "#1d4ed8 !important",
+                      },
+                      rootPressed: {
+                        backgroundColor: "#bfdbfe !important",
+                        borderColor: "#2563eb !important",
+                        color: "#1e40af !important",
+                      },
+                      iconPressed: {
+                        color: "#1e40af !important",
+                      },
+                      rootDisabled: {
+                        backgroundColor: "#f8fafc !important",
+                        borderColor: "#e2e8f0 !important",
+                        color: "#94a3b8 !important",
+                      },
+                      iconDisabled: {
+                        color: "#94a3b8 !important",
                       },
                     }}
                   />
@@ -735,6 +945,34 @@ export const PermissionAssignmentListTable: React.FC<IPermissionAssignmentListTa
                         backgroundColor: "#fef2f2",
                         borderColor: "#fca5a5",
                         borderRadius: "6px",
+                        transition: "all 0.15s ease-in-out",
+                      },
+                      icon: {
+                        color: "#dc2626",
+                      },
+                      rootHovered: {
+                        backgroundColor: "#fee2e2 !important",
+                        borderColor: "#ef4444 !important",
+                        color: "#b91c1c !important",
+                      },
+                      iconHovered: {
+                        color: "#b91c1c !important",
+                      },
+                      rootPressed: {
+                        backgroundColor: "#fecaca !important",
+                        borderColor: "#dc2626 !important",
+                        color: "#991b1b !important",
+                      },
+                      iconPressed: {
+                        color: "#991b1b !important",
+                      },
+                      rootDisabled: {
+                        backgroundColor: "#f8fafc !important",
+                        borderColor: "#e2e8f0 !important",
+                        color: "#94a3b8 !important",
+                      },
+                      iconDisabled: {
+                        color: "#94a3b8 !important",
                       },
                     }}
                   />

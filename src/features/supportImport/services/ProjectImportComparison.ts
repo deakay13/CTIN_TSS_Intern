@@ -2,6 +2,7 @@ import type {
   IProjectImportComparisonRow,
   IProjectImportFieldComparison,
   IProjectImportProject,
+  IProjectImportProjectPo,
   ProjectImportComparisonStatus,
 } from "../models/IProjectImportComparison";
 import type { IProjectDeviceAuditSharePointItem } from "../repositories/ProjectDeviceAuditRepository";
@@ -10,6 +11,9 @@ import { prepareProjectDeviceSource } from "./ProjectDeviceSourcePolicy";
 import { isValidProjectUpdatedDate, normalizeProjectUpdatedDate } from "./ProjectUpdatedDate";
 import { formatImportValue, formatSourceRows } from "./ProjectImportMessages";
 import { PROJECT_IMPORT_UNKNOWN_VENDOR_CODE } from "../constants";
+import { groupProjectPoRows, validateProjectPoGroup } from "./ProjectPoImportPolicy";
+import type { IProjectPoDeviceAssignment } from "../models/IProjectPoImport";
+import { normalizeProjectSharePointDate } from "./ProjectSharePointDate";
 
 export type ProjectRecordField = keyof Omit<IParsedProjectRecord, "sourceRow">;
 
@@ -22,49 +26,76 @@ const FIELD_LABELS: Record<ProjectRecordField, string> = {
 };
 
 const RECORD_FIELDS = Object.keys(FIELD_LABELS) as ProjectRecordField[];
-const PROJECT_FIELDS: readonly ProjectRecordField[] = ["projectName", "customer", "startDate", "endDate", "customerWarning"];
+// Service dates belong to ProjectPO. Different POs in one project may legitimately have different dates.
+const PROJECT_FIELDS: readonly ProjectRecordField[] = ["projectName", "customer", "customerWarning"];
 const DEVICE_FIELDS: readonly ProjectRecordField[] = ["deviceName", "partNumber", "supplier", "startDateSup", "endDateSup"];
 
 export function buildProjectImportPreview(
   records: readonly IParsedProjectRecord[],
   devices: readonly IProjectDeviceAuditSharePointItem[],
   projects: readonly IProjectImportProject[],
+  projectPos: readonly IProjectImportProjectPo[] = [],
+  assignments: readonly IProjectPoDeviceAssignment[] = [],
 ): IProjectImportComparisonRow[] {
   const sourcePreparation = prepareProjectDeviceSource(records, devices);
   const preparedRecords = sourcePreparation.records;
   const sourceMessages = sourceIssueMessagesByRow(sourcePreparation.issues);
   const devicesBySerial = groupBy(devices, device => repositoryKey(device.serialNumber));
   const projectsByCode = groupBy(projects, project => repositoryKey(project.projectCode));
-  const sourceByKey = groupBy(preparedRecords, liveRecordKey);
-  const duplicateMessages = new Map<string, string>();
-  sourceByKey.forEach((group, key) => {
-    if (group.length > 1) duplicateMessages.set(key,
-      `Dự án ${group[0].projectCode || "Trống"}, serial ${group[0].serialNumber || "Trống"} bị trùng trong Excel tại ${formatSourceRows(group.map(row => row.sourceRow || 0))}. Hãy kiểm tra và chỉ giữ một dòng cho mỗi cặp mã dự án và số serial.`);
-  });
+  const posByProject = groupBy(projectPos.filter(item => item.isActive), item => `${item.projectId}|${repositoryKey(item.poCode)}`);
+  const periodsByDevice = groupBy(assignments.filter(item => item.isActive), item => `${item.projectId}|${item.deviceId}`);
   const projectConflicts = findProjectGroupConflicts(preparedRecords);
+  const projectPoIssues = groupProjectPoRows(preparedRecords).flatMap(validateProjectPoGroup);
+  const projectPoMessages = new Map<string, string[]>();
+  projectPoIssues.forEach(issue => {
+    const key = repositoryKey(issue.projectCode);
+    const messages = projectPoMessages.get(key) || [];
+    messages.push(`Xung đột ngày của PO: ${issue.message}`);
+    projectPoMessages.set(key, messages);
+  });
 
   return preparedRecords.map((record, index) => {
     const messages: string[] = [...(sourceMessages.get(record.sourceRow || 0) || [])];
-    const key = liveRecordKey(record);
     const matchingDevices = devicesBySerial.get(repositoryKey(record.serialNumber)) || [];
     const matchingProjects = projectsByCode.get(repositoryKey(record.projectCode)) || [];
     const device = matchingDevices[0];
     const project = matchingProjects[0];
+    const matchingProjectPo = project && record.po.trim()
+      ? posByProject.get(`${project.id}|${repositoryKey(record.po)}`)?.[0]
+      : undefined;
+    const activeDeviceAssignments = device && project
+      ? periodsByDevice.get(`${project.id}|${device.id}`) || []
+      : [];
+    const period = activeDeviceAssignments.find(item => record.po.trim()
+      ? Boolean(matchingProjectPo && item.projectPoId === matchingProjectPo.id)
+      : !item.projectPoId && normalizeProjectSharePointDate(item.supportStartAt || "") === normalizeProjectSharePointDate(record.startDateSup)
+        && normalizeProjectSharePointDate(item.supportEndAt || "") === normalizeProjectSharePointDate(record.endDateSup));
+    const sameAssignment = Boolean(period);
 
     const location = `Excel, ${formatSourceRows([record.sourceRow || 0])}, dự án ${record.projectCode || "Trống"}`;
     if (!record.projectName.trim()) messages.push(`${location}: Tên dự án đang trống. Vui lòng bổ sung tên dự án.`);
     if (!isValidProjectUpdatedDate(record.updatedDate)) messages.push(`${location}: Ngày cập nhật “${formatImportValue(record.updatedDate, "date")}” không hợp lệ. Nhập ngày có thực theo định dạng dd/MM/yyyy hoặc để trống nếu chưa có thông tin.`);
-    const duplicateMessage = duplicateMessages.get(key);
-    if (duplicateMessage) messages.push(duplicateMessage);
+    // Repeated rows are idempotent; source policy still rejects conflicting values.
     if (matchingDevices.length > 1) messages.push(`Serial ${record.serialNumber} khớp ${matchingDevices.length} thiết bị trên SharePoint (ID: ${matchingDevices.slice(0, 5).map(item => item.id).join(", ")}${matchingDevices.length > 5 ? ", …" : ""}). Hãy kiểm tra các bản ghi trùng trên SharePoint trước khi nhập.`);
     if (matchingProjects.length > 1) messages.push(`Mã dự án ${record.projectCode} khớp ${matchingProjects.length} dự án trên SharePoint. Hãy kiểm tra các bản ghi cùng mã trên SharePoint trước khi nhập.`);
     messages.push(...(projectConflicts.get(repositoryKey(record.projectCode)) || []));
+    messages.push(...(projectPoMessages.get(repositoryKey(record.projectCode)) || []));
 
     const currentValues = liveCurrentValues(device, project);
+    currentValues.startDate = matchingProjectPo?.serviceStartDate || "";
+    currentValues.endDate = matchingProjectPo?.serviceEndDate || "";
+    currentValues.startDateSup = period?.supportStartAt || "";
+    currentValues.endDateSup = period?.supportEndAt || "";
     const details = RECORD_FIELDS.map(field => field === "supplier" && record.preserveExistingSupplier
       ? { field, label: FIELD_LABELS[field], previous: currentValues[field], incoming: record[field], changed: false,
         resultLabel: "Excel có nhiều nhà cung cấp — giữ nhà cung cấp hiện có trên SharePoint" }
-      : liveFieldComparison(field, record[field], currentValues[field]));
+      : liveFieldComparison(field, record[field], currentValues[field])).map(detail => detail.field !== "po" ? detail : ({
+        ...detail,
+        resultLabel: !record.po.trim() ? (period ? "Khoảng hỗ trợ đã tồn tại" : "Thêm khoảng hỗ trợ lịch sử không có PO")
+          : !matchingProjectPo ? "Tạo PO trong Dự án"
+          : sameAssignment ? "Khớp dữ liệu"
+          : "Gắn thiết bị vào PO",
+      }));
     const hasConflict = [...PROJECT_FIELDS, ...DEVICE_FIELDS].some(field => {
       if (field === "deviceName" || field === "partNumber" || field === "startDateSup" || field === "endDateSup") return false;
       if (field === "supplier" && record.preserveExistingSupplier) return false;
@@ -77,7 +108,9 @@ export function buildProjectImportPreview(
       if (field === "supplier" && record.preserveExistingSupplier) return false;
       const previous = clean(currentValues[field]);
       const incoming = clean(record[field]);
-      return Boolean(!previous && incoming)
+      const overwritesSupportDate = (field === "startDateSup" || field === "endDateSup")
+        && Boolean(previous && incoming && !sameLiveValue(field, previous, incoming));
+      return overwritesSupportDate || Boolean(!previous && incoming)
         || (field === "supplier" && Boolean(device) && (!previous || (isUnknownVendor(previous) && incoming && !isUnknownVendor(incoming))));
     });
     const hasProjectLink = Boolean(device && project && project.deviceIds.indexOf(device.id) >= 0);
@@ -86,11 +119,17 @@ export function buildProjectImportPreview(
     if (messages.length > 0) status = "invalid";
     else if (hasConflict) status = "conflict";
     else if (!device) status = "new";
-    else if (!hasProjectLink) status = "link";
+    else if (!hasProjectLink || !period) status = "link";
     else if (hasFill) status = "fill";
     else status = "unchanged";
 
-    return comparisonRow(record, index, status, details, messages);
+    return {
+      ...comparisonRow(record, index, status, details, messages),
+      ...(matchingProjectPo ? { projectPoId: matchingProjectPo.id } : {}),
+      poAssignment: sameAssignment ? "assigned" : "unassigned",
+      poServiceStartDate: record.startDate,
+      poServiceEndDate: record.endDate,
+    };
   });
 }
 
@@ -134,6 +173,7 @@ function liveFieldComparison(field: ProjectRecordField, incomingValue: string, p
   else if (previous && !incoming) resultLabel = "Excel trống — giữ dữ liệu SharePoint";
   else if (!changed) resultLabel = "Khớp dữ liệu";
   else if (!previous) resultLabel = "Bổ sung ô trống";
+  else if (field === "startDateSup" || field === "endDateSup") resultLabel = "Khác dữ liệu — cập nhật SharePoint theo Excel";
   else resultLabel = "Khác dữ liệu — giữ giá trị SharePoint";
   return {
     field,
@@ -156,8 +196,10 @@ function comparisonRow(
     id: `${recordKey(record) || "row"}:${record.sourceRow || index + 1}:${index}`,
     sourceRow: record.sourceRow || 0,
     projectCode: clean(record.projectCode),
+    poCode: clean(record.po),
     serialNumber: clean(record.serialNumber),
     deviceName: clean(record.deviceName),
+    supplier: clean(record.supplier),
     updatedDate: normalizeProjectUpdatedDate(record.updatedDate),
     status,
     details,
@@ -240,10 +282,6 @@ function recordKey(record: IParsedProjectRecord): string {
   return `${normalizeKey(record.projectCode)}\u0000${normalizeKey(record.serialNumber)}`;
 }
 
-function liveRecordKey(record: IParsedProjectRecord): string {
-  return `${repositoryKey(record.projectCode)}\u0000${repositoryKey(record.serialNumber)}`;
-}
-
 function sameLiveValue(field: ProjectRecordField, left: string, right: string): boolean {
   return liveComparableValue(field, left) === liveComparableValue(field, right);
 }
@@ -256,7 +294,7 @@ function liveComparableValue(field: ProjectRecordField, value: string): string {
 }
 
 function datePart(value: string): string {
-  return /^(\d{4}-\d{2}-\d{2})/.exec(value)?.[1] || value;
+  return normalizeProjectSharePointDate(value);
 }
 
 function isPersistedField(field: ProjectRecordField): boolean {

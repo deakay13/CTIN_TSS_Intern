@@ -5,6 +5,8 @@ import { PROJECT_IMPORT_UNKNOWN_VENDOR_CODE } from "../constants";
 import { prepareProjectDeviceSource, shouldIgnoreProjectDeviceSerial } from "./ProjectDeviceSourcePolicy";
 import { findProjectFieldConflicts, formatProjectFieldConflictMessage, type ProjectRecordField } from "./ProjectImportComparison";
 import type { IProjectImportProject } from "../models/IProjectImportComparison";
+import type { IProjectPoDeviceAssignment } from "../models/IProjectPoImport";
+import type { IProjectImportProjectPo } from "../models/IProjectImportComparison";
 import type {
   IProjectDeviceAuditRepository,
   IProjectDeviceAuditSharePointItem,
@@ -12,6 +14,8 @@ import type {
 
 export interface IProjectAuditProjectRepository {
   getProjects(): Promise<IProjectImportProject[]>;
+  getProjectPoAssignments?(): Promise<IProjectPoDeviceAssignment[]>;
+  getProjectPos?(): Promise<IProjectImportProjectPo[]>;
 }
 
 export type ProjectDeviceAuditIssueCode =
@@ -24,6 +28,7 @@ export type ProjectDeviceAuditIssueCode =
   | "SHAREPOINT_ONLY"
   | "SHAREPOINT_MISSING_SERIAL"
   | "SHAREPOINT_MISSING_VALUE"
+  | "SHAREPOINT_VALUE_OVERWRITE"
   | "SHAREPOINT_DUPLICATE_SERIAL"
   | "SHAREPOINT_DUPLICATE_PROJECT"
   | "VALUE_MISMATCH";
@@ -95,8 +100,6 @@ const AUDIT_FIELDS: readonly IAuditField[] = [
   { key: "DeviceName", label: "Tên thiết bị", required: false, excelValues: group => group.records.map(record => record.deviceName), sharePointValue: item => item.deviceName },
   { key: "PartNumber", label: "Mã linh kiện", required: false, excelValues: group => group.records.map(record => record.partNumber), sharePointValue: item => item.partNumber },
   { key: "VendorId", label: "Nhà cung cấp", required: false, excelValues: group => group.records.map(record => record.supplier), sharePointValue: item => item.vendorCode },
-  { key: "SupportStartAt", label: "Ngày bắt đầu hỗ trợ", required: false, kind: "date", excelValues: group => group.records.map(record => record.startDateSup), sharePointValue: item => item.supportStartAt },
-  { key: "SupportEndAt", label: "Ngày kết thúc hỗ trợ", required: false, kind: "date", excelValues: group => group.records.map(record => record.endDateSup), sharePointValue: item => item.supportEndAt },
 ];
 
 export class ProjectDeviceAuditService {
@@ -108,16 +111,19 @@ export class ProjectDeviceAuditService {
   ) {}
 
   public async audit(records: readonly IParsedProjectRecord[]): Promise<IProjectDeviceAuditResult> {
-    const [allDevices, projects] = await Promise.all([
+    const [allDevices, projects, assignments, pos] = await Promise.all([
       this.repository.getAllDevices(),
       this.projectRepository ? this.projectRepository.getProjects() : Promise.resolve<IProjectImportProject[]>([]),
+      this.projectRepository?.getProjectPoAssignments?.() || Promise.resolve<IProjectPoDeviceAssignment[]>([]),
+      this.projectRepository?.getProjectPos?.() || Promise.resolve<IProjectImportProjectPo[]>([]),
     ]);
     const devices = allDevices.filter(device => !shouldIgnoreProjectDeviceSerial(device.serialNumber));
     const sourcePreparation = prepareProjectDeviceSource(records, devices);
     const preservedSupplierSerials = new Set(sourcePreparation.records
       .filter(record => record.preserveExistingSupplier).map(record => this.normalizeText(record.serialNumber)));
     const issues: IProjectDeviceAuditIssue[] = [];
-    sourcePreparation.issues.filter(issue => issue.field === "VendorId").forEach(issue => {
+    sourcePreparation.issues.filter(issue => issue.field === "VendorId"
+      || issue.field === "SupportStartAt" || issue.field === "SupportEndAt").forEach(issue => {
       issues.push(this.issue({
         code: issue.code,
         serialNumber: issue.serialNumber,
@@ -219,7 +225,7 @@ export class ProjectDeviceAuditService {
       });
     }
 
-    let matchedDeviceCount = 0;
+    const matchedSerials = new Set<string>();
     const sourceSerials = new Set(Array.from(groups.values()).map(group => group.serialKey));
     const projectCountBySerial = new Map<string, number>();
     groups.forEach(group => projectCountBySerial.set(group.serialKey, (projectCountBySerial.get(group.serialKey) || 0) + 1));
@@ -230,20 +236,6 @@ export class ProjectDeviceAuditService {
       const expectedByField = new Map<string, string>();
       const conflictedFields = new Set<string>();
       const isSharedAcrossProjects = (projectCountBySerial.get(group.serialKey) || 0) > 1;
-
-      if (group.records.length > 1) {
-        issues.push(this.issue({
-          code: "EXCEL_CONFLICT",
-          serialNumber: group.serialNumber,
-          sharePointId: sharePointItem?.id,
-          sourceRows: group.sourceRows,
-          field: "ProjectSerial",
-          fieldLabel: "Số serial trong cùng dự án",
-          excelValue: group.serialNumber,
-          sharePointValue: "",
-          message: `Dự án ${group.records[0].projectCode || "Trống"}, serial ${group.serialNumber} bị trùng tại ${formatSourceRows(group.sourceRows)}. Vui lòng kiểm tra và chỉ giữ một dòng cho mỗi cặp mã dự án và số serial.`,
-        }));
-      }
 
       AUDIT_FIELDS.forEach(field => {
         if (field.key === "VendorId" && preservedSupplierSerials.has(group.serialKey)) {
@@ -332,8 +324,9 @@ export class ProjectDeviceAuditService {
           }));
         } else if (this.shouldReportValueMismatch(field.key, isSharedAcrossProjects)
           && this.normalize(actual, field.kind) !== this.normalize(expected, field.kind)) {
+          const overwritesFromExcel = field.key === "SupportStartAt" || field.key === "SupportEndAt";
           issues.push(this.issue({
-            code: "VALUE_MISMATCH",
+            code: overwritesFromExcel ? "SHAREPOINT_VALUE_OVERWRITE" : "VALUE_MISMATCH",
             serialNumber: group.serialNumber,
             sharePointId: sharePointItem.id,
             sourceRows: group.sourceRows,
@@ -342,12 +335,38 @@ export class ProjectDeviceAuditService {
             excelValue: expected,
             sharePointValue: actual,
             suggestedValue: expected,
-            message: `Serial ${group.serialNumber}, SharePoint ID ${sharePointItem.id}: ${field.label} khác dữ liệu. SharePoint: “${formatImportValue(actual, field.kind)}”; Excel: “${formatImportValue(expected, field.kind)}” (${formatSourceRows(group.sourceRows)}). Khi nhập, giữ giá trị SharePoint.`,
+            message: `Serial ${group.serialNumber}, SharePoint ID ${sharePointItem.id}: ${field.label} khác dữ liệu. SharePoint: “${formatImportValue(actual, field.kind)}”; Excel: “${formatImportValue(expected, field.kind)}” (${formatSourceRows(group.sourceRows)}). Khi nhập, ${overwritesFromExcel ? "cập nhật SharePoint theo Excel" : "giữ giá trị SharePoint"}.`,
           }));
         }
       });
 
-      if (issues.length === issueCountBefore) matchedDeviceCount++;
+      if (issues.length === issueCountBefore) matchedSerials.add(group.serialKey);
+    });
+
+    const auditProjectsByCode = new Map(projects.map(project => [this.normalizeText(project.projectCode), project]));
+    const auditPosByCode = new Map(pos.map(po => [`${po.projectId}|${this.normalizeText(po.poCode)}`, po]));
+    const periodIdentity = (projectId: number | undefined, deviceId: number | undefined, poId: number | undefined, start: string, end: string): string =>
+      poId ? `${projectId}|${deviceId}|po:${poId}` : `${projectId}|${deviceId}|legacy:${this.normalize(start, "date")}|${this.normalize(end, "date")}`;
+    const auditPeriodsByKey = new Map(assignments.filter(a => a.isActive).map(a =>
+      [periodIdentity(a.projectId, a.deviceId, a.projectPoId, a.supportStartAt || "", a.supportEndAt || ""), a]));
+    sourcePreparation.records.forEach(record => {
+      if (!record.serialNumber.trim()) return;
+      const device = sharePointBySerial.get(this.normalizeText(record.serialNumber));
+      const project = auditProjectsByCode.get(this.normalizeText(record.projectCode));
+      const po = auditPosByCode.get(`${project?.id}|${this.normalizeText(record.po)}`);
+      const period = record.po.trim() && !po ? undefined
+        : auditPeriodsByKey.get(periodIdentity(project?.id, device?.id, po?.id, record.startDateSup, record.endDateSup));
+      const dateFields = [
+        { key: "SupportStartAt", label: "Ngày bắt đầu hỗ trợ", value: record.startDateSup, previous: period?.supportStartAt },
+        { key: "SupportEndAt", label: "Ngày kết thúc hỗ trợ", value: record.endDateSup, previous: period?.supportEndAt },
+      ];
+      dateFields.forEach(field => {
+        if (!field.value || this.normalize(field.value, "date") === this.normalize(field.previous || "", "date")) return;
+        issues.push(this.issue({ code: "SHAREPOINT_VALUE_OVERWRITE", serialNumber: record.serialNumber,
+          sharePointId: period?.id, sourceRows: [record.sourceRow || 0], field: field.key, fieldLabel: field.label,
+          excelValue: field.value, sharePointValue: field.previous || "", suggestedValue: field.value,
+          message: record.po.trim() ? `PO ${record.po}: lưu ngày hỗ trợ trên liên kết PO–thiết bị theo Excel.` : "Thêm khoảng hỗ trợ lịch sử không có PO; giữ nguyên các khoảng đã có." }));
+      });
     });
 
     devices.forEach(item => {
@@ -372,9 +391,10 @@ export class ProjectDeviceAuditService {
     // first-time import (new devices) and every partial file (devices this run doesn't mention).
     // Counting them as "sai lệch" alongside real conflicts trains users to ignore the warning banner.
     const attentionIssues = issues.filter(issue => issue.code !== "SHAREPOINT_DEVICE_MISSING"
-      && issue.code !== "SHAREPOINT_ONLY" && issue.code !== "EXCEL_MISSING_SERIAL");
+      && issue.code !== "SHAREPOINT_ONLY" && issue.code !== "EXCEL_MISSING_SERIAL"
+      && issue.code !== "SHAREPOINT_VALUE_OVERWRITE");
     const attentionKeys = new Set(attentionIssues.map(issueKey));
-    const newDeviceCount = issues.filter(issue => issue.code === "SHAREPOINT_DEVICE_MISSING").length;
+    const newDeviceCount = new Set(issues.filter(issue => issue.code === "SHAREPOINT_DEVICE_MISSING").map(issueKey)).size;
     const sharePointOnlyDeviceCount = issues.filter(issue => issue.code === "SHAREPOINT_ONLY").length;
 
     const sharePointSerials = new Set(devices.map(item => this.normalizeText(item.serialNumber)).filter(Boolean));
@@ -387,7 +407,7 @@ export class ProjectDeviceAuditService {
       excelSerialCount: sourceSerials.size,
       sharePointDeviceCount: devices.length,
       existingSourceRowCount,
-      matchedDeviceCount,
+      matchedDeviceCount: matchedSerials.size,
       affectedDeviceCount: affectedKeys.size,
       newDeviceCount,
       sharePointOnlyDeviceCount,

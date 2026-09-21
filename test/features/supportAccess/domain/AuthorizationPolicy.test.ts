@@ -88,8 +88,13 @@ describe('AuthorizationPolicy & Resource Matcher', () => {
     expect(policy.isResourceAllowed({ id: 2, regionKey: 'Miền Nam' }, scope, 'user@ctin.vn')).toBe(false);
   });
 
-  it('allows a nationwide-tagged resource for any single-region scope', () => {
+  it('denies a nationwide-tagged resource for a different single-region scope', () => {
     const scope = { ...emptyScope(), keyedScopes: { Region: ['Central'] } } as EffectiveDataScopeExpression;
+    expect(policy.isResourceAllowed({ id: 1, regionKey: 'Toàn quốc' }, scope, 'user@ctin.vn')).toBe(false);
+  });
+
+  it('allows a nationwide-tagged resource for an equivalent nationwide Region scope', () => {
+    const scope = { ...emptyScope(), keyedScopes: { Region: ['Nationwide'] } } as EffectiveDataScopeExpression;
     expect(policy.isResourceAllowed({ id: 1, regionKey: 'Toàn quốc' }, scope, 'user@ctin.vn')).toBe(true);
   });
 

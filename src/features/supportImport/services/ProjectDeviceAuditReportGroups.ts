@@ -27,6 +27,7 @@ export function groupProjectDeviceAuditIssues(
       const projectCode = source?.projectCode.trim() || "";
       const serialNumber = (source?.serialNumber || issue.serialNumber).trim();
       const key = JSON.stringify([normalize(projectCode), normalize(serialNumber),
+        normalize(source?.po || ""), source?.startDateSup || "", source?.endDateSup || "",
         projectCode && serialNumber ? "" : `${issue.sharePointId ?? issueIndex}:${sourceRow}`]);
       const group = groups.get(key) || { projectCode: projectCode || "Chưa xác định", serialNumber: serialNumber || "Trống",
         sourceRows: [], issues: new Map<IProjectDeviceAuditIssue, number[]>() };
@@ -49,6 +50,8 @@ export function projectDeviceAuditGroupDetails(
   group: IProjectDeviceAuditReportGroup, sources: ReadonlyMap<number, IParsedProjectRecord>,
 ): string {
   const sections: string[] = [];
+  const source = sources.get(group.sourceRows[0]);
+  if (source) sections.push(`PO: ${source.po || "Không có PO — dữ liệu lịch sử"}\nKhoảng hỗ trợ: ${formatImportValue(source.startDateSup, "date")} – ${formatImportValue(source.endDateSup, "date")}`);
   group.issues.forEach((rows, issue) => {
     if (issue.field === "ProjectSerial") return;
     const field = SOURCE_FIELDS[issue.field];

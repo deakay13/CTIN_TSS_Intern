@@ -221,7 +221,7 @@ describe("createProjectImportPlan – sibling held-row messages", () => {
     // Four distinct messages: the duplicate project+serial pair, part number conflict,
     // support-date conflict, and invalid updated date.
     const match = /Còn (\d+) thông báo lỗi khác/.exec(sibMsg);
-    expect(Number(match?.[1])).toBe(2);
+    expect(Number(match?.[1])).toBe(1);
   });
 
   // -------------------------------------------------------------------------

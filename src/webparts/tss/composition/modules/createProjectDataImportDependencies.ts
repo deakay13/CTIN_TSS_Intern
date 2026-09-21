@@ -9,6 +9,9 @@ import { ProjectDataImportService } from "@features/supportImport/services/Proje
 import { ProjectDeviceAuditService } from "@features/supportImport/services/ProjectDeviceAuditService";
 import { ProjectImportPreviewService } from "@features/supportImport/services/ProjectImportPreviewService";
 import { ProjectImportHistoryService } from "@features/supportImport/services/ProjectImportHistoryService";
+import { ProjectPoImportRepository } from "@features/supportImport/repositories/ProjectPoImportRepository";
+import { ProjectPoDeviceImportRepository } from "@features/supportImport/repositories/ProjectPoDeviceImportRepository";
+import { ENV_TSS_PROJECT_POS_LIST_TITLE, ENV_TSS_PROJECT_PO_DEVICES_LIST_TITLE } from "@config/EnvConfig";
 
 export function createProjectDataImportDependencies(client: SPHttpClient, siteUrl: string): IProjectDataImportDependencies {
   // Both the audit (duplicate-Project-Code check) and the preview need the Project list; each still
@@ -19,6 +22,9 @@ export function createProjectDataImportDependencies(client: SPHttpClient, siteUr
     // Each confirmation re-reads the business data; a prior import's cache cannot become the next run's baseline.
     importService: { importData: (records, onProgress, options) => new ProjectDataImportService(
       client, siteUrl, new ProjectDataImportRepository(client, siteUrl),
+      undefined,
+      new ProjectPoImportRepository(client, siteUrl, ENV_TSS_PROJECT_POS_LIST_TITLE || "TSS_ProjectPOs"),
+      new ProjectPoDeviceImportRepository(client, siteUrl, ENV_TSS_PROJECT_PO_DEVICES_LIST_TITLE || "TSS_ProjectPODevices"),
     ).importData(records, onProgress, options) },
     deviceAuditService: new ProjectDeviceAuditService(
       new ProjectDeviceAuditRepository(client, siteUrl), undefined, projectPreviewRepository,

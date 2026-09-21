@@ -7,8 +7,10 @@ import { SidePanel } from "@core/ui/SidePanel";
 import type { IRmaActor } from "../domain/RmaCommands";
 import type { RmaOutcome } from "../domain/RmaTypes";
 import type { RmaCaseService } from "../services/RmaCaseService";
+import type { RmaBulkCreateService } from "../services/RmaBulkCreateService";
 import type { IRmaBackfillCommand, RmaWorkflowService } from "../services/RmaWorkflowService";
 import { useRmaCreateVM } from "../viewmodels/useRmaCreateVM";
+import { RmaDeviceMultiSelect } from "./RmaDeviceMultiSelect";
 import styles from "../styles/RmaForms.module.scss";
 
 export interface IRmaCreatePanelProps {
@@ -16,6 +18,7 @@ export interface IRmaCreatePanelProps {
   readonly ticketId: number;
   readonly actor: IRmaActor;
   readonly service: Pick<RmaCaseService, "prepareCreate" | "create">;
+  readonly bulkService?: Pick<RmaBulkCreateService, "createMany">;
   readonly workflow?: Pick<RmaWorkflowService, "backfill">;
   readonly canCorrect?: boolean;
   readonly onDismiss: () => void;
@@ -62,10 +65,16 @@ export const RmaCreatePanel: React.FC<IRmaCreatePanelProps> = (props) => {
     ticketId: props.ticketId,
     actor: props.actor,
     service: props.service,
+    bulkService: props.bulkService,
     workflow: props.workflow,
     canCorrect: props.canCorrect,
   });
   const [showCloseConfirm, setShowCloseConfirm] = React.useState(false);
+  const [showAlternativeDevicePicker, setShowAlternativeDevicePicker] = React.useState(false);
+
+  React.useEffect(() => {
+    if (!props.isOpen) setShowAlternativeDevicePicker(false);
+  }, [props.isOpen]);
 
   const requestDismiss = (): void => {
     if (vm.isSubmitting) return;
@@ -77,6 +86,8 @@ export const RmaCreatePanel: React.FC<IRmaCreatePanelProps> = (props) => {
   };
 
   const source = vm.prepared?.source;
+  const ticketDeviceOption = vm.prepared?.deviceOptions.find((item) => item.isTicketDevice);
+  const showDevicePicker = showAlternativeDevicePicker || !ticketDeviceOption?.eligible;
   const targetRank = backfillRank(vm.draft.targetStatus);
 
   const availableBackfillStatusOptions = backfillStatusOptions.filter((option) => {
@@ -120,7 +131,11 @@ export const RmaCreatePanel: React.FC<IRmaCreatePanelProps> = (props) => {
         <ActionButton
           disabled={vm.isSubmitting || vm.state !== "ready" || Boolean(vm.disabledReason)}
           iconName="Repair"
-          label={vm.isSubmitting ? "Đang tạo..." : "Tạo RMA"}
+          label={vm.isSubmitting
+            ? "Đang tạo..."
+            : vm.mode === "multiple"
+              ? `Tạo ${vm.selectedDeviceIds.length} RMA`
+              : vm.selectedDevice?.serialNumber ? `Tạo RMA cho ${vm.selectedDevice.serialNumber}` : "Tạo RMA"}
           loading={vm.isSubmitting}
           onClick={() => void vm.submit()}
           variant="full"
@@ -173,6 +188,11 @@ export const RmaCreatePanel: React.FC<IRmaCreatePanelProps> = (props) => {
             <InlineAlert message={vm.error} type="error" />
           </div>
         )}
+        {vm.mode === "multiple" && vm.isSubmitting && vm.progress && vm.bulkResults.length === 0 && (
+          <div aria-live="polite" className={styles.infoBox} role="status">
+            Đang tạo {vm.progress.completed}/{vm.progress.total} hồ sơ RMA
+          </div>
+        )}
 
         {vm.validationSummary.length > 0 && (
           <div aria-label="Tóm tắt lỗi biểu mẫu" className={styles.validationSummary}>
@@ -185,7 +205,29 @@ export const RmaCreatePanel: React.FC<IRmaCreatePanelProps> = (props) => {
           </div>
         )}
 
-        {vm.state === "success" && vm.successId ? (
+        {vm.mode === "multiple" && vm.bulkResults.length > 0 ? (
+          <div className={styles.formSections}>
+            <section className={styles.formSection}>
+              <div className={styles.sectionHeader}>
+                <h3>{vm.resultState === "partial-success" ? "Đã tạo một phần" : vm.resultState === "success" ? "Đã tạo thành công" : "Chưa tạo được RMA"}</h3>
+                <p>Kết quả được ghi nhận riêng cho từng thiết bị.</p>
+              </div>
+              {vm.progress && <div aria-live="polite" className={styles.infoBox} role="status">Đã xử lý {vm.progress.completed}/{vm.progress.total} hồ sơ RMA</div>}
+              <div className={styles.resultRows}>
+                {vm.bulkResults.map((result: any) => {
+                  const option = vm.prepared?.deviceOptions.find((item: any) => item.device.id === result.deviceId);
+                  return (
+                    <div className={styles.resultRow} key={result.deviceId}>
+                      <div><strong>{option?.device.serialNumber || result.deviceId}</strong><span>{result.kind === "failed" ? result.message : result.rmaCase.code}</span></div>
+                      {result.kind !== "failed" && props.onOpenDetail && <ActionButton iconName="OpenInNewWindow" label="Mở chi tiết" onClick={() => props.onOpenDetail?.(result.rmaCase.id)} size="small" variant="ghost" />}
+                    </div>
+                  );
+                })}
+              </div>
+              {vm.resultState !== "success" && <ActionButton iconName="Refresh" label="Thử lại các thiết bị lỗi" onClick={() => void vm.retryFailed()} variant="full" />}
+            </section>
+          </div>
+        ) : vm.state === "success" && vm.successId ? (
           <div style={{ padding: 20, display: "flex", flexDirection: "column", gap: 12, alignItems: "flex-start" }}>
             <InlineAlert message="Hồ sơ RMA đã được tạo thành công." type="success" />
             {props.onOpenDetail && (
@@ -226,22 +268,55 @@ export const RmaCreatePanel: React.FC<IRmaCreatePanelProps> = (props) => {
               </div>
             </section>
 
+            <section className={styles.formSection}>
+              <div className={styles.sectionHeader}><h3>Cách tạo hồ sơ</h3><p>Chọn tạo một hồ sơ hoặc nhiều hồ sơ RMA độc lập.</p></div>
+              <div aria-label="Cách tạo hồ sơ RMA" className={styles.modeSelector} role="radiogroup">
+                <label><input checked={vm.mode === "single"} name="rma-create-mode" onChange={() => vm.setMode("single")} type="radio" /> Một thiết bị</label>
+                <label><input checked={vm.mode === "multiple"} name="rma-create-mode" onChange={() => vm.setMode("multiple")} type="radio" /> Nhiều thiết bị</label>
+              </div>
+            </section>
+
+            {vm.prepared?.existingTicketRmas.length > 0 && (
+              <section className={styles.formSection}>
+                <div className={styles.sectionHeader}><h3>RMA đã có của Ticket</h3><p>Thông tin tham chiếu để tránh tạo nhầm hồ sơ.</p></div>
+                <div className={styles.existingRmaRows}>
+                  {vm.prepared.existingTicketRmas.map((item: any) => <div className={styles.existingRmaRow} key={item.id}><strong>{item.code}</strong><span>{item.oldSerialSnapshot}</span><span>{item.status}</span></div>)}
+                </div>
+              </section>
+            )}
+
             {/* Section 2: Thiết bị & Phụ trách kỹ thuật */}
             <section className={styles.formSection}>
               <div className={styles.sectionHeader}>
                 <h3>Thiết bị & Đơn vị phụ trách</h3>
                 <p>Chọn thiết bị cần bảo hành và nhân sự kỹ thuật tiếp nhận.</p>
               </div>
-              <div className={styles.formGrid}>
-                <DropdownField
-                  error={vm.fieldErrors.oldDeviceId}
+              {vm.mode === "multiple" ? (
+                <React.Fragment>
+                  <RmaDeviceMultiSelect
+                    deviceOptions={vm.prepared?.deviceOptions || []}
+                    filteredOptions={vm.filteredDeviceOptions}
+                    includeUnavailable={vm.includeUnavailable}
+                    onClear={vm.clearSelectedDevices}
+                    onIncludeUnavailableChange={vm.setIncludeUnavailable}
+                    onOpenExistingRma={props.onOpenDetail}
+                    onSearchChange={vm.setDeviceSearch}
+                    onSelectAll={vm.selectAllFiltered}
+                    onToggle={vm.toggleDevice}
+                    search={vm.deviceSearch}
+                    selectedDeviceIds={vm.selectedDeviceIds}
+                  />
+                  <div className={styles.formGrid}>
+                    <DropdownField error={vm.fieldErrors.ownerId} label="Người phụ trách" onChange={(value) => vm.setField("ownerId", value ? Number(value) : undefined)} options={ownerOptions} placeholder="Chọn người phụ trách" required searchable value={vm.draft.ownerId ? String(vm.draft.ownerId) : ""} />
+                  </div>
+                </React.Fragment>
+              ) : <div className={styles.formGrid}>
+                <div className={styles.ticketDeviceLabel}>Thiết bị của Ticket</div>
+                <CustomTextField
                   label="Thiết bị cũ"
-                  onChange={(value) => vm.selectDevice(value ? Number(value) : undefined)}
-                  options={deviceOptions}
-                  placeholder="Chọn thiết bị cũ"
+                  readOnly
                   required
-                  searchable
-                  value={vm.draft.oldDeviceId ? String(vm.draft.oldDeviceId) : ""}
+                  value={vm.selectedDevice?.code || ticketDeviceOption?.device.code || ""}
                 />
                 <CustomTextField
                   label="Serial cũ"
@@ -249,6 +324,21 @@ export const RmaCreatePanel: React.FC<IRmaCreatePanelProps> = (props) => {
                   required
                   value={vm.selectedDevice?.serialNumber || ""}
                 />
+                <div className={styles.fullWidth}>
+                  <ActionButton iconName="Devices3" label="Chọn thiết bị khác trong dự án" onClick={() => setShowAlternativeDevicePicker(true)} size="small" variant="ghost" />
+                </div>
+                {showDevicePicker && <div className={styles.fullWidth}>
+                  <DropdownField
+                    error={vm.fieldErrors.oldDeviceId}
+                    label="Chọn thiết bị khác"
+                    onChange={(value) => vm.selectDevice(value ? Number(value) : undefined)}
+                    options={deviceOptions}
+                    placeholder="Chọn thiết bị trong dự án"
+                    required
+                    searchable
+                    value={vm.draft.oldDeviceId ? String(vm.draft.oldDeviceId) : ""}
+                  />
+                </div>}
                 <DropdownField
                   error={vm.fieldErrors.ownerId}
                   label="Người phụ trách"
@@ -269,7 +359,7 @@ export const RmaCreatePanel: React.FC<IRmaCreatePanelProps> = (props) => {
                   searchable
                   value={vm.draft.vendorId ? String(vm.draft.vendorId) : ""}
                 />
-              </div>
+              </div>}
             </section>
 
             {/* Section 3: Kế hoạch bảo hành & Thông tin hãng */}
@@ -294,17 +384,17 @@ export const RmaCreatePanel: React.FC<IRmaCreatePanelProps> = (props) => {
                   options={outcomeOptions}
                   value={vm.draft.outcomeType || "Pending"}
                 />
-                <CustomTextField
+                {vm.mode === "single" && <CustomTextField
                   error={vm.fieldErrors.vendorSrNumber}
                   label="Mã SR hãng (không bắt buộc khi nháp)"
                   onChange={(value) => vm.setField("vendorSrNumber", value)}
                   value={vm.draft.vendorSrNumber}
-                />
-                <CustomTextField
+                />}
+                {vm.mode === "single" && <CustomTextField
                   label="Mã RMA hãng (không bắt buộc khi nháp)"
                   onChange={(value) => vm.setField("vendorRmaNumber", value)}
                   value={vm.draft.vendorRmaNumber}
-                />
+                />}
                 <div className={styles.fullWidth}>
                   <CustomTextField
                     label="Ghi chú"
@@ -318,7 +408,7 @@ export const RmaCreatePanel: React.FC<IRmaCreatePanelProps> = (props) => {
             </section>
 
             {/* Section 4: Nhập bù trạng thái (nếu có quyền canBackfill) */}
-            {vm.canBackfill && (
+            {vm.canBackfill && vm.mode === "single" && (
               <section className={styles.formSection}>
                 <div className={styles.sectionHeader}>
                   <h3>Nhập bù quy trình RMA</h3>
@@ -453,6 +543,24 @@ export const RmaCreatePanel: React.FC<IRmaCreatePanelProps> = (props) => {
           setShowCloseConfirm(false);
           props.onDismiss();
         }}
+      />
+      <ConfirmDialog
+        cancelDisabled={vm.isSubmitting}
+        confirmDisabled={vm.isSubmitting}
+        confirmLabel={vm.confirmation ? `Tạo ${vm.confirmation.caseCount} RMA` : "Tạo RMA"}
+        open={Boolean(vm.confirmation)}
+        subText={vm.confirmation ? `Ticket ${vm.confirmation.ticketCode}. Các serial: ${vm.confirmation.serials.join(", ")}. Mỗi thiết bị nhận một mã RMA riêng.` : ""}
+        title={vm.confirmation?.mode === "single" ? "Xác nhận chọn thiết bị khác" : "Xác nhận tạo nhiều hồ sơ RMA"}
+        onCancel={vm.cancelConfirmation}
+        onConfirm={() => void vm.confirmSubmit()}
+      />
+      <ConfirmDialog
+        confirmLabel="Chuyển sang một thiết bị"
+        open={vm.discardSelectionConfirmation}
+        subText="Các thiết bị ngoài lựa chọn đầu tiên sẽ được bỏ khỏi biểu mẫu."
+        title="Bỏ các thiết bị đã chọn thêm?"
+        onCancel={vm.cancelDiscardSelections}
+        onConfirm={vm.confirmDiscardSelections}
       />
     </React.Fragment>
   );

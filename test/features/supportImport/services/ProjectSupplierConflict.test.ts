@@ -24,7 +24,7 @@ const repository = (): jest.Mocked<IProjectDataImportRepository> => ({
   findOrCreateVendor: jest.fn().mockResolvedValue({ id: 35, conflicts: [], created: false }),
   findOrCreateProjectPo: jest.fn().mockResolvedValue({ id: 3, conflicts: [], created: false }),
   findOrCreateDevice: jest.fn().mockResolvedValue({ id: 10, conflicts: [], created: false }),
-  upsertProject: jest.fn().mockResolvedValue([]), getExistingSerialNumbers: jest.fn().mockResolvedValue(new Set()),
+  upsertProject: jest.fn().mockResolvedValue({ id: 9, conflicts: [], created: false }), getExistingSerialNumbers: jest.fn().mockResolvedValue(new Set()),
 });
 
 describe("conflicting Excel suppliers with an existing SharePoint supplier", () => {
@@ -76,8 +76,8 @@ describe("conflicting Excel suppliers with an existing SharePoint supplier", () 
   });
 
   it.each(["deviceName", "partNumber", "startDateSup", "endDateSup"] as const)("blocks conflicting %s within one project", field => {
-    const records = [row({ [field]: field.endsWith("Sup") ? "2026-01-01" : "first" }),
-      row({ sourceRow: 3, supplier: "Sophos", [field]: field.endsWith("Sup") ? "2026-03-01" : "second" })];
+    const records = [row({ po: "PO1", [field]: field.endsWith("Sup") ? "2026-01-01" : "first" }),
+      row({ po: "PO1", sourceRow: 3, supplier: "Sophos", [field]: field.endsWith("Sup") ? "2026-03-01" : "second" })];
     const prepared = prepareProjectDeviceSource(records, [device()]);
     expect(prepared.issues).toHaveLength(1);
     expect(prepared.issues[0].field).not.toBe("VendorId");
@@ -85,11 +85,12 @@ describe("conflicting Excel suppliers with an existing SharePoint supplier", () 
     expect(preview.every(record => record.status === "invalid")).toBe(true);
   });
 
-  it("still blocks duplicate project/serial rows", () => {
+  it("allows repeated project/serial rows while preserving the known supplier", () => {
     const records = [row(), row({ sourceRow: 3, supplier: "Sophos" })];
     const preview = buildProjectImportPreview(records, [device()], []);
-    expect(preview.every(record => record.status === "invalid")).toBe(true);
-    expect(preview[0].messages.join(" ")).toContain("bị trùng trong Excel");
+    expect(preview.map(record => record.status)).toEqual(["link", "link"]);
+    expect(preview.every(record => record.messages.length === 0)).toBe(true);
+    expect(preview.every(record => record.details.find(field => field.field === "supplier")?.changed === false)).toBe(true);
   });
 
   it("imports conflicting suppliers without resolving either Excel vendor", async () => {
@@ -134,8 +135,7 @@ describe("conflicting Excel suppliers with an existing SharePoint supplier", () 
     const repo = new ProjectDataImportRepository({ get, post } as any, "https://example.test");
     const result = await repo.findOrCreateDevice(row({ startDateSup: "2026-01-01" }), { id: 35, unknownId: 35, preserveExisting: true });
     expect(result.conflicts).toEqual([]);
-    expect(post).toHaveBeenCalledTimes(1);
-    expect(JSON.parse(post.mock.calls[0][2].body)).toEqual({ SupportStartAt: "2026-01-01" });
+    expect(post).not.toHaveBeenCalled();
   });
 
   it("does not recreate a device that disappeared after the supplier check", async () => {

@@ -34,7 +34,7 @@ describe("RmaAuthorizationAdapter", () => {
 
     const results = await adapter.evaluateResources("user@ctin.vn", RMA_PERMISSION_ACTION_CODES.read, resources);
 
-    expect(results).toEqual([true, false, true]);
+    expect(results).toEqual([true, false, false]);
     // The whole point of evaluateResources: one RBAC round trip for the
     // batch, not one per resource.
     expect(evaluateActions).toHaveBeenCalledTimes(1);

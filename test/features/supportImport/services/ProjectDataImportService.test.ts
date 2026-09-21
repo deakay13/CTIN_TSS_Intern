@@ -19,12 +19,37 @@ function createRepository(): jest.Mocked<IProjectDataImportRepository> {
     })),
     findOrCreateProjectPo: jest.fn().mockResolvedValue({ id: 3, conflicts: [], created: true }),
     findOrCreateDevice: jest.fn().mockResolvedValue({ id: 4, conflicts: [], created: true }),
-    upsertProject: jest.fn().mockResolvedValue([]),
+    upsertProject: jest.fn().mockResolvedValue({ id: 9, conflicts: [], created: false }),
     getExistingSerialNumbers: jest.fn().mockResolvedValue(new Set<string>()),
   };
 }
 
 describe("ProjectDataImportService", () => {
+  it("preserves separate historical periods and does not move them when a PO is added", async () => {
+    const repository = createRepository();
+    repository.findOrCreateDevice.mockResolvedValue({ id: 4, conflicts: [], created: false });
+    const periods = { getAssignments: jest.fn(), ensureAssignment: jest.fn().mockResolvedValue({ created: true }), assertSupportPeriodSchema: jest.fn().mockResolvedValue(undefined) };
+    const pos = { findOrCreate: jest.fn().mockResolvedValue({ id: 3, conflicts: [], created: true, updated: false }) };
+    const service = new ProjectDataImportService({} as any, "https://example.test", repository, undefined, pos, periods);
+    const base = { ...record(2, "PRJ-01"), po: "", startDateSup: "2022-01-01", endDateSup: "" };
+    await service.importData([base, { ...base, sourceRow: 3, startDateSup: "", endDateSup: "2024-01-01" }], jest.fn());
+    expect(periods.ensureAssignment.mock.calls.map(call => call[0])).toEqual([
+      { projectId: 9, deviceId: 4, supportStartAt: "2022-01-01", supportEndAt: "" },
+      { projectId: 9, deviceId: 4, supportStartAt: "", supportEndAt: "2024-01-01" },
+    ]);
+    expect(pos.findOrCreate).not.toHaveBeenCalled();
+    await service.importData([{ ...base, po: "PO-01" }], jest.fn());
+    expect(periods.ensureAssignment).toHaveBeenLastCalledWith({ projectId: 9, projectPoId: 3, deviceId: 4, supportStartAt: "2022-01-01", supportEndAt: "" });
+  });
+
+  it("refuses all writes while the support-period migration is incomplete", async () => {
+    const repository = createRepository();
+    const periods = { getAssignments: jest.fn(), ensureAssignment: jest.fn(), assertSupportPeriodSchema: jest.fn().mockRejectedValue(new Error("Migration chưa hoàn tất")) };
+    const service = new ProjectDataImportService({} as any, "https://example.test", repository, undefined, undefined, periods);
+    await expect(service.importData([record(2, "PRJ-01")], jest.fn())).rejects.toThrow("Migration");
+    expect(repository.findOrCreateVendor).not.toHaveBeenCalled();
+    expect(repository.upsertProject).not.toHaveBeenCalled();
+  });
   it("imports valid rows in dependency order and returns row outcomes", async () => {
     const repository = createRepository();
     const service = new ProjectDataImportService({} as any, "https://example.test", repository);
@@ -40,13 +65,13 @@ describe("ProjectDataImportService", () => {
       expect.objectContaining({ serialNumber: "SN-2" }),
       { id: 2, unknownId: 35 },
     );
-    expect(repository.upsertProject).toHaveBeenCalledWith(expect.objectContaining({ projectCode: "PRJ-01" }), { customerId: 1, poIds: [3], deviceIds: [4] });
-    expect(result).toEqual({ importedRows: 1, failedRows: [], conflicts: [], skippedRows: 0 });
+    expect(repository.upsertProject).toHaveBeenCalledWith(expect.objectContaining({ projectCode: "PRJ-01" }), { customerId: 1, deviceIds: [4] });
+    expect(result).toEqual(expect.objectContaining({ importedRows: 1, failedRows: [], conflicts: [], skippedRows: 0 }));
     expect(consoleInfo).toHaveBeenCalledWith(expect.stringContaining('"stage":"project"'));
     consoleInfo.mockRestore();
   });
 
-  it("continues after invalid or failing rows", async () => {
+  it("holds the batch before writing when it contains an invalid project row", async () => {
     const repository = createRepository();
     repository.upsertProject.mockRejectedValueOnce(new Error("SharePoint lỗi"));
     const invalid = { ...record(3, ""), projectName: "" };
@@ -54,17 +79,8 @@ describe("ProjectDataImportService", () => {
     const consoleInfo = jest.spyOn(console, "info").mockImplementation(() => undefined);
     const consoleError = jest.spyOn(console, "error").mockImplementation(() => undefined);
 
-    const result = await service.importData([record(2, "PRJ-01"), invalid, record(4, "PRJ-02")], jest.fn());
-
-    expect(repository.upsertProject).toHaveBeenCalledTimes(2);
-    expect(result.importedRows).toBe(1);
-    expect(result.failedRows).toHaveLength(2);
-    expect(result.failedRows).toEqual(expect.arrayContaining([
-      expect.objectContaining({ sourceRow: 2, message: "SharePoint lỗi" }),
-      expect.objectContaining({ sourceRow: 3, message: expect.stringContaining("Tên dự án") }),
-    ]));
-    expect(consoleError).toHaveBeenCalledWith(expect.stringContaining('"stage":"project"'));
-    expect(consoleError).toHaveBeenCalledWith(expect.stringContaining('"sourceRow":2'));
+    await expect(service.importData([record(2, "PRJ-01"), invalid, record(4, "PRJ-02")], jest.fn())).rejects.toThrow("Không thể nhập dữ liệu");
+    expect(repository.upsertProject).not.toHaveBeenCalled();
     consoleInfo.mockRestore();
     consoleError.mockRestore();
   });
@@ -78,7 +94,7 @@ describe("ProjectDataImportService", () => {
 
     expect(repository.findOrCreateProjectPo).not.toHaveBeenCalled();
     expect(repository.upsertProject).toHaveBeenCalledWith(expect.objectContaining({ projectCode: "PRJ-01" }), { customerId: 1, deviceIds: [4] });
-    expect(result).toEqual({ importedRows: 1, failedRows: [], conflicts: [], skippedRows: 0 });
+    expect(result).toEqual(expect.objectContaining({ importedRows: 1, failedRows: [], conflicts: [], skippedRows: 0, unassignedRows: 1 }));
     consoleInfo.mockRestore();
   });
 
@@ -87,12 +103,12 @@ describe("ProjectDataImportService", () => {
     const service = new ProjectDataImportService({} as any, "https://example.test", repository);
     const consoleInfo = jest.spyOn(console, "info").mockImplementation(() => undefined);
 
-    await expect(service.importData([{ ...record(2, "PRJ-01"), supplier: "" }], jest.fn())).resolves.toEqual({
+    await expect(service.importData([{ ...record(2, "PRJ-01"), supplier: "" }], jest.fn())).resolves.toEqual(expect.objectContaining({
       importedRows: 1,
       failedRows: [],
       conflicts: [],
       skippedRows: 0,
-    });
+    }));
 
     expect(repository.findOrCreateVendor).toHaveBeenCalledTimes(1);
     expect(repository.findOrCreateVendor).toHaveBeenCalledWith(PROJECT_IMPORT_UNKNOWN_VENDOR_CODE);
@@ -114,9 +130,9 @@ describe("ProjectDataImportService", () => {
     expect(repository.findOrCreateDevice).not.toHaveBeenCalled();
     expect(repository.upsertProject).toHaveBeenCalledWith(
       expect.objectContaining({ projectCode: "PRJ-LICENSE", serialNumber: "" }),
-      { customerId: 1, poIds: [3], deviceIds: [] },
+      { customerId: 1, deviceIds: [] },
     );
-    expect(result).toEqual({ importedRows: 1, skippedRows: 0, failedRows: [], conflicts: [] });
+    expect(result).toEqual(expect.objectContaining({ importedRows: 1, skippedRows: 0, failedRows: [], conflicts: [] }));
     consoleInfo.mockRestore();
   });
 
@@ -132,7 +148,7 @@ describe("ProjectDataImportService", () => {
 
     expect(repository.findOrCreateDevice).toHaveBeenCalledTimes(1);
     expect(repository.findOrCreateDevice).toHaveBeenCalledWith(expect.objectContaining({ sourceRow: 3 }), { id: 2, unknownId: 35 });
-    expect(result).toEqual({ importedRows: 1, failedRows: [], conflicts: [], skippedRows: 0 });
+    expect(result).toEqual(expect.objectContaining({ importedRows: 1, failedRows: [], conflicts: [], skippedRows: 0 }));
     consoleInfo.mockRestore();
   });
 
@@ -141,7 +157,7 @@ describe("ProjectDataImportService", () => {
     const service = new ProjectDataImportService({} as any, "https://example.test", repository);
 
     await expect(service.importData([{ ...record(2, "PRJ-01"), serialNumber: "2 module" }], jest.fn()))
-      .resolves.toEqual({ importedRows: 0, failedRows: [], conflicts: [], skippedRows: 0 });
+      .resolves.toEqual(expect.objectContaining({ importedRows: 0, failedRows: [], conflicts: [], skippedRows: 0 }));
 
     expect(repository.findOrCreateCustomer).not.toHaveBeenCalled();
     expect(repository.findOrCreateVendor).not.toHaveBeenCalled();
@@ -195,12 +211,12 @@ describe("ProjectDataImportService", () => {
       expect.objectContaining({ deviceIds: expect.arrayContaining([20, 30, 40]) }),
     );
     expect((repository.upsertProject.mock.calls[0][1] as { deviceIds: number[] }).deviceIds).toHaveLength(3);
-    expect((repository.upsertProject.mock.calls[0][1] as { poIds: number[] }).poIds).toEqual([3]);
+    expect(repository.findOrCreateProjectPo).toHaveBeenCalledTimes(1);
     expect(result.importedRows).toBe(3);
     consoleInfo.mockRestore();
   });
 
-  it("passes distinct PO IDs from every row in one project group", async () => {
+  it("creates each distinct PO after resolving the project identity", async () => {
     const repository = createRepository();
     repository.findOrCreateProjectPo.mockImplementation((code: string) => Promise.resolve({
       id: code === "PO-02" ? 4 : 3,
@@ -222,7 +238,36 @@ describe("ProjectDataImportService", () => {
     ], jest.fn());
 
     expect(repository.upsertProject).toHaveBeenCalledTimes(1);
-    expect((repository.upsertProject.mock.calls[0][1] as { poIds: number[] }).poIds).toEqual([3, 4]);
+    expect(repository.findOrCreateProjectPo).toHaveBeenCalledTimes(2);
+    expect(repository.findOrCreateProjectPo).toHaveBeenCalledWith("PO-01");
+    expect(repository.findOrCreateProjectPo).toHaveBeenCalledWith("PO-02");
+    consoleInfo.mockRestore();
+  });
+
+  it("persists two POs with different dates and links each device to its own PO", async () => {
+    const repository = createRepository();
+    repository.findOrCreateDevice
+      .mockResolvedValueOnce({ id: 101, conflicts: [], created: true })
+      .mockResolvedValueOnce({ id: 102, conflicts: [], created: true });
+    const projectPoRepository = { findOrCreate: jest.fn()
+      .mockResolvedValueOnce({ id: 201, conflicts: [], created: true, updated: false })
+      .mockResolvedValueOnce({ id: 202, conflicts: [], created: true, updated: false }) };
+    const projectPoDeviceRepository = { getAssignments: jest.fn(), ensureAssignment: jest.fn().mockResolvedValue({ created: true }) };
+    const service = new ProjectDataImportService(
+      {} as any, "https://example.test", repository, undefined, projectPoRepository, projectPoDeviceRepository,
+    );
+    const consoleInfo = jest.spyOn(console, "info").mockImplementation(() => undefined);
+
+    const result = await service.importData([
+      { ...record(2, "PRJ-01"), po: "PO-01", startDate: "2025-01-01", endDate: "2025-12-31" },
+      { ...record(3, "PRJ-01"), po: "PO-02", startDate: "2026-01-01", endDate: "2026-12-31" },
+    ], jest.fn());
+
+    expect(projectPoRepository.findOrCreate).toHaveBeenNthCalledWith(1, expect.objectContaining({ projectId: 9, poCode: "PO-01", serviceStartDate: "2025-01-01" }));
+    expect(projectPoRepository.findOrCreate).toHaveBeenNthCalledWith(2, expect.objectContaining({ projectId: 9, poCode: "PO-02", serviceStartDate: "2026-01-01" }));
+    expect(projectPoDeviceRepository.ensureAssignment).toHaveBeenCalledWith({ projectId: 9, projectPoId: 201, deviceId: 101, supportStartAt: "", supportEndAt: "" });
+    expect(projectPoDeviceRepository.ensureAssignment).toHaveBeenCalledWith({ projectId: 9, projectPoId: 202, deviceId: 102, supportStartAt: "", supportEndAt: "" });
+    expect(result.importedRows).toBe(2);
     consoleInfo.mockRestore();
   });
 
@@ -276,7 +321,7 @@ describe("ProjectDataImportService", () => {
       maxProjectOperations = Math.max(maxProjectOperations, activeProjectOperations);
       await Promise.resolve();
       activeProjectOperations -= 1;
-      return [];
+      return { id: 9, conflicts: [], created: false };
     });
     const service = new ProjectDataImportService({} as any, "https://example.test", repository);
     const consoleInfo = jest.spyOn(console, "info").mockImplementation(() => undefined);
@@ -300,7 +345,7 @@ describe("ProjectDataImportService", () => {
 
     const result = await service.importData([record(2, "PRJ-01")], jest.fn());
 
-    expect(result).toEqual({ importedRows: 0, failedRows: [], conflicts: [], skippedRows: 1 });
+    expect(result).toEqual(expect.objectContaining({ importedRows: 0, failedRows: [], conflicts: [], skippedRows: 1 }));
     consoleInfo.mockRestore();
   });
 

@@ -27,8 +27,8 @@ const record = (overrides: Partial<IParsedProjectRecord> = {}): IParsedProjectRe
 describe("ProjectDeviceSourcePolicy", () => {
   it("shows conflicting values at their actual source rows, including Vietnamese dates", () => {
     const result = prepareProjectDeviceSource([
-      record({ sourceRow: 3134, serialNumber: "FOC2001N0XM", deviceName: "PE_ASR9010C3003C", endDateSup: "2023-06-15" }),
-      record({ sourceRow: 22936, serialNumber: "FOC2001N0XM", deviceName: "AGG-BDGTAN12", endDateSup: "2023-06-30" }),
+      record({ sourceRow: 3134, po: "PO1", serialNumber: "FOC2001N0XM", deviceName: "PE_ASR9010C3003C", endDateSup: "2023-06-15" }),
+      record({ sourceRow: 22936, po: "PO1", serialNumber: "FOC2001N0XM", deviceName: "AGG-BDGTAN12", endDateSup: "2023-06-30" }),
     ]);
     const deviceNameMsg = result.issues.find(issue => issue.field === "DeviceName")?.message ?? "";
     expect(deviceNameMsg).toContain("FOC2001N0XM");
@@ -54,7 +54,6 @@ describe("ProjectDeviceSourcePolicy", () => {
 
     expect(result.issues).toEqual(expect.arrayContaining([
       expect.objectContaining({ code: "EXCEL_CONFLICT", field: "DeviceName", sourceRows: [13125, 24440] }),
-      expect.objectContaining({ code: "EXCEL_CONFLICT", field: "SupportEndAt", sourceRows: [13125, 24440] }),
     ]));
     expect(result.issues.every(issue => isBlockingProjectDeviceSourceIssueCode(issue.code))).toBe(true);
   });
@@ -70,7 +69,7 @@ describe("ProjectDeviceSourcePolicy", () => {
     expect(result.records[0]).toEqual(expect.objectContaining({
       partNumber: "F5 BIG-IP 2000 Series",
       supplier: "f5",
-      startDateSup: "2023-05-15",
+      startDateSup: "",
     }));
     expect(result.records[1]).toEqual(expect.objectContaining({
       partNumber: "F5 BIG-IP 2000 Series",
@@ -98,10 +97,10 @@ describe("ProjectDeviceSourcePolicy", () => {
     expect(result.records).toEqual([expect.objectContaining({ sourceRow: 9, serialNumber: " SN-09 " })]);
   });
 
-  it("only flags conflicting device data when the serial repeats within the same project", () => {
+  it("preserves dates across projects while keeping secondary device fields project-scoped", () => {
     const differentProjects = prepareProjectDeviceSource([
-      record({ sourceRow: 2, projectCode: "PRJ-01", deviceName: "Router", partNumber: "PN-01", startDateSup: "2025-01-01" }),
-      record({ sourceRow: 3, projectCode: "PRJ-02", deviceName: "Switch", partNumber: "PN-02", startDateSup: "2026-01-01" }),
+      record({ sourceRow: 2, projectCode: "PRJ-01", deviceName: "Router", partNumber: "PN-01", startDateSup: "2025-01-01", endDateSup: "2025-12-31" }),
+      record({ sourceRow: 3, projectCode: "PRJ-02", deviceName: "Switch", partNumber: "PN-02", startDateSup: "2026-01-01", endDateSup: "2026-12-31" }),
     ]);
     expect(differentProjects.issues).toEqual([]);
 

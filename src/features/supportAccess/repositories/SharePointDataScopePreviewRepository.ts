@@ -114,8 +114,8 @@ export class SharePointDataScopePreviewRepository
    * region text ("Miền Trung", "Toàn quốc"). A literal OData equality
    * filter against TSS_Customers.Region would miss that mapping entirely,
    * so this loads every customer's region once and matches client-side
-   * with normalizeRegionCode, treating a nationwide-tagged customer
-   * ("Toàn quốc") as visible to any single-region scope.
+   * with normalizeRegionCode. Preview uses the same strict Region matching
+   * as runtime authorization.
    */
   private async resolveRegionCustomerIds(
     regionKeys: readonly string[],
@@ -130,7 +130,7 @@ export class SharePointDataScopePreviewRepository
       rows
         .filter((row) => {
           const region = normalizeRegionCode(typeof row.Region === 'string' ? row.Region : undefined);
-          return region === 'NATIONWIDE' || region === 'ALL' || scopedRegions.has(region);
+          return scopedRegions.has(region);
         })
         .map((row) => this.requiredId(row.Id, `${DATA_SCOPE_PREVIEW_LISTS.customers}.Id`)),
     );

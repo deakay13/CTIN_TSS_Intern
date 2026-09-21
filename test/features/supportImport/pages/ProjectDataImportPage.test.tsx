@@ -529,7 +529,7 @@ describe("ProjectDataImportPage", () => {
     });
 
     const blockingAlert = renderer.root.findByProps({ role: "alert" });
-    expect(blockingAlert.children.join("")).toContain("Chưa thể nhập: 2 dòng cần xử lý.");
+    expect(blockingAlert.children.join("")).toContain("Có 2 dòng cần xử lý; các dự án liên quan được tạm giữ.");
     const confirmButton = renderer.root.findByProps({ "aria-label": "Chưa thể nhập (2 dòng cần xử lý)" });
     expect(confirmButton.props.disabled).toBe(true);
   });
@@ -580,5 +580,94 @@ describe("ProjectDataImportPage", () => {
     expect(rendered).not.toContain("cần kiểm tra, gồm");
     const auditSection = renderer.root.findByProps({ "aria-label": "Kết quả đối soát thiết bị" });
     expect(auditSection.props.style.border).toBe("1px solid #9fd7aa");
+  });
+
+  it("automatically collapses column mapping when all columns match and allows toggle", () => {
+    mockedUseVM.mockReturnValue({
+      ...defaultVmState,
+      records: [createSampleRecord(1) as any],
+      columnMapping: [
+        { field: "projectCode", label: "Mã dự án", matchedHeader: "Project Code" },
+        { field: "serialNumber", label: "Số serial", matchedHeader: "Serial Number" },
+      ],
+    });
+
+    let renderer!: ReactTestRenderer;
+    act(() => {
+      renderer = create(<ProjectDataImportPage dependencies={dummyDependencies} />);
+    });
+
+    const toggleButton = renderer.root.findByProps({ "aria-label": "Mở rộng ánh xạ cột" });
+    expect(toggleButton).toBeTruthy();
+    expect(JSON.stringify(renderer.toJSON())).toContain("Xem chi tiết");
+
+    act(() => {
+      toggleButton.props.onClick();
+    });
+
+    const expandedButton = renderer.root.findByProps({ "aria-label": "Thu gọn ánh xạ cột" });
+    expect(expandedButton).toBeTruthy();
+    expect(JSON.stringify(renderer.toJSON())).toContain("Thu gọn");
+  });
+
+  it("keeps column mapping expanded when any column is missing", () => {
+    mockedUseVM.mockReturnValue({
+      ...defaultVmState,
+      records: [createSampleRecord(1) as any],
+      columnMapping: [
+        { field: "projectCode", label: "Mã dự án", matchedHeader: "Project Code" },
+        { field: "serialNumber", label: "Số serial" },
+      ],
+    });
+
+    let renderer!: ReactTestRenderer;
+    act(() => {
+      renderer = create(<ProjectDataImportPage dependencies={dummyDependencies} />);
+    });
+
+    const toggleButton = renderer.root.findByProps({ "aria-label": "Thu gọn ánh xạ cột" });
+    expect(toggleButton).toBeTruthy();
+    expect(JSON.stringify(renderer.toJSON())).toContain("Thu gọn");
+  });
+
+  it.each([
+    [600, true],
+    [900, false],
+    [1280, false],
+  ])("renders the sticky footer across responsive breakpoints at %s px", (width, isMobileLayout) => {
+    mockViewportWidth = width;
+    mockedUseVM.mockReturnValue({
+      ...defaultVmState,
+      records: [createSampleRecord(1), createSampleRecord(2)],
+      importPlan: {
+        eligibleRecords: [createSampleRecord(1) as any],
+        eligibleProjectCount: 1,
+        heldRows: [{ projectCode: "PRJ-2", projectName: "Project 2", sourceRows: [2], reasons: ["Thiếu serial"] }],
+        heldProjectCount: 1,
+      },
+      canStartImport: true,
+    });
+
+    let renderer!: ReactTestRenderer;
+    act(() => {
+      renderer = create(<ProjectDataImportPage dependencies={dummyDependencies} />);
+    });
+
+    const stickyFooter = renderer.root.findByProps({ "aria-label": "Thao tác nhập dữ liệu" });
+    expect(stickyFooter).toBeTruthy();
+    expect(stickyFooter.props.className).toContain("tss-import-sticky-footer");
+
+    const content = JSON.stringify(renderer.toJSON());
+    expect(content).toContain("Đủ điều kiện:");
+    expect(content).toContain("1 dòng");
+    expect(content).toContain("Tạm giữ: 1 dòng");
+
+    const actionButton = renderer.root.findByProps({ "aria-label": "Nhập 1 dòng đủ điều kiện" });
+    expect(actionButton).toBeTruthy();
+    if (isMobileLayout) {
+      expect(actionButton.props.className).toContain("tss-import-full-action");
+    } else {
+      expect(actionButton.props.className).not.toContain("tss-import-full-action");
+    }
   });
 });

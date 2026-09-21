@@ -130,7 +130,7 @@ describe("ProjectImportComparisonTable", () => {
     act(() => { desktop = create(<ProjectImportComparisonTable rows={rows} />); });
     const desktopTable = desktop.root.findByType("data-table" as any);
     expect(desktopTable.props.scrollMode).toBe("page");
-    expect(desktopTable.props.columns.map((column: any) => column.id)).toEqual(["project", "serial", "name", "date", "status", "action"]);
+    expect(desktopTable.props.columns.map((column: any) => column.id)).toEqual(["project", "po", "device", "status", "action"]);
   });
 
   it("opens details and distinguishes missing previous data from an empty value", async () => {

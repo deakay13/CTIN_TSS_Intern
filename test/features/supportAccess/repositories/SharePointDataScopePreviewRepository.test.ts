@@ -62,11 +62,11 @@ describe('SharePointDataScopePreviewRepository', () => {
     expect(result.tickets[0].participantEmails).toEqual(['viewer@ctin.vn']);
   });
 
-  it('resolves an English region scope against Vietnamese SharePoint region text, including nationwide customers', async () => {
+  it('resolves an English region scope strictly against equivalent Vietnamese SharePoint region text', async () => {
     const repository = new SharePointDataScopePreviewRepository({ spHttpClient: {} } as never);
-    const nationwideTicketRow = {
+    const centralTicketRow = {
       ...ticketRow,
-      CustomerId: { Id: 1, CustomerCode: 'CUS-NW', Region: 'Toàn quốc' },
+      CustomerId: { Id: 3, CustomerCode: 'CUS-CENTRAL', Region: 'Miền Trung' },
     };
     const getAllItems = jest.spyOn(repository, 'getAllItems').mockResolvedValueOnce([
       { Id: 1, Region: 'Toàn quốc' },
@@ -74,8 +74,8 @@ describe('SharePointDataScopePreviewRepository', () => {
       { Id: 3, Region: 'Miền Trung' },
     ]);
     const getItems = jest.spyOn(repository, 'getItems')
-      .mockResolvedValueOnce({ items: [nationwideTicketRow] })
-      .mockResolvedValueOnce({ items: [{ Id: 1, CustomerCode: 'CUS-NW', Region: 'Toàn quốc' }] });
+      .mockResolvedValueOnce({ items: [centralTicketRow] })
+      .mockResolvedValueOnce({ items: [{ Id: 3, CustomerCode: 'CUS-CENTRAL', Region: 'Miền Trung' }] });
 
     const result = await repository.loadPage({ effectiveScope: regionScope(['Central']), testUserEmail: '' });
 
@@ -83,9 +83,9 @@ describe('SharePointDataScopePreviewRepository', () => {
       select: ['Id', 'Region'],
     }));
     expect(getItems.mock.calls[0][1]).toEqual(expect.objectContaining({
-      filter: '(CustomerId eq 1 or CustomerId eq 3)',
+      filter: 'CustomerId eq 3',
     }));
-    expect(result.tickets[0].regionKey).toBe('Toàn quốc');
+    expect(result.tickets[0].regionKey).toBe('Miền Trung');
   });
 
   it('uses an opaque nextLink and fails closed for invalid schema rows', async () => {

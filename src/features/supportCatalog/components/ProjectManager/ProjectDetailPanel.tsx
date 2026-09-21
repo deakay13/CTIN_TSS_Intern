@@ -14,6 +14,10 @@ import DataTable, { type Column } from "@core/ui/table/DataTable";
 import CatalogOverflowActions from "../CatalogOverflowActions";
 import type { ISupportProject } from "../../models/ISupportProject";
 import { formatDateDisplay } from "../../helpers/utils";
+import type { IProjectPo } from "../../models/IProjectPo";
+import ProjectPoList from "./ProjectPoList";
+import { ProjectDeviceSupportPeriodList } from "./ProjectDeviceSupportPeriodList";
+import type { IProjectDeviceSupportPeriod } from "../../models/IProjectPo";
 
 const formatProjectNameForTable = (value?: string): string => {
   const normalized = (value || "").trim().toLocaleLowerCase("vi-VN");
@@ -28,6 +32,8 @@ export interface IProjectDetailPanelProps {
   project?: ISupportProject | null;
   getAssetsHref?: (project: ISupportProject) => string | undefined;
   getCustomerHref?: (project: ISupportProject) => string | undefined;
+  loadProjectPos?: (projectId: number) => Promise<readonly IProjectPo[]>;
+  loadSupportPeriods?: (projectId: number) => Promise<readonly IProjectDeviceSupportPeriod[]>;
 }
 
 const parseDeviceList = (project: ISupportProject) => {
@@ -105,6 +111,8 @@ export const ProjectDetailPanel: React.FC<IProjectDetailPanelProps> = ({
   project,
   getAssetsHref,
   getCustomerHref,
+  loadProjectPos,
+  loadSupportPeriods,
 }) => {
   const devices = React.useMemo(() => project ? parseDeviceList(project) : [], [project]);
   const assetsHref = project ? getAssetsHref?.(project) : undefined;
@@ -146,6 +154,30 @@ export const ProjectDetailPanel: React.FC<IProjectDetailPanelProps> = ({
   }, [devices, deviceSearchText]);
   
   const [isLoading, setIsLoading] = React.useState(true);
+  const [projectPos, setProjectPos] = React.useState<readonly IProjectPo[]>([]);
+  const [periods, setPeriods] = React.useState<readonly IProjectDeviceSupportPeriod[]>([]);
+  const [periodError, setPeriodError] = React.useState<string>();
+  const [periodLoading, setPeriodLoading] = React.useState(false);
+  const [periodRetry, setPeriodRetry] = React.useState(0);
+  React.useEffect(() => {
+    let active = true;
+    setPeriods([]); setPeriodError(undefined);
+    if (!isOpen || !project || !loadSupportPeriods) return;
+    setPeriodLoading(true);
+    loadSupportPeriods(project.id).then(items => { if (active) setPeriods(items); })
+      .catch(error => { if (active) setPeriodError(error instanceof Error ? error.message : "Không thể tải khoảng hỗ trợ."); })
+      .finally(() => { if (active) setPeriodLoading(false); });
+    return () => { active = false; };
+  }, [isOpen, project?.id, loadSupportPeriods, periodRetry]);
+  const [isLoadingPos, setIsLoadingPos] = React.useState(false);
+  const [poError, setPoError] = React.useState<string>();
+  const loadPos = React.useCallback(async () => {
+    if (!project || !loadProjectPos) return;
+    setIsLoadingPos(true); setPoError(undefined);
+    try { setProjectPos(await loadProjectPos(project.id)); }
+    catch (error) { setPoError(error instanceof Error ? error.message : "Không thể tải PO của dự án."); }
+    finally { setIsLoadingPos(false); }
+  }, [project?.id, loadProjectPos]);
   
   React.useEffect(() => {
     if (isOpen && project) {
@@ -157,6 +189,7 @@ export const ProjectDetailPanel: React.FC<IProjectDetailPanelProps> = ({
       setIsLoading(true);
     }
   }, [isOpen, project?.id]);
+  React.useEffect(() => { if (isOpen && project && loadProjectPos) void loadPos(); else setProjectPos([]); }, [isOpen, project?.id, loadProjectPos, loadPos]);
 
   if (!project) return null;
 
@@ -203,6 +236,15 @@ export const ProjectDetailPanel: React.FC<IProjectDetailPanelProps> = ({
             <DetailRow label="Ngày kết thúc dịch vụ" value={formatDateDisplay(project.customerServiceEndAt)} isLoading={isLoading} />
           </div>
         </div>
+
+        {loadSupportPeriods && <div style={cardStyle}>
+          <SectionHeader title="Khoảng hỗ trợ thiết bị" iconName="Calendar" />
+          <ProjectDeviceSupportPeriodList items={periods} loading={periodLoading} error={periodError} onRetry={() => setPeriodRetry(value => value + 1)} />
+        </div>}
+        {loadProjectPos && <div style={cardStyle}>
+          <SectionHeader title="PO của Dự án" iconName="POI" />
+          <ProjectPoList items={projectPos} loading={isLoadingPos} error={poError} onRetry={loadPos} />
+        </div>}
 
         {/* THÔNG TIN KHÁCH HÀNG */}
         <div style={cardStyle}>

@@ -112,8 +112,44 @@
   }
 }
 
+.deviceSelector { display: grid; gap: 12px; }
+.deviceSelectorToolbar { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 12px; align-items: center; }
+.deviceSearch { min-width: 0; }
+.includeUnavailable { display: flex; gap: 8px; align-items: center; min-height: 44px; font-size: 12px; color: #605e5c; }
+.deviceSelectionSummary { display: flex; justify-content: space-between; gap: 12px; align-items: center; font-size: 13px; }
+.deviceSelectionActions { display: flex; gap: 8px; flex-wrap: wrap; }
+.deviceSelectionActions button, .loadMoreDevices, .deviceBlockedReason button {
+  min-height: 36px; border: 1px solid #0078d4; border-radius: 6px; background: #fff; color: #005a9e; cursor: pointer; font-weight: 600;
+}
+.deviceSelectionActions button { padding: 6px 10px; }
+.deviceRows { display: grid; gap: 8px; }
+.deviceRow { display: flex; min-height: 44px; gap: 10px; align-items: flex-start; padding: 10px 12px; border: 1px solid #e1dfdd; border-radius: 8px; background: #fff; }
+.deviceRow:focus-within { outline: 2px solid #0078d4; outline-offset: 2px; }
+.deviceRowDisabled { background: #faf9f8; color: #605e5c; }
+.deviceRowContent { min-width: 0; flex: 1; display: grid; gap: 4px; }
+.deviceRowTitle { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; font-size: 13px; }
+.deviceRowMeta { color: #605e5c; font-size: 12px; }
+.ticketDeviceBadge { padding: 2px 7px; border: 1px solid #c7e0f4; border-radius: 999px; background: #eff6ff; color: #005a9e; font-size: 11px; }
+.deviceBlockedReason { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; color: #a4262c; font-size: 12px; }
+.deviceBlockedReason button { min-height: 30px; padding: 3px 8px; }
+.deviceEmpty { padding: 24px; border: 1px dashed #c8c6c4; border-radius: 8px; text-align: center; color: #605e5c; }
+.loadMoreDevices { justify-self: center; padding: 7px 14px; }
+.modeSelector { display: flex; gap: 16px; flex-wrap: wrap; }
+.modeSelector label { display: flex; min-height: 44px; gap: 8px; align-items: center; cursor: pointer; }
+.ticketDeviceLabel { grid-column: 1 / -1; width: fit-content; padding: 3px 8px; border: 1px solid #c7e0f4; border-radius: 999px; background: #eff6ff; color: #005a9e; font-size: 11px; }
+.existingRmaRows, .resultRows { display: grid; gap: 8px; }
+.existingRmaRow, .resultRow { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) auto; gap: 10px; align-items: center; padding: 10px 12px; border: 1px solid #e1dfdd; border-radius: 8px; background: #fff; font-size: 12px; }
+.resultRow > div { display: grid; gap: 3px; }
+.resultRow > div span { color: #605e5c; }
+
 // Breakpoints theo AGENTS.md
 @media (max-width: 768px) {
+  .deviceSelectorToolbar { grid-template-columns: 1fr; }
+  .deviceSelectionSummary { align-items: stretch; flex-direction: column; }
+  .deviceSelectionActions { display: grid; grid-template-columns: 1fr; }
+  .deviceSelectionActions button, .loadMoreDevices { width: 100%; min-height: 44px; }
+  .modeSelector { display: grid; grid-template-columns: 1fr; }
+  .existingRmaRow, .resultRow { grid-template-columns: 1fr; }
   .formSection {
     padding: 12px;
   }

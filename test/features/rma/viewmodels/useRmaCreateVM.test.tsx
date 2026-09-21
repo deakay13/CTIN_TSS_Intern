@@ -15,6 +15,13 @@ const prepared = {
   owners: [{ id: 17, email: actor.email, displayName: actor.displayName, active: true }],
   vendors: [{ id: 7, code: "V1", name: "Vendor 1", active: true }, { id: 8, code: "V2", name: "Vendor 2", active: true }],
   defaults: { oldDeviceId: 501, ownerId: 17, vendorId: 7 },
+  ticketDeviceId: 501,
+  deviceOptions: [
+    { device: { id: 501, code: "DEV-1", serialNumber: "OLD-1", normalizedSerial: "OLD-1", status: "Operating", vendorId: 7, projectIds: [3] }, isTicketDevice: true, eligible: true },
+    { device: { id: 502, code: "DEV-2", serialNumber: "OLD-2", normalizedSerial: "OLD-2", status: "Operating", vendorId: 8, projectIds: [3] }, isTicketDevice: false, eligible: true },
+    { device: { id: 503, code: "DEV-3", serialNumber: "OLD-3", normalizedSerial: "OLD-3", status: "Operating", vendorId: 8, projectIds: [3] }, isTicketDevice: false, eligible: false, disabledReason: "ACTIVE_RMA_EXISTS" },
+  ],
+  existingTicketRmas: [],
 } as any;
 
 describe("useRmaCreateVM", () => {
@@ -36,10 +43,12 @@ describe("useRmaCreateVM", () => {
     });
     expect(hook.getResult().draft.vendorId).toBe(8);
     const stableKey = hook.getResult().operationKey;
-    await act(async () => { await hook.getResult().submit(); await flushPromises(); });
+    await act(async () => { await hook.getResult().submit(); });
+    await act(async () => { await hook.getResult().confirmSubmit(); await flushPromises(); });
     expect(hook.getResult().error).toContain("Không thể lưu");
     expect(hook.getResult().draft.notes).toBe("Giữ nội dung này");
-    await act(async () => { await hook.getResult().submit(); await flushPromises(); });
+    await act(async () => { await hook.getResult().submit(); });
+    await act(async () => { await hook.getResult().confirmSubmit(); await flushPromises(); });
     expect(service.create.mock.calls[0][0].openOperationKey).toBe(stableKey);
     expect(service.create.mock.calls[1][0].openOperationKey).toBe(stableKey);
     expect(hook.getResult().successId).toBe(31);
@@ -93,6 +102,104 @@ describe("useRmaCreateVM", () => {
       outcomeType: "Repair",
     }));
     expect(hook.getResult().successId).toBe(31);
+    hook.unmount();
+  });
+
+  test("defaults to the Ticket Device and selects only eligible filtered Devices", async () => {
+    const service = { prepareCreate: jest.fn().mockResolvedValue(prepared), create: jest.fn() };
+    const bulkService = { createMany: jest.fn() };
+    const hook = await renderHook(() => useRmaCreateVM({
+      isOpen: true, ticketId: 42, actor, service: service as any, bulkService: bulkService as any,
+    }), {});
+
+    expect(hook.getResult().mode).toBe("single");
+    expect(hook.getResult().selectedDeviceIds).toEqual([501]);
+    act(() => {
+      hook.getResult().setMode("multiple");
+      hook.getResult().setDeviceSearch("DEV");
+      hook.getResult().selectAllFiltered();
+    });
+    expect(hook.getResult().selectedDeviceIds).toEqual([501, 502]);
+    expect(hook.getResult().selectedDeviceIds).not.toContain(503);
+    hook.unmount();
+  });
+
+  test("keeps failed Device operation keys stable when retrying a partial bulk result", async () => {
+    const service = { prepareCreate: jest.fn().mockResolvedValue(prepared), create: jest.fn() };
+    const bulkService = {
+      createMany: jest.fn()
+        .mockImplementationOnce(async (_command, onProgress) => {
+          onProgress?.({ completed: 1, total: 2, deviceId: 501 });
+          onProgress?.({ completed: 2, total: 2, deviceId: 502 });
+          return {
+            items: [
+              { deviceId: 501, kind: "created", rmaCase: { id: 31, code: "RMA-31" } },
+              { deviceId: 502, kind: "failed", errorCode: "RMA_OPERATION_FAILED", message: "Lỗi" },
+            ],
+            createdCount: 1,
+            failedCount: 1,
+          };
+        })
+        .mockResolvedValueOnce({
+          items: [{ deviceId: 502, kind: "created", rmaCase: { id: 32, code: "RMA-32" } }],
+          createdCount: 1,
+          failedCount: 0,
+        }),
+    };
+    let keyIndex = 0;
+    const hook = await renderHook(() => useRmaCreateVM({
+      isOpen: true,
+      ticketId: 42,
+      actor,
+      service: service as any,
+      bulkService: bulkService as any,
+      createOperationKey: () => `stable-operation-${++keyIndex}`,
+    }), {});
+    act(() => {
+      hook.getResult().setMode("multiple");
+      hook.getResult().toggleDevice(502);
+    });
+    await act(async () => { await hook.getResult().submit(); });
+    expect(hook.getResult().confirmation).toMatchObject({ caseCount: 2, ticketCode: "TKT-42" });
+    await act(async () => { await hook.getResult().confirmSubmit(); await flushPromises(); });
+    expect(hook.getResult().resultState).toBe("partial-success");
+    const originalKey = bulkService.createMany.mock.calls[0][0].items.find((entry) => entry.oldDeviceId === 502).openOperationKey;
+    await act(async () => { await hook.getResult().retryFailed(); await flushPromises(); });
+    expect(bulkService.createMany.mock.calls[1][0].items).toEqual([
+      expect.objectContaining({ oldDeviceId: 502, openOperationKey: originalKey }),
+    ]);
+    expect(hook.getResult().resultState).toBe("success");
+    hook.unmount();
+  });
+
+  test("requires confirmation before creating for a Device different from the Ticket Device", async () => {
+    const service = { prepareCreate: jest.fn().mockResolvedValue(prepared), create: jest.fn().mockResolvedValue({ id: 33 }) };
+    const hook = await renderHook(() => useRmaCreateVM({ isOpen: true, ticketId: 42, actor, service: service as any }), {});
+    act(() => hook.getResult().selectDevice(502));
+
+    await act(async () => { await hook.getResult().submit(); });
+
+    expect(service.create).not.toHaveBeenCalled();
+    expect(hook.getResult().confirmation).toMatchObject({ caseCount: 1, ticketCode: "TKT-42", mode: "single" });
+    await act(async () => { await hook.getResult().confirmSubmit(); await flushPromises(); });
+    expect(service.create).toHaveBeenCalledWith(expect.objectContaining({ oldDeviceId: 502 }));
+    expect(hook.getResult().successId).toBe(33);
+    hook.unmount();
+  });
+
+  test("requires confirmation before discarding extra selections when returning to single mode", async () => {
+    const service = { prepareCreate: jest.fn().mockResolvedValue(prepared), create: jest.fn() };
+    const hook = await renderHook(() => useRmaCreateVM({ isOpen: true, ticketId: 42, actor, service: service as any }), {});
+    act(() => {
+      hook.getResult().setMode("multiple");
+      hook.getResult().toggleDevice(502);
+    });
+    act(() => hook.getResult().setMode("single"));
+    expect(hook.getResult().mode).toBe("multiple");
+    expect(hook.getResult().discardSelectionConfirmation).toBe(true);
+    act(() => hook.getResult().confirmDiscardSelections());
+    expect(hook.getResult().mode).toBe("single");
+    expect(hook.getResult().selectedDeviceIds).toEqual([501]);
     hook.unmount();
   });
 });

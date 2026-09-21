@@ -125,12 +125,16 @@ describe("ProjectDeviceAuditWorkbook", () => {
       issue({ sourceRows: [], serialNumber: "", code: "SHAREPOINT_MISSING_SERIAL", sharePointId: 101 }),
     ]);
     const sheet = workbook.getWorksheet("Cần xử lý")!;
-    expect(sheet.rowCount).toBe(8);
-    expect(sheet.getCell("C6").text).toBe("3, 20");
-    expect(sheet.getCell("E6").text).toContain("Dòng 3: 08/01/2023");
-    expect(sheet.getCell("E6").text).toContain("Dòng 20: 08/02/2023");
-    expect(sheet.getCell("G7").text).toBe("100");
-    expect(sheet.getCell("G8").text).toBe("101");
+    expect(sheet.rowCount).toBe(9);
+    const firstPeriodRow = [6, 7].find(row => sheet.getCell(`C${row}`).text === "3")!;
+    const secondPeriodRow = [6, 7].find(row => sheet.getCell(`C${row}`).text === "20")!;
+    expect(firstPeriodRow).toBeDefined();
+    expect(secondPeriodRow).toBeDefined();
+    expect(sheet.getCell(`E${firstPeriodRow}`).text).toContain("Dòng 3: 08/01/2023");
+    expect(sheet.getCell(`E${secondPeriodRow}`).text).toContain("Dòng 20: 08/02/2023");
+    expect(sheet.getCell(`E${firstPeriodRow}`).text).not.toContain("Dòng 20:");
+    expect(sheet.getCell("G8").text).toBe("100");
+    expect(sheet.getCell("G9").text).toBe("101");
   });
 
   it("shows an explicit empty state and summarizes automatic updates without changing the supplied audit", async () => {

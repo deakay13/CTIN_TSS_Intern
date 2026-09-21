@@ -4,6 +4,7 @@ import type { IImportBatchAttachment, IImportBatchLogRepository } from "../repos
 import type { IProjectImportHistoryRepository } from "../repositories/ProjectImportHistoryRepository";
 import { buildImportBatchIssuesCsv } from "./ImportBatchIssuesCsvBuilder";
 import { createProjectImportSnapshot, PROJECT_IMPORT_SNAPSHOT_FILE_NAME, serializeProjectImportSnapshot } from "./ProjectImportSnapshot";
+import { PROJECT_PO_IMPORT_SUMMARY_FILE_NAME, serializeProjectPoImportSummary } from "./ProjectPoImportSummary";
 
 export class ProjectImportHistoryService implements IProjectImportHistoryService {
   public constructor(
@@ -24,6 +25,11 @@ export class ProjectImportHistoryService implements IProjectImportHistoryService
       content: serializeProjectImportSnapshot(snapshot),
       mimeType: "application/json",
     }];
+    if (input.result) attachments.push({
+      fileName: PROJECT_PO_IMPORT_SUMMARY_FILE_NAME,
+      content: serializeProjectPoImportSummary(input.result),
+      mimeType: "application/json",
+    });
     if (input.result && (input.result.failedRows.length > 0 || input.result.conflicts.length > 0)) {
       attachments.push({
         fileName: "chi-tiet-loi.csv",
