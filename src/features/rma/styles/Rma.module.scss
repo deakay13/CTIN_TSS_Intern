@@ -147,6 +147,12 @@
   max-width: 100%;
   min-width: 0;
   overflow-x: auto;
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+
+  &::-webkit-scrollbar {
+    display: none;
+  }
 
   table {
     td {
@@ -155,28 +161,13 @@
   }
 
   :global([class*="tableWrapper"]) {
-    overflow-x: auto !important;
-    scrollbar-width: thin !important;
-    scrollbar-color: #cbd5e1 transparent !important;
+    -ms-overflow-style: none !important;
+    scrollbar-width: none !important;
 
     &::-webkit-scrollbar {
-      display: block !important;
-      height: 6px !important;
-      width: 6px !important;
-    }
-
-    &::-webkit-scrollbar-track {
-      background: #f8fafc !important;
-      border-radius: 4px !important;
-    }
-
-    &::-webkit-scrollbar-thumb {
-      background: #cbd5e1 !important;
-      border-radius: 4px !important;
-
-      &:hover {
-        background: #94a3b8 !important;
-      }
+      display: none !important;
+      height: 0 !important;
+      width: 0 !important;
     }
   }
 }
@@ -282,7 +273,7 @@
 .statusBar {
   display: flex;
   overflow-x: auto;
-  padding: 4px 2px 10px;
+  padding: 2px 2px 4px;
   scrollbar-width: thin;
 }
 
@@ -363,6 +354,20 @@
   margin-bottom: 8px;
 }
 
+.statusBarCard {
+  padding: 12px 18px 8px;
+
+  @media (max-width: 768px) {
+    padding: 12px 14px 8px;
+  }
+}
+
+.statusBarHeader {
+  display: flex;
+  align-items: center;
+  margin-bottom: 6px;
+}
+
 .detailActions {
   display: flex;
   align-items: center;
@@ -377,6 +382,8 @@
 }
 
 .rmaDetailPage :global(header) {
+  padding: 16px 20px;
+
   @media (max-width: 1024px) {
     flex-wrap: wrap;
 
@@ -395,7 +402,7 @@
   grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr);
   gap: 16px;
   align-items: start;
-  margin-top: 16px;
+  margin-top: 0;
 }
 
 .detailMainColumn,

@@ -38,6 +38,21 @@ const CARD_STYLE: React.CSSProperties = {
 // (:hover, :focus-visible, @keyframes). Respects prefers-reduced-motion.
 const PAGE_ANIMATION_STYLE = `
 .tss-import-full-action { width: 100%; min-height: 44px; }
+.tss-audit-export-btn {
+  background-color: #ffffff !important;
+  border: 1px solid #0078d4 !important;
+  color: #0078d4 !important;
+  font-weight: 600 !important;
+  white-space: nowrap !important;
+  flex-shrink: 0;
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.05);
+}
+.tss-audit-export-btn:hover:not(.disabled):not(.loading) {
+  background-color: #f3f9fd !important;
+  border-color: #106ebe !important;
+  color: #106ebe !important;
+  box-shadow: 0 2px 4px rgba(0, 0, 0, 0.1);
+}
 .tss-import-main-card {
   background: #ffffff;
   border: 1px solid #e1dfdd;
@@ -660,28 +675,26 @@ const ProjectDataImportPage: React.FC<IProjectDataImportPageProps> = ({ dependen
           {/* Preview & mapping */}
           {vm.records.length > 0 && !vm.error && (
             <section className="tss-import-card" style={{ ...CARD_STYLE, padding: isMobile ? 16 : 20 }}>
-              {/* Summary Stats Header with Metric Badges */}
+              {/* Summary Stats Header with Metric Badges (2-tier layout) */}
               <div
                 style={{
                   display: "flex",
-                  flexDirection: isMobile ? "column" : "row",
-                  justifyContent: "space-between",
-                  alignItems: isMobile ? "flex-start" : "center",
-                  gap: 12,
+                  flexDirection: "column",
+                  gap: 10,
                   marginBottom: 18,
-                  padding: "12px 16px",
+                  padding: isMobile ? "10px 14px" : "12px 16px",
                   backgroundColor: "#eff6fc",
                   border: "1px solid #c7e0f4",
                   borderRadius: 8,
                 }}
               >
-                <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
+                <div style={{ display: "flex", alignItems: "center", gap: 8, flexShrink: 0 }}>
                   <Icon iconName="Info" style={{ color: "#0078d4", fontSize: 16 }} />
-                  <span style={{ fontSize: 14, fontWeight: 600, color: "#0078d4" }}>Xem trước dữ liệu</span>
+                  <span style={{ fontSize: 14, fontWeight: 600, color: "#0078d4", whiteSpace: "nowrap" }}>Xem trước dữ liệu</span>
                 </div>
 
                 {/* Metric Badges */}
-                <div style={{ display: "flex", gap: 8, flexWrap: "wrap", alignItems: "center" }}>
+                <div style={{ display: "flex", gap: 8, flexWrap: "wrap", alignItems: "center", width: "100%" }}>
                   <div
                     style={{
                       fontSize: 12.5,
@@ -690,6 +703,7 @@ const ProjectDataImportPage: React.FC<IProjectDataImportPageProps> = ({ dependen
                       backgroundColor: "#ffffff",
                       border: "1px solid #d2d0ce",
                       color: "#323130",
+                      whiteSpace: "nowrap",
                     }}
                   >
                     <span>Tổng số dòng: <strong>{vm.records.length.toLocaleString("vi-VN")}</strong></span>
@@ -704,6 +718,7 @@ const ProjectDataImportPage: React.FC<IProjectDataImportPageProps> = ({ dependen
                       border: "1px solid #bfe5c7",
                       color: "#107c41",
                       fontWeight: 600,
+                      whiteSpace: "nowrap",
                     }}
                   >
                     {`Đạt kiểm tra cơ bản: ${validRowCount.toLocaleString("vi-VN")}`}
@@ -718,6 +733,7 @@ const ProjectDataImportPage: React.FC<IProjectDataImportPageProps> = ({ dependen
                       border: `1px solid ${vm.previewErrors.length > 0 ? "#f3b2b6" : "#d2d0ce"}`,
                       color: vm.previewErrors.length > 0 ? "#a80000" : "#605e5c",
                       fontWeight: 600,
+                      whiteSpace: "nowrap",
                     }}
                   >
                     {`Lỗi kiểm tra cơ bản: ${vm.previewErrors.length.toLocaleString("vi-VN")}`}
@@ -732,6 +748,7 @@ const ProjectDataImportPage: React.FC<IProjectDataImportPageProps> = ({ dependen
                       border: "1px solid #edebe9",
                       color: "#605e5c",
                       fontWeight: 600,
+                      whiteSpace: "nowrap",
                     }}
                   >
                     {`Dòng có thiết bị trên SharePoint: ${vm.isCheckingExisting ? "đang kiểm tra..." : (vm.existingRowCount ?? 0).toLocaleString("vi-VN")}`}
@@ -747,6 +764,7 @@ const ProjectDataImportPage: React.FC<IProjectDataImportPageProps> = ({ dependen
                         border: "1px solid #71afe5",
                         color: "#004e8c",
                         fontWeight: 700,
+                        whiteSpace: "nowrap",
                       }}
                     >
                       Dòng chưa có thiết bị trên SharePoint: {newRowCount.toLocaleString("vi-VN")}
@@ -819,7 +837,7 @@ const ProjectDataImportPage: React.FC<IProjectDataImportPageProps> = ({ dependen
                     backgroundColor: hasAuditWarning ? "#fff9e6" : "#f0f9f2",
                     display: "flex",
                     flexDirection: isTabletOrSmaller ? "column" : "row",
-                    alignItems: isTabletOrSmaller ? "stretch" : "center",
+                    alignItems: isTabletOrSmaller ? "stretch" : "flex-start",
                     justifyContent: "space-between",
                     gap: isTabletOrSmaller ? 12 : 16,
                   }}
@@ -847,20 +865,33 @@ const ProjectDataImportPage: React.FC<IProjectDataImportPageProps> = ({ dependen
                         </div>
                       )}
                       {(vm.blockingDeviceIssueCount > 0 || vm.blockingComparisonIssueCount > 0) && (
-                        <div role="alert" style={{ color: "#a4262c", fontSize: 13, fontWeight: 600, lineHeight: 1.5, marginTop: 4 }}>
+                        <div
+                          role="alert"
+                          style={{
+                            color: "#a4262c",
+                            fontSize: 13,
+                            fontWeight: 600,
+                            lineHeight: 1.5,
+                            marginTop: 6,
+                            padding: "6px 10px",
+                            backgroundColor: "rgba(164, 38, 44, 0.06)",
+                            borderRadius: 4,
+                            borderLeft: "3px solid #a4262c",
+                          }}
+                        >
                           Có {vm.reviewRowCount.toLocaleString("vi-VN")} dòng cần xử lý; các dự án liên quan được tạm giữ. Những nhóm đủ điều kiện vẫn có thể nhập. Mở “Xem chi tiết” để biết nguyên nhân.
                         </div>
                       )}
                     </div>
                   </div>
                   <ActionButton
-                    variant="full"
+                    variant="ghost"
                     iconName="Download"
                     label={vm.isExportingAudit ? "Đang tạo báo cáo..." : "Tải báo cáo đối soát Excel"}
                     onClick={vm.exportDeviceAudit}
                     disabled={!vm.canExportAudit}
                     loading={vm.isExportingAudit}
-                    className={isTabletOrSmaller ? "tss-import-full-action" : undefined}
+                    className={isTabletOrSmaller ? "tss-import-full-action tss-audit-export-btn" : "tss-audit-export-btn"}
                   />
                 </section>
               )}

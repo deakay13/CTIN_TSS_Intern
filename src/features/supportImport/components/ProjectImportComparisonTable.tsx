@@ -79,7 +79,6 @@ const FILTER_DROPDOWN_STYLES: Partial<IDropdownStyles> = {
     },
   },
   caretDownWrapper: { height: 44, lineHeight: 44, color: "#0078d4" },
-  dropdownItemsWrapper: { maxHeight: 260, overflowY: "auto" },
   dropdownItem: { minHeight: 36, fontSize: 14, selectors: { ":hover": { backgroundColor: "#f1f5f9" } } },
   dropdownItemSelected: {
     minHeight: 36,
@@ -480,7 +479,7 @@ export const ProjectImportComparisonTable: React.FC<IProjectImportComparisonTabl
   const { isMobile, isTablet } = useComparisonLayout();
   const statusOptions = React.useMemo<IDropdownOption[]>(() => [
     { key: "all", text: "Tất cả" },
-    ...vm.summary.map(item => ({ key: item.key, text: `${item.label} (${item.count})` })),
+    ...vm.summary.map(item => ({ key: item.key, text: `${item.label} (${item.count.toLocaleString("vi-VN")})` })),
   ], [vm.summary]);
   const projectOptions = React.useMemo<IDropdownOption[]>(() => [
     { key: "all", text: "Tất cả" },
@@ -513,9 +512,43 @@ export const ProjectImportComparisonTable: React.FC<IProjectImportComparisonTabl
 
   return <section aria-label="Kết quả đối chiếu dữ liệu">
     <style>{`.tss-project-import-full-action { width: 100%; min-height: 44px; }`}</style>
-    <p style={{ margin: "0 0 12px", color: "#605e5c" }}>Ngày cập nhật nguồn dùng để tra cứu. Khi nhập, hệ thống chỉ bổ sung ô trống và giữ nguyên giá trị đã có.</p>
-    {vm.summary.length > 0 && <div aria-label="Thống kê đối chiếu" style={{ display: "flex", flexWrap: "wrap", gap: 8, marginBottom: 12 }}>{vm.summary.map(item => <StatusBadge key={item.key} status={item.key} label={`${item.label}: ${item.count}`} />)}</div>}
-    {vm.missingDateCount > 0 && <div role="note" style={{ padding: "10px 12px", marginBottom: 12, background: "#eff6ff", color: "#323130", border: "1px solid #b4d6fa", borderRadius: 6 }}>Có {vm.missingDateCount.toLocaleString("vi-VN")} dòng chưa có ngày cập nhật nguồn. Trường này không bắt buộc và không phải nguyên nhân chặn nhập.</div>}
+    <div style={{ marginTop: 20, marginBottom: 12 }}>
+      <div style={{ display: "flex", alignItems: "center", gap: 8, marginBottom: 4 }}>
+        <Icon iconName="Compare" style={{ color: "#0078d4", fontSize: 16 }} />
+        <span style={{ fontSize: 14, fontWeight: 600, color: "#323130" }}>
+          Chi tiết đối chiếu dữ liệu
+        </span>
+      </div>
+      <p style={{ margin: 0, color: "#605e5c", fontSize: 12.5, lineHeight: 1.5 }}>
+        Ngày cập nhật nguồn dùng để tra cứu. Khi nhập, hệ thống chỉ bổ sung ô trống và giữ nguyên giá trị đã có.
+      </p>
+    </div>
+    {vm.summary.length > 0 && (
+      <div aria-label="Thống kê đối chiếu" style={{ display: "flex", flexWrap: "wrap", gap: 8, marginBottom: 12 }}>
+        {vm.summary.map(item => (
+          <StatusBadge key={item.key} status={item.key} label={`${item.label}: ${item.count.toLocaleString("vi-VN")}`} />
+        ))}
+      </div>
+    )}
+    {vm.missingDateCount > 0 && (
+      <div
+        style={{
+          display: "flex",
+          alignItems: "center",
+          gap: 8,
+          marginBottom: 14,
+          padding: "8px 12px",
+          background: "#f8f9fa",
+          borderRadius: 6,
+          border: "1px solid #e1dfdd",
+        }}
+      >
+        <Icon iconName="Info" style={{ color: "#0078d4", fontSize: 14, flexShrink: 0 }} />
+        <div role="note" style={{ fontSize: 12.5, color: "#605e5c", lineHeight: 1.4 }}>
+          Có {vm.missingDateCount.toLocaleString("vi-VN")} dòng chưa có ngày cập nhật nguồn. Trường này không bắt buộc và không phải nguyên nhân chặn nhập.
+        </div>
+      </div>
+    )}
     <div style={{ display: "flex", flexDirection: isMobile ? "column" : "row", flexWrap: "wrap", gap: 12, alignItems: isMobile ? "stretch" : "flex-end", marginBottom: 16 }}>
       <div className={formControlStyles.fieldGroup} style={{ flex: isMobile ? "1 1 100%" : "1 1 220px", minWidth: isMobile ? "100%" : 220 }}><label className={formControlStyles.fieldLabel} htmlFor="project-import-search">Tìm kiếm</label><SearchBox id="project-import-search" styles={SEARCH_STYLES} ariaLabel="Tìm kiếm dự án hoặc thiết bị" value={vm.search} onChange={(_, value) => vm.setSearch(value || "")} placeholder="Nhập mã dự án, số serial hoặc tên thiết bị" /></div>
       <div className={formControlStyles.fieldGroup} style={{ flex: isMobile ? "1 1 100%" : "0 1 180px" }}><label className={formControlStyles.fieldLabel}>Kết quả</label><Dropdown ariaLabel="Lọc theo kết quả" selectedKey={vm.status} options={statusOptions} styles={FILTER_DROPDOWN_STYLES} calloutProps={FILTER_CALLOUT_PROPS} onChange={(_, option) => vm.setStatus(String(option?.key || "all"))} /></div>

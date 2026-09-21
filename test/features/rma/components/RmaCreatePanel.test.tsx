@@ -44,7 +44,11 @@ jest.mock("@core/ui/SidePanel", () => {
   const ReactRuntime = require("react");
   return {
     SidePanel: (props: any) => ReactRuntime.createElement(
-      "section", { "data-control": "SidePanel", "data-header": props.title },
+      "section", {
+        "data-control": "SidePanel",
+        "data-header": props.title,
+        "data-allow-fullscreen": props.allowFullscreen,
+      },
       props.children, props.footer,
     ),
   };
@@ -93,6 +97,18 @@ const vm = {
 } as any;
 
 describe("RmaCreatePanel", () => {
+  it("allows the panel to expand to fullscreen", () => {
+    const renderer = create(<RmaCreatePanel
+      isOpen
+      ticketId={42}
+      actor={{} as any}
+      service={{} as any}
+      onDismiss={jest.fn()}
+    />);
+
+    expect(renderer.root.findByProps({ "data-control": "SidePanel" }).props["data-allow-fullscreen"]).toBe(true);
+  });
+
   beforeEach(() => { (useRmaCreateVM as jest.Mock).mockReturnValue(vm); });
 
   test("renders visible labels, read-only Ticket scope and required RMA inputs", () => {

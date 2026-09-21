@@ -86,6 +86,15 @@
   margin-left: auto;
 }
 
+.createFooterActions {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  flex-wrap: wrap;
+  gap: 8px;
+  width: 100%;
+}
+
 .infoBox {
   padding: 12px 14px;
   border: 1px solid var(--color-primary-200, #c7e0f4);
@@ -171,6 +180,12 @@
   .footerActions {
     margin-left: 0;
     width: 100%;
+  }
+
+  .createFooterActions {
+    :global(button) {
+      flex: 1 1 auto;
+    }
   }
 }
 

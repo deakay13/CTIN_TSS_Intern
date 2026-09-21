@@ -119,7 +119,7 @@ export const RmaCreatePanel: React.FC<IRmaCreatePanelProps> = (props) => {
   }));
 
   const footer = vm.state === "success" ? null : (
-    <div className={styles.footer}>
+    <div className={styles.createFooterActions}>
       <ActionButton
         disabled={vm.isSubmitting}
         iconName="Cancel"
@@ -127,26 +127,25 @@ export const RmaCreatePanel: React.FC<IRmaCreatePanelProps> = (props) => {
         onClick={requestDismiss}
         variant="ghost"
       />
-      <div className={styles.footerActions}>
-        <ActionButton
-          disabled={vm.isSubmitting || vm.state !== "ready" || Boolean(vm.disabledReason)}
-          iconName="Repair"
-          label={vm.isSubmitting
-            ? "Đang tạo..."
-            : vm.mode === "multiple"
-              ? `Tạo ${vm.selectedDeviceIds.length} RMA`
-              : vm.selectedDevice?.serialNumber ? `Tạo RMA cho ${vm.selectedDevice.serialNumber}` : "Tạo RMA"}
-          loading={vm.isSubmitting}
-          onClick={() => void vm.submit()}
-          variant="full"
-        />
-      </div>
+      <ActionButton
+        disabled={vm.isSubmitting || vm.state !== "ready" || Boolean(vm.disabledReason)}
+        iconName="Repair"
+        label={vm.isSubmitting
+          ? "Đang tạo..."
+          : vm.mode === "multiple"
+            ? `Tạo ${vm.selectedDeviceIds.length} RMA`
+            : vm.selectedDevice?.serialNumber ? `Tạo RMA cho ${vm.selectedDevice.serialNumber}` : "Tạo RMA"}
+        loading={vm.isSubmitting}
+        onClick={() => void vm.submit()}
+        variant="full"
+      />
     </div>
   );
 
   return (
     <React.Fragment>
       <SidePanel
+        allowFullscreen
         footer={footer}
         headerIcon="Repair"
         isBlocking={vm.isDirty || vm.isSubmitting}

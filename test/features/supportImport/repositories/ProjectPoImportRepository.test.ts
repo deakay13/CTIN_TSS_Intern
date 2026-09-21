@@ -1,6 +1,13 @@
 import { ProjectPoImportRepository } from "@features/supportImport/repositories/ProjectPoImportRepository";
 
 const response = (value: unknown, ok = true) => ({ ok, json: async () => value });
+const failedResponse = (status: number, detail: string, retryAfter: string | null = "0") => ({
+  ok: false,
+  status,
+  headers: { get: (name: string) => name === "Retry-After" ? retryAfter : null },
+  json: async () => ({}),
+  text: async () => detail,
+});
 
 describe("ProjectPoImportRepository", () => {
   it("creates a project-scoped PO with normalized key and service dates", async () => {
@@ -37,5 +44,77 @@ describe("ProjectPoImportRepository", () => {
     await expect(repository.findOrCreate({ projectId: 10, poCode: "PO1", serviceStartDate: "2025-10-17", serviceEndDate: "2027-10-16" }))
       .resolves.toEqual(expect.objectContaining({ id: 7, created: false }));
     expect(get).toHaveBeenCalledTimes(2);
+  });
+
+  it("retries transient SharePoint responses and honors the retry limit", async () => {
+    const get = jest.fn()
+      .mockResolvedValueOnce(failedResponse(429, "Too many requests"))
+      .mockResolvedValueOnce(failedResponse(503, "Server too busy", null))
+      .mockResolvedValueOnce(failedResponse(504, "Gateway timeout"))
+      .mockResolvedValueOnce(response({ value: [{ Id: 7, Status: "Active" }] }));
+    const wait = jest.fn().mockResolvedValue(undefined);
+    const repository = new ProjectPoImportRepository(
+      { get, post: jest.fn() } as any,
+      "https://example.test",
+      "TSS_ProjectPOs",
+      wait,
+    );
+
+    await expect(repository.findOrCreate({ projectId: 10, poCode: "PO1", serviceStartDate: "", serviceEndDate: "" }))
+      .resolves.toEqual(expect.objectContaining({ id: 7, created: false }));
+    expect(get).toHaveBeenCalledTimes(4);
+    expect(wait).toHaveBeenNthCalledWith(1, 0);
+    expect(wait).toHaveBeenNthCalledWith(2, 2000);
+    expect(wait).toHaveBeenNthCalledWith(3, 0);
+  });
+
+  it("retries a temporary network failure when reading a PO", async () => {
+    const get = jest.fn()
+      .mockRejectedValueOnce(new Error("Failed to fetch"))
+      .mockResolvedValueOnce(response({ value: [{ Id: 7, Status: "Active" }] }));
+    const wait = jest.fn().mockResolvedValue(undefined);
+    const repository = new ProjectPoImportRepository(
+      { get, post: jest.fn() } as any,
+      "https://example.test",
+      "TSS_ProjectPOs",
+      wait,
+    );
+
+    await expect(repository.findOrCreate({ projectId: 10, poCode: "PO1", serviceStartDate: "", serviceEndDate: "" }))
+      .resolves.toEqual(expect.objectContaining({ id: 7 }));
+    expect(get).toHaveBeenCalledTimes(2);
+    expect(wait).toHaveBeenCalledWith(1000);
+  });
+
+  it("does not retry a non-transient response and includes SharePoint details", async () => {
+    const get = jest.fn().mockResolvedValue(failedResponse(400, "ProjectPOKey is invalid"));
+    const wait = jest.fn().mockResolvedValue(undefined);
+    const repository = new ProjectPoImportRepository(
+      { get, post: jest.fn() } as any,
+      "https://example.test",
+      "TSS_ProjectPOs",
+      wait,
+    );
+
+    await expect(repository.findOrCreate({ projectId: 10, poCode: "PO1", serviceStartDate: "", serviceEndDate: "" }))
+      .rejects.toThrow("Không thể đọc danh sách PO dự án (HTTP 400): ProjectPOKey is invalid");
+    expect(get).toHaveBeenCalledTimes(1);
+    expect(wait).not.toHaveBeenCalled();
+  });
+
+  it("includes the final response after transient retries are exhausted", async () => {
+    const get = jest.fn().mockResolvedValue(failedResponse(503, "Server too busy"));
+    const wait = jest.fn().mockResolvedValue(undefined);
+    const repository = new ProjectPoImportRepository(
+      { get, post: jest.fn() } as any,
+      "https://example.test",
+      "TSS_ProjectPOs",
+      wait,
+    );
+
+    await expect(repository.findOrCreate({ projectId: 10, poCode: "PO1", serviceStartDate: "", serviceEndDate: "" }))
+      .rejects.toThrow("Không thể đọc danh sách PO dự án (HTTP 503): Server too busy");
+    expect(get).toHaveBeenCalledTimes(4);
+    expect(wait).toHaveBeenCalledTimes(3);
   });
 });
