@@ -207,7 +207,7 @@
   border: 2px solid #b8cfe5;
   border-top-color: #0078d4;
   border-radius: 50%;
-  animation: serialPickerRotate 0.75s linear infinite;
+  animation: serialPickerRotate 0.75s linear infinite !important;
 }
 
 @keyframes serialPickerRotate {
@@ -225,15 +225,6 @@
   }
   to {
     transform: rotate(360deg);
-  }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .serialPickerSpin {
-    animation: none;
-  }
-  .selectFieldLoading :global([class*="dropdownArrow"])::after {
-    animation: none;
   }
 }
 
