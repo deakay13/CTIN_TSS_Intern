@@ -1,22 +1,21 @@
 
 require("./IntakeFilter.module.css");
 const styles = {
-  filterCard: 'filterCard_4bd546d7',
-  tabHeaderRow: 'tabHeaderRow_4bd546d7',
-  filterToolbar: 'filterToolbar_4bd546d7',
-  searchCol: 'searchCol_4bd546d7',
-  selectCol: 'selectCol_4bd546d7',
-  dateCol: 'dateCol_4bd546d7',
-  dateFromCol: 'dateFromCol_4bd546d7',
-  dateToCol: 'dateToCol_4bd546d7',
-  secondaryRow: 'secondaryRow_4bd546d7',
-  activeChipsRow: 'activeChipsRow_4bd546d7',
-  chipsLabel: 'chipsLabel_4bd546d7',
-  chipTag: 'chipTag_4bd546d7',
-  chipRemove: 'chipRemove_4bd546d7',
-  clearAllChip: 'clearAllChip_4bd546d7',
-  toolbarPager: 'toolbarPager_4bd546d7',
-  mobile: 'mobile_4bd546d7'
+  filterCard: 'filterCard_1d375452',
+  tabHeaderRow: 'tabHeaderRow_1d375452',
+  filterToolbar: 'filterToolbar_1d375452',
+  searchCol: 'searchCol_1d375452',
+  selectCol: 'selectCol_1d375452',
+  dateCol: 'dateCol_1d375452',
+  dateFromCol: 'dateFromCol_1d375452',
+  dateToCol: 'dateToCol_1d375452',
+  secondaryRow: 'secondaryRow_1d375452',
+  activeChipsRow: 'activeChipsRow_1d375452',
+  chipsLabel: 'chipsLabel_1d375452',
+  chipTag: 'chipTag_1d375452',
+  chipRemove: 'chipRemove_1d375452',
+  clearAllChip: 'clearAllChip_1d375452',
+  mobile: 'mobile_1d375452'
 };
 
 export default styles;

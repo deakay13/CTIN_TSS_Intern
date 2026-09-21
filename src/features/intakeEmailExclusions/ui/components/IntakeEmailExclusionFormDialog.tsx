@@ -19,6 +19,7 @@ import {
   getIntakeEmailExclusionRedundancyWarning,
   normalizeIntakeEmailExclusionDraft,
 } from "../../domain/policies/IntakeEmailExclusionPolicy";
+import styles from "./IntakeEmailExclusionFormDialog.module.scss";
 
 export interface IIntakeEmailExclusionFormDialogProps {
   readonly isOpen: boolean;
@@ -93,56 +94,56 @@ export const IntakeEmailExclusionFormDialog: React.FC<
         </>
       )}
     >
-      <div style={{ display: "flex", flexDirection: "column", gap: 16 }}>
-      <p style={{ margin: 0, color: "#475569", fontSize: 13, lineHeight: 1.5 }}>
-        Email hoặc tên miền khớp quy tắc sẽ được đưa vào nhóm kiểm tra riêng trong luồng Intake.
-      </p>
-      {(validationError || errorMessage) && (
-        <InlineAlert type="error" message={validationError || errorMessage} />
-      )}
-      {warning && (
-        <InlineAlert type="warning" message={warning} />
-      )}
-      <DropdownField
-        label="Loại đối chiếu"
-        required
-        value={matchType}
-        options={[
-          { value: "Email", label: "Email chính xác" },
-          { value: "Domain", label: "Tên miền" },
-        ]}
-        disabled={isSaving}
-        onChange={(next) => setMatchType(next as IntakeEmailExclusionMatchType)}
-      />
-      <CustomTextField
-        label={matchType === "Email" ? "Email" : "Tên miền"}
-        required
-        value={value}
-        disabled={isSaving}
-        placeholder={matchType === "Email" ? "user@example.com" : "example.com"}
-        error={validationError}
-        onChange={setValue}
-      />
-      <CustomTextField
-        label="Ghi chú"
-        multiline
-        rows={4}
-        value={note}
-        disabled={isSaving}
-        placeholder="Mô tả lý do áp dụng quy tắc (không bắt buộc)"
-        onChange={setNote}
-      />
-      <div style={{ padding: "12px 14px", border: "1px solid #e2e8f0", borderRadius: 8, background: "#f8fafc" }}>
-        <Toggle
-          label="Trạng thái quy tắc"
-          checked={isActive}
-          onText="Đang hoạt động"
-          offText="Đã ngừng"
+      <div className={styles.formBody}>
+        <p className={styles.description}>
+          Email hoặc tên miền khớp quy tắc sẽ được đưa vào nhóm kiểm tra riêng trong luồng Intake.
+        </p>
+        {(validationError || errorMessage) && (
+          <InlineAlert type="error" message={validationError || errorMessage} />
+        )}
+        {warning && (
+          <InlineAlert type="warning" message={warning} />
+        )}
+        <DropdownField
+          label="Loại đối chiếu"
+          required
+          value={matchType}
+          options={[
+            { value: "Email", label: "Email chính xác" },
+            { value: "Domain", label: "Tên miền" },
+          ]}
           disabled={isSaving}
-          onChange={(_, checked) => setIsActive(checked === true)}
-          styles={{ root: { marginBottom: 0 }, label: { fontWeight: 600, color: "#334155" } }}
+          onChange={(next) => setMatchType(next as IntakeEmailExclusionMatchType)}
         />
-      </div>
+        <CustomTextField
+          label={matchType === "Email" ? "Email" : "Tên miền"}
+          required
+          value={value}
+          disabled={isSaving}
+          placeholder={matchType === "Email" ? "user@example.com" : "example.com"}
+          error={validationError}
+          onChange={setValue}
+        />
+        <CustomTextField
+          label="Ghi chú"
+          multiline
+          rows={4}
+          value={note}
+          disabled={isSaving}
+          placeholder="Mô tả lý do áp dụng quy tắc (không bắt buộc)"
+          onChange={setNote}
+        />
+        <div className={styles.statusCard}>
+          <Toggle
+            label="Trạng thái quy tắc"
+            checked={isActive}
+            onText="Đang hoạt động"
+            offText="Đã ngừng"
+            disabled={isSaving}
+            onChange={(_, checked) => setIsActive(checked === true)}
+            className={styles.statusToggle}
+          />
+        </div>
       </div>
     </Modal>
   );

@@ -1,51 +1,49 @@
 import * as React from "react";
-import { DefaultButton, PrimaryButton, Stack } from "@fluentui/react";
+import { ActionButton } from "@core/ui/buttons";
+import styles from "./IntakeBulkSelectionBar.module.scss";
 
 export interface IIntakeBulkSelectionBarProps {
   readonly selectedCount: number;
-  readonly pageSelectableCount: number;
-  readonly allPageSelected: boolean;
+  readonly selectableCount: number;
+  readonly allSelected: boolean;
   readonly isBusy: boolean;
-  readonly onTogglePage: () => void;
-  readonly onClear: () => void;
+  readonly onToggleAll: () => void;
   readonly onReject: () => void;
 }
 
 export const IntakeBulkSelectionBar: React.FC<IIntakeBulkSelectionBarProps> = ({
   selectedCount,
-  pageSelectableCount,
-  allPageSelected,
+  selectableCount,
+  allSelected,
   isBusy,
-  onTogglePage,
-  onClear,
+  onToggleAll,
   onReject,
-}) => (
-  <Stack
-    horizontal
-    wrap
-    verticalAlign="center"
-    tokens={{ childrenGap: 8 }}
-    styles={{
-      root: {
-        padding: 10,
-        border: "1px solid #c7d2fe",
-        borderRadius: 8,
-        background: "#f8fbff",
-      },
-    }}
-  >
-    <strong>{selectedCount} yêu cầu đã chọn</strong>
-    <DefaultButton
-      text={allPageSelected ? "Bỏ chọn trang" : `Chọn tất cả trên trang (${pageSelectableCount})`}
-      disabled={isBusy || pageSelectableCount === 0}
-      onClick={onTogglePage}
-    />
-    <DefaultButton text="Bỏ chọn" disabled={isBusy || selectedCount === 0} onClick={onClear} />
-    <PrimaryButton
-      text={`Từ chối đã chọn (${selectedCount})`}
-      iconProps={{ iconName: "Blocked2" }}
-      disabled={isBusy || selectedCount === 0}
-      onClick={onReject}
-    />
-  </Stack>
-);
+}) => {
+  return (
+    <div className={styles.selectionBar}>
+      <div className={styles.selectionSummary}>
+        {selectedCount} yêu cầu đã chọn
+      </div>
+      <div className={styles.actionGroup}>
+        <ActionButton
+          variant="full"
+          size="medium"
+          iconName={allSelected ? "ClearSelection" : "CheckboxComposite"}
+          label={allSelected ? "Bỏ chọn tất cả" : `Chọn tất cả (${selectableCount})`}
+          aria-label={allSelected ? "Bỏ chọn tất cả" : `Chọn tất cả (${selectableCount})`}
+          disabled={isBusy || selectableCount === 0}
+          onClick={onToggleAll}
+        />
+        <ActionButton
+          variant="full"
+          size="medium"
+          iconName="Blocked2"
+          label={`Từ chối đã chọn (${selectedCount})`}
+          disabled={isBusy || selectedCount === 0}
+          loading={isBusy}
+          onClick={onReject}
+        />
+      </div>
+    </div>
+  );
+};

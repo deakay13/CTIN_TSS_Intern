@@ -46,20 +46,20 @@ export function useIntakeVM(options?: IUseIntakeVMOptions) {
   const [selectedIntakeIds, setSelectedIntakeIds] = React.useState<ReadonlySet<number>>(new Set());
   const [isBulkRejecting, setIsBulkRejecting] = React.useState(false);
 
-  const selectablePageIds = React.useMemo(() => new Set(
+  const selectableRequestIds = React.useMemo(() => new Set(
     list.selectedStatus === "ExcludedSender"
-      ? list.paginatedRequests
+      ? list.requests
         .filter((item) => item.emailExclusionMatch)
         .map((item) => item.id)
       : [],
-  ), [list.paginatedRequests, list.selectedStatus]);
+  ), [list.requests, list.selectedStatus]);
 
   React.useEffect(() => {
     setSelectedIntakeIds((current) => {
       if (list.selectedStatus !== "ExcludedSender") return new Set();
-      return new Set(Array.from(current).filter((id) => selectablePageIds.has(id)));
+      return new Set(Array.from(current).filter((id) => selectableRequestIds.has(id)));
     });
-  }, [list.selectedStatus, selectablePageIds]);
+  }, [list.selectedStatus, selectableRequestIds]);
 
   // Auto map incoming unmapped intakes
   useAutoMapIntakes(list.requests, options?.context, service, list.loadData);
@@ -111,7 +111,7 @@ export function useIntakeVM(options?: IUseIntakeVMOptions) {
   };
 
   const setIntakeSelected = (id: number, selected: boolean): void => {
-    if (!selectablePageIds.has(id)) return;
+    if (!selectableRequestIds.has(id)) return;
     setSelectedIntakeIds((current) => {
       const next = new Set(current);
       if (selected) next.add(id);
@@ -120,15 +120,13 @@ export function useIntakeVM(options?: IUseIntakeVMOptions) {
     });
   };
 
-  const toggleSelectPage = (): void => {
+  const toggleSelectAll = (): void => {
     setSelectedIntakeIds((current) => {
-      const allSelected = selectablePageIds.size > 0
-        && Array.from(selectablePageIds).every((id) => current.has(id));
-      return allSelected ? new Set() : new Set(selectablePageIds);
+      const allSelected = selectableRequestIds.size > 0
+        && Array.from(selectableRequestIds).every((id) => current.has(id));
+      return allSelected ? new Set() : new Set(selectableRequestIds);
     });
   };
-
-  const clearIntakeSelection = (): void => setSelectedIntakeIds(new Set());
 
   const bulkRejectIntakes = async (
     input: IIntakeBulkRejectInput,
@@ -137,7 +135,7 @@ export function useIntakeVM(options?: IUseIntakeVMOptions) {
     if (!options?.emailExclusionGateway) {
       throw new Error("Danh sách email không tiếp nhận chưa sẵn sàng.");
     }
-    const safeIds = input.intakeIds.filter((id) => selectablePageIds.has(id));
+    const safeIds = input.intakeIds.filter((id) => selectableRequestIds.has(id));
     setIsBulkRejecting(true);
     try {
       const result = await service.rejectIntakeRequests(
@@ -188,12 +186,11 @@ export function useIntakeVM(options?: IUseIntakeVMOptions) {
     setSearchKeyword: list.setSearchKeyword,
     resetFilters: list.resetFilters,
     selectedIntakeIds,
-    selectablePageCount: selectablePageIds.size,
-    isPageFullySelected: selectablePageIds.size > 0
-      && Array.from(selectablePageIds).every((id) => selectedIntakeIds.has(id)),
+    selectableCount: selectableRequestIds.size,
+    isAllSelected: selectableRequestIds.size > 0
+      && Array.from(selectableRequestIds).every((id) => selectedIntakeIds.has(id)),
     setIntakeSelected,
-    toggleSelectPage,
-    clearIntakeSelection,
+    toggleSelectAll,
     isBulkRejecting,
     
     // Modals

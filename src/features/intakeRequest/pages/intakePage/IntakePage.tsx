@@ -208,10 +208,7 @@ export const IntakePage: React.FC<IIntakePageProps> = ({
                 searchKeyword={vm.searchKeyword}
                 onSearchChange={vm.setSearchKeyword}
                 onResetFilters={vm.resetFilters}
-                currentPage={vm.currentPage}
-                totalPages={vm.totalPages}
                 totalItems={vm.totalItems}
-                onPageChange={vm.setCurrentPage}
                 isMobile={vm.isMobile}
               />
 
@@ -226,11 +223,10 @@ export const IntakePage: React.FC<IIntakePageProps> = ({
               {vm.selectedStatus === "ExcludedSender" && !vm.emailExclusionError && (
                 <IntakeBulkSelectionBar
                   selectedCount={vm.selectedIntakeIds.size}
-                  pageSelectableCount={vm.selectablePageCount}
-                  allPageSelected={vm.isPageFullySelected}
+                  selectableCount={vm.selectableCount}
+                  allSelected={vm.isAllSelected}
                   isBusy={vm.isBulkRejecting}
-                  onTogglePage={vm.toggleSelectPage}
-                  onClear={vm.clearIntakeSelection}
+                  onToggleAll={vm.toggleSelectAll}
                   onReject={() => {
                     setBulkRejectError(undefined);
                     setIsBulkRejectOpen(true);
@@ -242,6 +238,9 @@ export const IntakePage: React.FC<IIntakePageProps> = ({
                 isLoading={vm.isLoading}
                 error={vm.error}
                 items={vm.paginatedRequests}
+                currentPage={vm.currentPage}
+                totalPages={vm.totalPages}
+                onPageChange={vm.setCurrentPage}
                 isMobile={vm.isMobile}
                 onOpenDetail={vm.openDetail}
                 selectable={vm.selectedStatus === "ExcludedSender"}

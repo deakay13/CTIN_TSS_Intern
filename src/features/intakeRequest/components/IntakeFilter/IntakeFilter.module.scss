@@ -100,7 +100,7 @@
 .secondaryRow {
   display: flex;
   align-items: center;
-  justify-content: space-between;
+  justify-content: flex-start;
   flex-wrap: wrap;
   gap: 12px;
   margin-top: 12px;
@@ -182,27 +182,6 @@
   }
 }
 
-.toolbarPager {
-  display: flex;
-  align-items: center;
-  flex-shrink: 0;
-
-  :global(div[class*="pager"]) {
-    margin-top: 0 !important;
-    gap: 8px !important;
-  }
-
-  :global(button[class*="button"]) {
-    width: 28px !important;
-    height: 28px !important;
-  }
-
-  :global(span[class*="info"]) {
-    min-width: 70px !important;
-    font-size: 12px !important;
-  }
-}
-
 @media (min-width: 1025px) and (max-width: 1279px) {
   .searchCol {
     flex: 1 1 100%;
@@ -226,16 +205,6 @@
     box-sizing: border-box;
   }
 
-  .secondaryRow {
-    flex-direction: column;
-    align-items: stretch;
-    gap: 8px;
-  }
-
-  .toolbarPager {
-    justify-content: center;
-    width: 100%;
-  }
 }
 
 @media (min-width: 769px) and (max-width: 1024px) {
@@ -286,16 +255,6 @@
     box-sizing: border-box;
   }
 
-  .secondaryRow {
-    flex-direction: column;
-    align-items: stretch;
-    gap: 8px;
-  }
-
-  .toolbarPager {
-    justify-content: center;
-    width: 100%;
-  }
 }
 
 @media (max-width: 360px) {
@@ -335,14 +294,4 @@
     box-sizing: border-box;
   }
 
-  .secondaryRow {
-    flex-direction: column;
-    align-items: stretch;
-    gap: 8px;
-  }
-
-  .toolbarPager {
-    justify-content: center;
-    width: 100%;
-  }
 }
