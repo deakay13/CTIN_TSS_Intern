@@ -19,6 +19,7 @@ export interface IIntakeFilterProps {
     ticketCreated: number;
     rejected: number;
     duplicate: number;
+    excludedSender: number;
     needsInfo?: number;
     unreplied?: number;
   };
@@ -77,6 +78,7 @@ export const IntakeFilter: React.FC<IIntakeFilterProps> = ({
     { id: "ConfirmedPending", label: `Đã xác nhận (${statusCounts.confirmedPending})` },
     { id: "TicketCreated", label: `Đã tạo Ticket (${statusCounts.ticketCreated})` },
     { id: "Unreplied", label: `Chưa phản hồi Email (${statusCounts.unreplied ?? 0})` },
+    { id: "ExcludedSender", label: `Email không tiếp nhận (${statusCounts.excludedSender})`, iconName: "Blocked2" },
     { id: "Rejected", label: `Từ chối (${statusCounts.rejected})` },
     { id: "Duplicate", label: `Trùng lặp (${statusCounts.duplicate})` },
   ], [statusCounts]);

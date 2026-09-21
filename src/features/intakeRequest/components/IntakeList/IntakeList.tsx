@@ -12,6 +12,9 @@ export interface IIntakeListProps {
   items: readonly IIntakeRequest[];
   isMobile?: boolean;
   onOpenDetail(item: IIntakeRequest): void;
+  selectable?: boolean;
+  selectedIds?: ReadonlySet<number>;
+  onSelectionChange?(item: IIntakeRequest, selected: boolean): void;
 }
 
 export const IntakeList: React.FC<IIntakeListProps> = ({
@@ -20,6 +23,9 @@ export const IntakeList: React.FC<IIntakeListProps> = ({
   items,
   isMobile,
   onOpenDetail,
+  selectable,
+  selectedIds,
+  onSelectionChange,
 }) => {
   if (isLoading) return <IntakeListSkeleton isMobile={isMobile} />;
   if (error) return <ErrorState message={error} />;
@@ -29,7 +35,14 @@ export const IntakeList: React.FC<IIntakeListProps> = ({
     <div className={styles.container}>
       <div className={`${styles.listGrid} ${isMobile ? styles.mobileGrid : ""}`}>
         {items.map((item) => (
-          <IntakeCardItem key={item.id} item={item} onOpenDetail={onOpenDetail} />
+          <IntakeCardItem
+            key={item.id}
+            item={item}
+            onOpenDetail={onOpenDetail}
+            selectable={selectable}
+            selected={selectedIds?.has(item.id)}
+            onSelectionChange={onSelectionChange}
+          />
         ))}
       </div>
     </div>

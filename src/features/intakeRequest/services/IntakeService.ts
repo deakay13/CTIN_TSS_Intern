@@ -1,5 +1,7 @@
 import type {
   IIntakeConvertPayload,
+  IIntakeBulkRejectInput,
+  IIntakeBulkRejectResult,
   IIntakeFilter,
   IIntakeIntegrationLog,
   IIntakeNotificationItem,
@@ -18,6 +20,8 @@ import type {
   IIntakeMessageRepository,
 } from "../models/IIntakeRepositories";
 import { IntakeConversionService } from "./IntakeConversionService";
+import { IntakeRejectionService } from "./IntakeRejectionService";
+import type { IIntakeEmailExclusionGateway } from "../contracts/IIntakeEmailExclusionGateway";
 
 export type { IIntakeNotificationSummary };
 
@@ -31,6 +35,7 @@ const NULL_MESSAGE_REPO: IIntakeMessageRepository = {
 
 export default class IntakeService {
   private readonly conversionService: IntakeConversionService;
+  private readonly rejectionService: IntakeRejectionService;
 
   public constructor(
     private readonly queryRepo: IIntakeQueryRepository,
@@ -40,6 +45,7 @@ export default class IntakeService {
     private readonly messageRepo: IIntakeMessageRepository = NULL_MESSAGE_REPO
   ) {
     this.conversionService = new IntakeConversionService(queryRepo, commandRepo, logRepo);
+    this.rejectionService = new IntakeRejectionService(queryRepo, commandRepo, logRepo);
   }
 
   public async fetchIntakeRequests(filter?: IIntakeFilter): Promise<readonly IIntakeRequest[]> {
@@ -251,53 +257,14 @@ export default class IntakeService {
   }
 
   public async rejectIntakeRequest(payload: IIntakeRejectPayload): Promise<void> {
-    if (!payload.reason.trim()) throw new Error("Vui lòng nhập lý do từ chối hoặc chọn phiếu trùng lặp.");
-    try {
-      const intake = await this.queryRepo.getIntakeById(payload.intakeId);
-      if (!intake) throw new Error("Yêu cầu tiếp nhận không tồn tại.");
-      const sharePointId = await this.resolveSharePointIntakeId(payload.intakeId, intake);
-      const statusVal = payload.type === "Duplicate" ? "Duplicate" : "Rejected";
-      const updatePayload: Record<string, unknown> = {
-        Status: statusVal,
-        RejectionReason: payload.reasonCode || payload.reason,
-        RejectExplanation: payload.note || payload.reason,
-      };
-      if (payload.note) updatePayload.Note = payload.note;
-      if (payload.type === "Duplicate" && payload.masterIntakeId !== undefined) {
-        const duplicateOfIntakeId = Number(payload.masterIntakeId);
-        if (
-          !Number.isSafeInteger(duplicateOfIntakeId)
-          || duplicateOfIntakeId <= 0
-          || duplicateOfIntakeId === payload.intakeId
-        ) {
-          throw new Error("Yêu cầu gốc được chọn không hợp lệ.");
-        }
-        updatePayload.DuplicateOfIntakeId = duplicateOfIntakeId;
-      }
+    return this.rejectionService.rejectIntakeRequest(payload);
+  }
 
-      await this.commandRepo.updateIntake(sharePointId, updatePayload);
-      await this.cleanupBridgeIntake(intake);
-
-      this.logRepo.addNotificationLog({
-        status: "Success",
-        intakeId: sharePointId,
-        sourceModule: "Intake",
-        actionType: "Reject",
-        idempotencyKey: `Intake-Reject-${payload.intakeId}`,
-        entityKey: `Intake-${payload.intakeId}`,
-      });
-    } catch (error: any) {
-      this.logRepo.addNotificationLog({
-        status: "Failed",
-        intakeId: payload.intakeId,
-        sourceModule: "Intake",
-        actionType: "Reject",
-        idempotencyKey: `Intake-Reject-Failed-${payload.intakeId}`,
-        entityKey: `Intake-${payload.intakeId}`,
-        lastError: error.message || String(error),
-      });
-      throw error;
-    }
+  public rejectIntakeRequests(
+    input: IIntakeBulkRejectInput,
+    exclusionGateway: IIntakeEmailExclusionGateway,
+  ): Promise<IIntakeBulkRejectResult> {
+    return this.rejectionService.rejectIntakeRequests(input, exclusionGateway);
   }
 
   public async systemPatchIntakeMetadata(id: number, metadata: Record<string, unknown>): Promise<void> {

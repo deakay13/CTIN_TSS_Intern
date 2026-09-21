@@ -4,6 +4,7 @@ import {
   type ISlaProjectMappingAdministrationRepository,
   type ISlaRecalculationCatalog,
   type ISlaRecipientContext,
+  type ISlaRecipientIdentity,
   type SlaWarningRecipientTarget,
   type ISlaTicketAdministrationWorkspace,
   type ITicketSlaAggregate,
@@ -272,6 +273,17 @@ implements ISlaTicketAdministrationWorkspace {
     return ticket
       ? this.recipientResolver.resolve(ticket, targets)
       : { targets: {} };
+  }
+
+  public resolveNotificationRecipientIdentities(
+    emails: readonly string[],
+  ): Promise<readonly ISlaRecipientIdentity[]> {
+    return this.recipientResolver
+      ? this.recipientResolver.resolveIdentities(emails)
+      : Promise.resolve(emails
+        .map((email) => email.trim().toLowerCase())
+        .filter(Boolean)
+        .map((email) => ({ email })));
   }
 
   private async hydrate(

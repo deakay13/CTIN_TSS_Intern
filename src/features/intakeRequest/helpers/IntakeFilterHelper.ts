@@ -22,6 +22,8 @@ export class IntakeFilterHelper {
           if (!hasCreatedTicket(item)) return false;
         } else if (filter.status === "Unreplied") {
           if (!hasCreatedTicket(item) || item.isReplied) return false;
+        } else if (filter.status === "ExcludedSender") {
+          if (!isActionableIntake(item) || !item.emailExclusionMatch) return false;
         } else if (filter.status === "NeedsReview") {
           // INT-EMAIL-02: match the exact SharePoint Choice value "NeedsReview"
           if (!/^needsreview$/i.test(itemStatus)) return false;

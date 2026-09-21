@@ -234,6 +234,42 @@ describe("useSlaAdministrationVM RBAC and version history", () => {
     hook.unmount();
   });
 
+  it("loads display identities for notification logs without changing delivery recipients", async () => {
+    const resolveIdentities = jest.fn((emails: readonly string[]) => Promise.resolve(
+      emails.map((email) => ({ email, displayName: email === "agent@example.test" ? "Nguyễn Văn Minh" : "Team lead" })),
+    ));
+    const dataSource = Object.assign(
+      new MockSlaAdministrationDataSource(
+        undefined,
+        () => new Date("2026-07-30T00:00:00.000Z"),
+      ),
+      { resolveNotificationRecipientIdentities: resolveIdentities },
+    );
+    const hook = await renderHook(
+      (props: { actor: ISlaRuntimeAccess; dataSource: ISlaAdministrationDataSource }) =>
+        useSlaAdministrationVM(props.actor, props.dataSource),
+      { actor: adminAccess(), dataSource },
+    );
+
+    await act(async () => {
+      await hook.getResult().evaluateNotifications();
+    });
+
+    expect(resolveIdentities).toHaveBeenCalledWith([
+      "agent@example.test",
+      "teamlead@example.test",
+    ]);
+    expect(hook.getResult().notificationRecipientIdentities["agent@example.test"]).toEqual({
+      email: "agent@example.test",
+      displayName: "Nguyễn Văn Minh",
+    });
+    expect(hook.getResult().notificationLogs[0].recipients).toEqual([
+      "agent@example.test",
+      "teamlead@example.test",
+    ]);
+    hook.unmount();
+  });
+
   it("previews alerting Tickets and recipients without writing or dispatching", async () => {
     const dataSource = new MockSlaAdministrationDataSource(
       undefined,
@@ -261,6 +297,10 @@ describe("useSlaAdministrationVM RBAC and version history", () => {
       ticketCode: "TSS-202607-1001",
       assignees: [{ email: "agent@example.test" }],
       recipients: ["agent@example.test", "teamlead@example.test"],
+      recipientIdentities: [
+        { email: "agent@example.test" },
+        { email: "teamlead@example.test" },
+      ],
       status: "New",
     }));
     expect(append).not.toHaveBeenCalled();

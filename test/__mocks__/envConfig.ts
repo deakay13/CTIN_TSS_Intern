@@ -83,6 +83,8 @@ export const ENV_POWER_AUTOMATE_FLOW_URL =
   "https://flow.mock.example/invoke?sig=test";
 export const ENV_TSS_INTAKE_REQUESTS_LIST_TITLE = "TSS_IntakeRequests";
 export const ENV_TSS_INTAKE_MESSAGES_LIST_TITLE = "TSS_IntakeMessages";
+export const ENV_TSS_INTAKE_EMAIL_EXCLUSIONS_LIST_TITLE =
+  "TSS_IntakeEmailExclusions";
 
 export const ENV_TSS_INTEGRATION_LOGS_LIST_TITLE = "TSS_IntegrationLogs";
 export const ENV_TSS_NOTIFICATION_LOGS_LIST_TITLE = "TSS_NotificationLogs";

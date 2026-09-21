@@ -13,6 +13,7 @@ import type {
 export interface IIntakeQueryRepository {
   getIntakeRequests(filter?: IIntakeFilter): Promise<readonly IIntakeRequest[]>;
   getIntakeById(id: number): Promise<IIntakeRequest | undefined>;
+  getIntakesByIds(ids: readonly number[]): Promise<readonly IIntakeRequest[]>;
   checkDuplicateIntake(payload: Partial<IQuickIntakePayload>): Promise<boolean>;
   getSeverityIdByLevel(level: string): Promise<number | undefined>;
   removeBridgeIntake?(intake: IIntakeRequest): Promise<void>;

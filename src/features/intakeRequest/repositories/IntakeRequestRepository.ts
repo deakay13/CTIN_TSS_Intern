@@ -293,8 +293,55 @@ export class IntakeRequestRepository extends ListRepository implements IIntakeQu
   }
 
   public async getIntakeById(id: number): Promise<IIntakeRequest | undefined> {
-    const all = await this.getIntakeRequests({ id });
-    return all.find((req) => req.id === id);
+    return (await this.getIntakesByIds([id]))[0];
+  }
+
+  public async getIntakesByIds(ids: readonly number[]): Promise<readonly IIntakeRequest[]> {
+    const uniqueIds = Array.from(new Set(ids.filter((id) => Number.isSafeInteger(id) && id !== 0)));
+    if (uniqueIds.length === 0) return [];
+
+    const found = new Map<number, IIntakeRequest>();
+    const bridgeIds = uniqueIds.filter((id) => id < 0);
+    if (bridgeIds.length > 0) {
+      const bridgeItems = await this.getBridgeIntakeRequests();
+      bridgeItems.forEach((item) => {
+        if (bridgeIds.includes(item.id)) found.set(item.id, item);
+      });
+    }
+
+    const sharePointIds = uniqueIds.filter((id) => id > 0);
+    const chunkSize = 50;
+    for (let offset = 0; offset < sharePointIds.length; offset += chunkSize) {
+      const chunk = sharePointIds.slice(offset, offset + chunkSize);
+      const result = await this.getItems<Record<string, unknown>>(
+        ENV_TSS_INTAKE_REQUESTS_LIST_TITLE,
+        {
+          filter: chunk.map((id) => `Id eq ${id}`).join(" or "),
+          top: chunk.length,
+          select: [
+            "*",
+            "ConfirmedTicketId/Id", "ConfirmedTicketId/Title", "ConfirmedTicketId/TicketCode",
+            "MatchedTicketId/Id", "MatchedTicketId/Title", "MatchedTicketId/TicketCode",
+            "DuplicateOfIntake/Id", "DuplicateOfIntake/IntakeCode",
+            "SuggestedCustomerId/Id", "SuggestedCustomerId/Title",
+            "SuggestedProjectId/Id", "SuggestedProjectId/Title",
+            "SuggestedDeviceId/Id", "SuggestedDeviceId/Title",
+            "SuggestedSerial/Id", "SuggestedSerial/Title",
+          ],
+          expand: [
+            "ConfirmedTicketId", "MatchedTicketId", "DuplicateOfIntake",
+            "SuggestedCustomerId", "SuggestedProjectId", "SuggestedDeviceId", "SuggestedSerial",
+          ],
+        },
+      );
+      IntakeODataMapper.mapODataToIntakeRequests(result.items, {}).forEach((item) => {
+        found.set(item.id, { ...item, recordOrigin: "sharepoint" });
+      });
+    }
+
+    return uniqueIds
+      .map((id) => found.get(id))
+      .filter((item): item is IIntakeRequest => item !== undefined);
   }
 
   public async checkDuplicateIntake(payload: Partial<import("../models/IIntakeRequest").IQuickIntakePayload>): Promise<boolean> {

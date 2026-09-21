@@ -4,6 +4,7 @@ export * from "./models/IIntakeRequest";
 
 export * from "./models/IIntakeRepositories";
 export * from "./contracts/IIntakeEmailReply";
+export * from "./contracts/IIntakeEmailExclusionGateway";
 export { createIntakeEmailReplyContext } from "./helpers/intakeEmailReplyContext";
 
 export { IntakeRequestRepository, MOCK_INTAKE_REQUESTS } from "./repositories/IntakeRequestRepository";
@@ -12,6 +13,7 @@ export { default as IntakeLogRepository, MOCK_INTEGRATION_LOGS } from "./reposit
 
 export { default as IntakeService } from "./services/IntakeService";
 export * from "./services/IntakeService";
+export * from "./services/IntakeRejectionService";
 export { default as IntakeEmailReplyService } from "./services/IntakeEmailReplyService";
 
 export * from "./viewmodels/useIntakeVM";
@@ -29,6 +31,8 @@ export * from "./components/IntakeConvertModal/IntakeConvertModal";
 export * from "./components/IntakeRejectModal/IntakeRejectModal";
 export * from "./components/IntakeIntegrationDrawer/IntakeIntegrationDrawer";
 export * from "./components/IntakeEmailReplyModal/IntakeEmailReplyModal";
+export * from "./components/IntakeBulkSelection/IntakeBulkSelectionBar";
+export * from "./components/IntakeBulkRejectDialog/IntakeBulkRejectDialog";
 
 export { IntakePage } from "./pages/intakePage/IntakePage";
 export { IntakeRoutePage } from "./pages/intakePage/IntakeRoutePage";

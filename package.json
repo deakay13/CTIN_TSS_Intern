@@ -75,7 +75,7 @@
     "react-test-renderer": "17.0.1",
     "ts-jest": "^29.4.6",
     "typescript": "4.7.4",
-    "webpack": "^5.103.0"
+    "webpack": "5.88.2"
   },
   "overrides": {
     "postcss": "^8.4.31",

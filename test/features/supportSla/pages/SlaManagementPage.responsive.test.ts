@@ -126,14 +126,14 @@ describe("SlaManagementPage responsive UI checkpoints", () => {
     expect(eventsSection).toContain('id: "sla-events:evaluate-notifications"');
     expect(eventsSection).toContain('id: "sla-events:notification-log"');
     expect(eventsSection).toContain('label="Quét và gửi cảnh báo"');
-    expect(eventsSection).toContain("onBack={() => setShowNotificationLog(false)}");
-    expect(eventsSection).toContain("setShowNotificationLog(true)");
+    expect(eventsSection).toContain("onBack={() => onNotificationLogChange(false)}");
+    expect(eventsSection).toContain("onNotificationLogChange(true)");
     expect(eventsSection).toContain("vm.previewNotifications()");
     expect(eventsSection).toContain("<SlaNotificationPreviewModal");
     expect(eventsSection).not.toContain('title="Quét và gửi cảnh báo SLA?"');
     expect(notificationPreviewModal).toContain("Ticket đang cảnh báo");
     expect(notificationPreviewModal).toContain("Người đang đảm nhận");
-    expect(notificationPreviewModal).toContain("Email sẽ nhận");
+    expect(notificationPreviewModal).toContain("Người sẽ nhận");
     expect(notificationPreviewModal).toContain("useIsMobile(1024)");
     expect(notificationPreviewModal).toContain('size={isCompactViewport ? "fullscreen" : "xlarge"}');
     expect(notificationPreviewModal).toContain("SlaMobileCardList");
@@ -150,6 +150,8 @@ describe("SlaManagementPage responsive UI checkpoints", () => {
     expect(definitionsSection).not.toContain('label: "Nhập Excel"');
     expect(notificationLogPanel).toContain('aria-label="Nhật ký cảnh báo SLA"');
     expect(notificationLogPanel).toContain('label="Quay lại Sự kiện SLA"');
+    expect(notificationLogPanel).toContain("hideInfo");
+    expect(notificationLogPanel).not.toContain("SlaMetricStrip");
     expect(notificationLogPanel).toContain("onClick={onBack}");
     expect(notificationLogPanel).toContain("{!isMobile && (");
     expect(notificationLogPanel).toContain("vm.replayNotification(command.key)");

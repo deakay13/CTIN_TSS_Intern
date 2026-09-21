@@ -141,4 +141,29 @@ describe("useSlaSectionMetrics", () => {
     expect(metrics[2]).toEqual(expect.objectContaining({ label: "Có nguy cơ", value: 1, tone: "warning", icon: "Warning" }));
     expect(metrics[3]).toEqual(expect.objectContaining({ label: "Đã vi phạm", value: 1, tone: "danger", icon: "ErrorBadge" }));
   });
+
+  it("uses notification count for the events header while the warning log is open", async () => {
+    const vm = {
+      ...createMockVm(),
+      notificationLogs: [
+        { status: "Pending" },
+        { status: "Processing" },
+        { status: "Sent" },
+        { status: "Sent" },
+        { status: "Failed" },
+        { status: "DeadLetter" },
+      ],
+    } as unknown as ISlaAdministrationViewModel;
+    const hook = await renderHook(
+      ({ showNotificationLog }) => useSlaSectionMetrics("events", vm, showNotificationLog),
+      { showNotificationLog: true },
+    );
+    const metrics = hook.getResult();
+
+    expect(metrics).toHaveLength(4);
+    expect(metrics[0]).toEqual(expect.objectContaining({ label: "Tổng thông báo", value: 6, tone: "info", icon: "Mail" }));
+    expect(metrics[1]).toEqual(expect.objectContaining({ label: "Đang chờ gửi", value: 2, tone: "info", icon: "Processing" }));
+    expect(metrics[2]).toEqual(expect.objectContaining({ label: "Đã gửi", value: 2, tone: "success", icon: "CheckMark" }));
+    expect(metrics[3]).toEqual(expect.objectContaining({ label: "Gửi lỗi / ngừng xử lý", value: 2, tone: "danger", icon: "ErrorBadge" }));
+  });
 });

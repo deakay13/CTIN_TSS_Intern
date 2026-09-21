@@ -17,6 +17,18 @@ const intakeAt = (receivedAt: string): IIntakeRequest => ({
 });
 
 describe("IntakeFilterHelper", () => {
+  it("shows only actionable requests with a dynamic exclusion match", () => {
+    const baseRequest = intakeAt("2026-01-07T12:00:00.000Z");
+    const matching = {
+      ...baseRequest,
+      id: 10,
+      emailExclusionMatch: { intakeId: 10, ruleId: 2, matchType: "Domain" as const, value: "example.com", label: "Khớp tên miền: example.com" },
+    };
+    const terminal = { ...matching, id: 11, status: "Rejected" as const };
+    const noMatch = { ...baseRequest, id: 12 };
+    expect(IntakeFilterHelper.filterList([matching, terminal, noMatch], { status: "ExcludedSender" }))
+      .toEqual([matching]);
+  });
   it("includes requests received on the selected end date", () => {
     const selectedDate = new Date(2026, 0, 7);
     const receivedAt = new Date(2026, 0, 7, 23, 30).toISOString();
