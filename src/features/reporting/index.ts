@@ -143,6 +143,7 @@ export function createReportServices(
 
   const phase2 = createReportPhase2Services({
     context,
+    principalEmail: runtimeAccess.snapshot.principalEmail,
     query: core.query,
     filterOptions: core.filterOptions,
     assertAllowed: (action) => runtimeAccess.assertAllowed(action),

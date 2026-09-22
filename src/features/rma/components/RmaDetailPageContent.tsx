@@ -164,6 +164,18 @@ export const RmaDetailPageContent: React.FC<IRmaDetailPageContentProps> = ({ rma
   })), [rmaCaseId, vm.actions, vm.mutationKey]);
   useRegisterMobileActions(`rma:detail:${rmaCaseId}`, mobileActions);
 
+  const orderedActions = React.useMemo(() => {
+    const primary: IRmaActionDescriptor[] = [];
+    const secondary: IRmaActionDescriptor[] = [];
+    const danger: IRmaActionDescriptor[] = [];
+    for (const a of vm.actions) {
+      if (a.key === "cancel" || a.key === "reject") danger.push(a);
+      else if (a.key === "correct") secondary.push(a);
+      else primary.push(a);
+    }
+    return [...primary, ...secondary, ...danger];
+  }, [vm.actions]);
+
   if (vm.state === "loading" && !vm.rmaCase) return <PageState kind="loading" message="Đang tải hồ sơ RMA..." />;
   if (vm.state === "error" && !vm.rmaCase) return <PageState kind="error" message={vm.error || "Không thể tải hồ sơ RMA."} action={{ label: "Thử lại", onClick: () => void vm.reload() }} />;
   if (!vm.rmaCase) return <PageState kind="empty" message="Không tìm thấy hồ sơ RMA." />;
@@ -174,20 +186,57 @@ export const RmaDetailPageContent: React.FC<IRmaDetailPageContentProps> = ({ rma
       <PageLayout
         title={item.code}
         description={`RMA của Ticket ${item.ticketCode || `#${item.ticketId}`}`}
-        actions={!isMobile && vm.actions.length ? (
-          <div className={styles.detailActions} aria-label="Thao tác RMA">
-            {vm.actions.map((action) => (
-              <PrimaryButton
-                key={action.key}
-                text={action.label}
-                iconProps={{ iconName: action.iconName }}
-                onClick={() => setSelectedAction(action)}
-                disabled={Boolean(vm.mutationKey || action.disabledReason)}
-                title={action.disabledReason}
-              />
-            ))}
+        actions={
+          <div className={styles.headerRight}>
+            <span className={styles.statusBadge} aria-label={`Trạng thái RMA: ${rmaStatusLabel(item.status)}`}>
+              <Icon iconName="Repair" aria-hidden="true" />
+              {rmaStatusLabel(item.status)}
+            </span>
+            {!isMobile && orderedActions.length > 0 ? (
+              <div className={styles.detailActions} aria-label="Thao tác RMA">
+                {orderedActions.map((action) => {
+                  if (action.key === "cancel" || action.key === "reject") {
+                    return (
+                      <DefaultButton
+                        key={action.key}
+                        text={action.label}
+                        iconProps={{ iconName: action.iconName }}
+                        className={styles.dangerActionBtn}
+                        onClick={() => setSelectedAction(action)}
+                        disabled={Boolean(vm.mutationKey || action.disabledReason)}
+                        title={action.disabledReason}
+                      />
+                    );
+                  }
+                  if (action.key === "correct") {
+                    return (
+                      <DefaultButton
+                        key={action.key}
+                        text={action.label}
+                        iconProps={{ iconName: action.iconName }}
+                        className={styles.secondaryActionBtn}
+                        onClick={() => setSelectedAction(action)}
+                        disabled={Boolean(vm.mutationKey || action.disabledReason)}
+                        title={action.disabledReason}
+                      />
+                    );
+                  }
+                  return (
+                    <PrimaryButton
+                      key={action.key}
+                      text={action.label}
+                      iconProps={{ iconName: action.iconName }}
+                      className={styles.primaryActionBtn}
+                      onClick={() => setSelectedAction(action)}
+                      disabled={Boolean(vm.mutationKey || action.disabledReason)}
+                      title={action.disabledReason}
+                    />
+                  );
+                })}
+              </div>
+            ) : undefined}
           </div>
-        ) : undefined}
+        }
       >
       {vm.error && <MessageBar messageBarType={MessageBarType.error} actions={<DefaultButton text="Tải lại" onClick={() => void vm.reload()} />}>{vm.error}</MessageBar>}
       {vm.operationWarnings.length > 0 && <MessageBar messageBarType={MessageBarType.warning} data-testid="rma-operation-warnings">
@@ -206,11 +255,11 @@ export const RmaDetailPageContent: React.FC<IRmaDetailPageContentProps> = ({ rma
       >
         Hồ sơ đang ở trạng thái đồng bộ {vm.consistencyAlert.state}. Khóa thao tác: {vm.consistencyAlert.operationKey || "—"}. {vm.consistencyAlert.errorCode || ""}
       </MessageBar>}
-      <section className={`${styles.surface} ${styles.statusBarCard}`}>
-        <div className={styles.statusBarHeader}>
-          <span className={styles.statusBadge} aria-label={`Trạng thái RMA: ${rmaStatusLabel(item.status)}`}>
-            <Icon iconName="Repair" aria-hidden="true" />
-            {rmaStatusLabel(item.status)}
+      <section className={styles.statusBarCard}>
+        <div className={styles.statusBarCardHeader}>
+          <span className={styles.statusBarCardTitle}>
+            <Icon iconName="ProgressLoopOuter" className={styles.statusBarCardIcon} aria-hidden="true" />
+            Tiến trình xử lý RMA
           </span>
         </div>
         <RmaStatusBar source={item} />

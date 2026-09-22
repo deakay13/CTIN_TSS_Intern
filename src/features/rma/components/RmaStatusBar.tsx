@@ -13,13 +13,22 @@ const classFor = (step: IRmaStatusBarStep): string => [
   step.state === "terminal" ? styles.statusStepTerminal : "",
 ].filter(Boolean).join(" ");
 
-const Step: React.FC<{ step: IRmaStatusBarStep }> = ({ step }) => (
-  <div className={classFor(step)} aria-current={step.state === "current" || step.state === "terminal" ? "step" : undefined}>
-    <span className={styles.statusIcon} aria-hidden="true"><Icon iconName={step.iconName} /></span>
-    <span className={styles.statusText}>
-      <span>{step.label}</span>
+const Step: React.FC<{ step: IRmaStatusBarStep; isLast: boolean }> = ({ step, isLast }) => (
+  <div
+    role="listitem"
+    className={classFor(step)}
+    aria-current={step.state === "current" || step.state === "terminal" ? "step" : undefined}
+  >
+    <div className={styles.stepVisual}>
+      <span className={styles.statusIcon} aria-hidden="true">
+        <Icon iconName={step.state === "completed" ? "CheckMark" : step.iconName} />
+      </span>
+      {!isLast && <div className={styles.stepConnector} aria-hidden="true" />}
+    </div>
+    <div className={styles.statusText}>
+      <span className={styles.statusLabel}>{step.label}</span>
       {step.date && <time className={styles.statusDate} dateTime={step.date}>{step.date.slice(0, 10)}</time>}
-    </span>
+    </div>
   </div>
 );
 
@@ -29,7 +38,9 @@ export const RmaStatusBar: React.FC<IRmaStatusBarProps> = ({ source }) => {
   return (
     <div className={styles.statusBarContainer}>
       <div aria-label="Tiến độ RMA" role="list" className={styles.statusBar}>
-        {steps.map((step) => <div role="listitem" key={step.key}><Step step={step} /></div>)}
+        {steps.map((step, idx) => (
+          <Step key={step.key} step={step} isLast={idx === steps.length - 1} />
+        ))}
       </div>
       {model.terminal?.reason && (
         <div className={styles.terminalReasonAlert} role="alert">

@@ -24,6 +24,7 @@ export interface IReportPhase2Services {
 
 export interface ICreateReportPhase2ServicesOptions {
   readonly context: WebPartContext;
+  readonly principalEmail?: string;
   readonly query: ReportQueryService;
   readonly filterOptions: ReportFilterOptionService;
   readonly assertAllowed?: (action: ReportPermissionActionCode) => Promise<void>;
@@ -36,6 +37,7 @@ export interface ICreateReportPhase2ServicesOptions {
 
 export const createReportPhase2Services = ({
   context,
+  principalEmail,
   query,
   filterOptions,
   assertAllowed = async () => undefined,
@@ -47,7 +49,13 @@ export const createReportPhase2Services = ({
   const detailReader = new ReportDetailReadService(dataRepository, sourceRepository, sourceBroker);
 
   const workloadReader = new ReportWorkloadReadService(dataRepository, sourceRepository, sourceBroker);
-  const drilldown = new ReportDrilldownService(detailReader, query, filterOptions, getDataScope);
+  const drilldown = new ReportDrilldownService(
+    detailReader,
+    query,
+    filterOptions,
+    getDataScope,
+    principalEmail,
+  );
   const workload = new ReportWorkloadService(workloadReader, query, filterOptions,
     async (queryValue, options) => getDataScope("report.workload.view", queryValue, options));
   const customerProject = new ReportCustomerProjectService(detailReader, query, filterOptions,

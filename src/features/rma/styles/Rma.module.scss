@@ -255,14 +255,132 @@
 .statusBadge {
   display: inline-flex;
   align-items: center;
-  gap: 5px;
-  border-radius: 12px;
-  padding: 3px 9px;
+  gap: 6px;
+  border-radius: 16px;
+  padding: 4px 12px;
   background: #eff6fc;
   color: #005a9e;
-  font-size: 12px;
+  border: 1px solid #c7e0f4;
+  font-size: 13px;
   font-weight: 600;
   white-space: nowrap;
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.04);
+}
+
+.headerRight {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+
+  @media (max-width: 1024px) {
+    width: 100%;
+    justify-content: space-between;
+  }
+
+  @media (max-width: 768px) {
+    width: 100%;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 8px;
+  }
+}
+
+.primaryActionBtn {
+  background-color: #0078d4 !important;
+  border-color: #0078d4 !important;
+  color: #ffffff !important;
+  font-weight: 600 !important;
+  box-shadow: 0 1px 2px rgba(0, 120, 212, 0.25) !important;
+
+  :global(.ms-Button-icon) {
+    color: #ffffff !important;
+  }
+
+  &:hover:not(:disabled) {
+    background-color: #106ebe !important;
+    border-color: #106ebe !important;
+    box-shadow: 0 2px 5px rgba(0, 120, 212, 0.35) !important;
+  }
+}
+
+.secondaryActionBtn {
+  background-color: #ffffff !important;
+  border: 1px solid #d1d5db !important;
+  color: #374151 !important;
+  font-weight: 500 !important;
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.04) !important;
+
+  :global(.ms-Button-icon) {
+    color: #4b5563 !important;
+  }
+
+  &:hover:not(:disabled) {
+    background-color: #f9fafb !important;
+    border-color: #9ca3af !important;
+    color: #111827 !important;
+  }
+}
+
+.dangerActionBtn {
+  background-color: #ffffff !important;
+  border: 1px solid #fca5a5 !important;
+  color: #a4262c !important;
+  font-weight: 500 !important;
+  box-shadow: 0 1px 2px rgba(239, 68, 68, 0.05) !important;
+
+  :global(.ms-Button-icon) {
+    color: #a4262c !important;
+  }
+
+  &:hover:not(:disabled) {
+    background-color: #fdf2f2 !important;
+    border-color: #ef4444 !important;
+    color: #7f1d1d !important;
+
+    :global(.ms-Button-icon) {
+      color: #7f1d1d !important;
+    }
+  }
+}
+
+.statusBarCard {
+  background: #ffffff;
+  border: 1px solid #e2e8f0;
+  border-radius: 12px;
+  box-shadow: 0 1px 3px rgba(15, 23, 42, 0.05);
+  padding: 14px 20px 16px;
+  min-width: 0;
+  width: 100%;
+  box-sizing: border-box;
+
+  @media (max-width: 768px) {
+    padding: 14px 16px;
+  }
+}
+
+.statusBarCardHeader {
+  display: flex;
+  align-items: center;
+  margin-bottom: 12px;
+  padding-bottom: 8px;
+  border-bottom: 1px solid #f1f5f9;
+}
+
+.statusBarCardTitle {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12px;
+  font-weight: 600;
+  color: #475569;
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
+}
+
+.statusBarCardIcon {
+  font-size: 14px;
+  color: #0078d4;
 }
 
 .statusBarContainer {
@@ -272,53 +390,134 @@
 
 .statusBar {
   display: flex;
+  align-items: flex-start;
   overflow-x: auto;
-  padding: 2px 2px 4px;
+  padding: 4px 0 6px;
   scrollbar-width: thin;
+  width: 100%;
 }
 
 .statusStep {
   position: relative;
   display: flex;
-  flex: 1 0 145px;
+  flex-direction: column;
   align-items: flex-start;
-  gap: 8px;
-  padding-right: 18px;
-  color: #605e5c;
+  flex: 1 1 0;
+  min-width: 140px;
+  color: #64748b;
+  padding-right: 8px;
 }
 
-.statusStep::after {
-  content: "";
-  position: absolute;
-  top: 12px;
-  left: 29px;
-  right: 0;
-  height: 2px;
-  background: #d2d0ce;
+.stepVisual {
+  display: flex;
+  align-items: center;
+  position: relative;
+  width: 100%;
 }
-
-.statusStep:last-child::after { display: none; }
-.statusStepCompleted { color: #107c41; }
-.statusStepCompleted::after { background: #107c41; }
-.statusStepCurrent { color: #005a9e; font-weight: 600; }
-.statusStepTerminal { color: #a4262c; font-weight: 600; }
 
 .statusIcon {
   position: relative;
-  z-index: 1;
+  z-index: 2;
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: 26px;
-  height: 26px;
-  flex: 0 0 26px;
+  width: 28px;
+  height: 28px;
+  flex: 0 0 28px;
   border-radius: 50%;
-  background: #fff;
-  border: 2px solid currentColor;
+  background: #ffffff;
+  border: 2px solid #cbd5e1;
+  color: #64748b;
+  font-size: 13px;
+  transition: all 0.2s ease;
 }
 
-.statusText { min-width: 0; }
-.statusDate { display: block; font-size: 11px; font-weight: 400; margin-top: 2px; }
+.stepConnector {
+  position: absolute;
+  top: 50%;
+  left: 28px;
+  right: 0;
+  height: 2px;
+  transform: translateY(-50%);
+  background: #e2e8f0;
+  z-index: 1;
+}
+
+.statusText {
+  display: flex;
+  flex-direction: column;
+  margin-top: 8px;
+  min-width: 0;
+}
+
+.statusLabel {
+  font-size: 13px;
+  font-weight: 500;
+  color: #64748b;
+  line-height: 1.35;
+  white-space: nowrap;
+}
+
+.statusDate {
+  display: block;
+  font-size: 11px;
+  font-weight: 400;
+  color: #94a3b8;
+  margin-top: 2px;
+}
+
+/* Completed Step */
+.statusStepCompleted {
+  .statusIcon {
+    background: #107c41;
+    border-color: #107c41;
+    color: #ffffff;
+  }
+
+  .stepConnector {
+    background: #107c41;
+  }
+
+  .statusLabel {
+    color: #1e293b;
+    font-weight: 600;
+  }
+}
+
+/* Current Step */
+.statusStepCurrent {
+  .statusIcon {
+    background: #0078d4;
+    border-color: #0078d4;
+    color: #ffffff;
+    box-shadow: 0 0 0 4px rgba(0, 120, 212, 0.16);
+  }
+
+  .statusLabel {
+    color: #0078d4;
+    font-weight: 700;
+  }
+}
+
+/* Terminal Step (Rejected / Cancelled) */
+.statusStepTerminal {
+  .statusIcon {
+    background: #a4262c;
+    border-color: #a4262c;
+    color: #ffffff;
+    box-shadow: 0 0 0 4px rgba(164, 38, 44, 0.16);
+  }
+
+  .stepConnector {
+    background: #a4262c;
+  }
+
+  .statusLabel {
+    color: #a4262c;
+    font-weight: 700;
+  }
+}
+
 .statusReason { font-size: 12px; margin: 8px 0 0 34px; }
 
 .terminalReasonAlert {
@@ -352,20 +551,6 @@
 .detailHeader {
   align-items: center;
   margin-bottom: 8px;
-}
-
-.statusBarCard {
-  padding: 12px 18px 8px;
-
-  @media (max-width: 768px) {
-    padding: 12px 14px 8px;
-  }
-}
-
-.statusBarHeader {
-  display: flex;
-  align-items: center;
-  margin-bottom: 6px;
 }
 
 .detailActions {
@@ -712,21 +897,33 @@
     padding: 4px 2px 0;
   }
   .statusStep {
-    flex: 0 0 auto;
-    min-height: 42px;
-    gap: 10px;
+    flex-direction: row;
+    align-items: flex-start;
+    gap: 12px;
+    min-width: 0;
+    max-width: none;
+    width: 100%;
     padding: 0 0 14px;
+    min-height: 42px;
   }
-  .statusStep::after {
-    top: 26px;
-    right: auto;
-    bottom: 0;
+  .stepVisual {
+    width: auto;
+    flex-direction: column;
+    align-items: center;
+    flex: 0 0 28px;
+  }
+  .stepConnector {
+    position: absolute;
+    top: 28px;
     left: 13px;
+    right: auto;
+    bottom: -14px;
     width: 2px;
     height: auto;
+    transform: none;
   }
   .statusStep:last-child { padding-bottom: 0; }
-  .statusText { padding-top: 3px; }
+  .statusText { padding-top: 2px; margin-top: 0; }
   .detailActions { justify-content: stretch; }
   .detailActions > * { flex: 1 1 150px; min-height: 44px; }
 }

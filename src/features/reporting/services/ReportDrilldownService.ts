@@ -38,6 +38,7 @@ export class ReportDrilldownService {
     private readonly queryService: ReportQueryService,
     private readonly optionService: ReportFilterOptionService,
     private readonly dataScopeProvider?: ReportDataScopeProvider,
+    private readonly principalEmail?: string,
   ) {}
 
   public async loadPage(request: IReportDrilldownRequest): Promise<IReportCountedPage<IReportDrilldownRow>> {
@@ -80,20 +81,23 @@ export class ReportDrilldownService {
     try {
       const rows: IReportSlaRiskRow[] = [];
       let dataQuality: IReportDataQuality | undefined;
+      let pageCount = 0;
       const seenContinuations = new Set<string>();
       let nextLink: string | undefined;
+      const dataScope = this.dataScopeProvider
+        ? await this.dataScopeProvider("report.sla_risk.view", normalizedQuery, options)
+        : undefined;
       do {
         const result = await this.detailReader.loadSlaRisk({
           query: normalizedQuery,
           resolvedFilter,
           asOfUtc,
           page: { pageSize: 200, ...(nextLink ? { nextLink } : {}) },
-          dataScope: this.dataScopeProvider
-            ? await this.dataScopeProvider("report.sla_risk.view", normalizedQuery, options)
-            : undefined,
+          dataScope,
           signal,
         });
         this.assertSlaRiskPage(result);
+        pageCount += 1;
         rows.push(...result.rows);
         dataQuality = result.dataQuality;
         if (rows.length > REPORT_MAX_TICKETS) throw new Error("REPORT_DETAIL_BUDGET_EXCEEDED");
@@ -102,6 +106,24 @@ export class ReportDrilldownService {
         if (nextLink) seenContinuations.add(nextLink);
       } while (nextLink);
       if (!dataQuality) throw new Error("REPORT_DETAIL_QUERY_FAILED");
+      // Intentionally unconditional: this diagnostic is used to investigate
+      // effective-user scope and empty SLA-risk results in the workbench.
+      console.info("[TSS_REPORT_SLA_RISK]", JSON.stringify({
+        event: "report.slaRisk.loaded",
+        timestamp: new Date().toISOString(),
+        principalEmail: this.principalEmail?.trim().toLowerCase(),
+        permission: { action: "report.sla_risk.view", allowed: true },
+        asOfUtc,
+        query: normalizedQuery,
+        resolvedFilter,
+        dataScope,
+        result: {
+          rowCount: rows.length,
+          pageCount,
+          empty: rows.length === 0,
+          dataQuality,
+        },
+      }, null, 2));
       return { rows, dataQuality };
     } catch (error) {
       this.rethrowSafe(error);
