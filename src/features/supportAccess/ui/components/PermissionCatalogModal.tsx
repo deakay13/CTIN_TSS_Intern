@@ -18,6 +18,7 @@ import {
   getTheme,
   ITextFieldStyleProps,
   ITextFieldStyles,
+  ITextField,
 } from "@fluentui/react";
 import { Modal, ModalButton } from "@core/ui/Modal";
 import { ConfirmDialog } from "@core/ui/fields";
@@ -267,12 +268,18 @@ export const PermissionCatalogModal: React.FC<IPermissionCatalogModalProps> = ({
   const [setDescription, setSetDescription] = React.useState<string>("");
   const [selectedActionCodes, setSelectedActionCodes] = React.useState<string[]>([]);
   const [isActionCodePanelOpen, setActionCodePanelOpen] = React.useState(false);
+  const formSetRef = React.useRef<HTMLDivElement>(null);
+  const setCodeInputRef = React.useRef<ITextField>(null);
+  const setTitleInputRef = React.useRef<ITextField>(null);
 
   // Form states for Permission Action (Create / Edit)
   const [isFormActionOpen, setIsFormActionOpen] = React.useState<boolean>(false);
   const [editingActionCode, setEditingActionCode] = React.useState<string | null>(null);
   const [actionCode, setActionCode] = React.useState<string>("");
   const [actionTitle, setActionTitle] = React.useState<string>("");
+  const formActionRef = React.useRef<HTMLDivElement>(null);
+  const actionCodeInputRef = React.useRef<ITextField>(null);
+  const actionTitleInputRef = React.useRef<ITextField>(null);
 
   // Delete confirmation modal state
   const [deleteTarget, setDeleteTarget] = React.useState<{
@@ -336,9 +343,40 @@ export const PermissionCatalogModal: React.FC<IPermissionCatalogModalProps> = ({
     setIsFormActionOpen(false);
   };
 
+  const scrollToFormAndFocus = React.useCallback(
+    (
+      containerRef: React.RefObject<HTMLDivElement>,
+      inputRef?: React.RefObject<ITextField>,
+    ) => {
+      window.setTimeout(() => {
+        if (containerRef.current) {
+          let scrollParent: HTMLElement | null = containerRef.current.parentElement;
+          while (scrollParent && scrollParent !== document.body) {
+            const style = window.getComputedStyle(scrollParent);
+            if (style.overflowY === "auto" || style.overflowY === "scroll") {
+              break;
+            }
+            scrollParent = scrollParent.parentElement;
+          }
+
+          if (scrollParent) {
+            scrollParent.scrollTo({ top: 0, behavior: "smooth" });
+          } else {
+            containerRef.current.scrollIntoView({ behavior: "smooth", block: "start" });
+          }
+        }
+        if (inputRef?.current) {
+          inputRef.current.focus();
+        }
+      }, 50);
+    },
+    [],
+  );
+
   const handleOpenNewSetForm = () => {
     clearSetInputs();
     setIsFormSetOpen(true);
+    scrollToFormAndFocus(formSetRef, setCodeInputRef);
   };
 
   const handleOpenEditSetForm = (set: PermissionSet) => {
@@ -348,6 +386,7 @@ export const PermissionCatalogModal: React.FC<IPermissionCatalogModalProps> = ({
     setSetDescription(set.description || "");
     setSelectedActionCodes(set.actionCodes || []);
     setIsFormSetOpen(true);
+    scrollToFormAndFocus(formSetRef, setTitleInputRef);
   };
 
   const handleSaveSet = async (): Promise<void> => {
@@ -436,6 +475,7 @@ export const PermissionCatalogModal: React.FC<IPermissionCatalogModalProps> = ({
   const handleOpenNewActionForm = () => {
     clearActionInputs();
     setIsFormActionOpen(true);
+    scrollToFormAndFocus(formActionRef, actionCodeInputRef);
   };
 
   const handleOpenEditActionForm = (act: PermissionAction) => {
@@ -443,6 +483,7 @@ export const PermissionCatalogModal: React.FC<IPermissionCatalogModalProps> = ({
     setActionCode(act.actionCode);
     setActionTitle(act.title);
     setIsFormActionOpen(true);
+    scrollToFormAndFocus(formActionRef, actionTitleInputRef);
   };
 
   const handleSaveAction = async (): Promise<void> => {
@@ -657,7 +698,7 @@ export const PermissionCatalogModal: React.FC<IPermissionCatalogModalProps> = ({
 
               {/* Form Tạo/Sửa Tập quyền */}
               {isFormSetOpen && (
-                <div style={{ backgroundColor: "#f8fafc", border: "1px solid #cbd5e1", borderRadius: "8px", padding: "14px" }}>
+                <div ref={formSetRef} style={{ backgroundColor: "#f8fafc", border: "1px solid #cbd5e1", borderRadius: "8px", padding: "14px" }}>
                   <Stack horizontal verticalAlign="center" tokens={{ childrenGap: 6 }} style={{ marginBottom: "10px" }}>
                     <Icon iconName={editingSetCode ? "Edit" : "Add"} style={{ color: "#0078d4", fontSize: "14px" }} />
                     <Text style={{ fontSize: "13px", fontWeight: 600, color: "#0078d4" }}>
@@ -668,6 +709,7 @@ export const PermissionCatalogModal: React.FC<IPermissionCatalogModalProps> = ({
                     <Stack horizontal={!isMobile} tokens={{ childrenGap: 12 }}>
                       <Stack.Item grow={1} style={{ width: isMobile ? "100%" : "auto" }}>
                         <TextField
+                          componentRef={setCodeInputRef}
                           placeholder="Ví dụ: MDM_ADMIN, TL_L2"
                           value={setCode}
                           disabled={!!editingSetCode}
@@ -682,6 +724,7 @@ export const PermissionCatalogModal: React.FC<IPermissionCatalogModalProps> = ({
                       </Stack.Item>
                       <Stack.Item grow={1} style={{ width: isMobile ? "100%" : "auto" }}>
                         <TextField
+                          componentRef={setTitleInputRef}
                           placeholder="Ví dụ: Quản trị viên Master Data MDM"
                           value={setTitle}
                           onChange={(_, val) => setSetTitle(val || "")}
@@ -927,7 +970,7 @@ export const PermissionCatalogModal: React.FC<IPermissionCatalogModalProps> = ({
 
               {/* Form Tạo/Sửa Mã Hành động */}
               {isFormActionOpen && (
-                <div style={{ backgroundColor: "#f8fafc", border: "1px solid #cbd5e1", borderRadius: "8px", padding: "14px" }}>
+                <div ref={formActionRef} style={{ backgroundColor: "#f8fafc", border: "1px solid #cbd5e1", borderRadius: "8px", padding: "14px" }}>
                   <Stack horizontal verticalAlign="center" tokens={{ childrenGap: 6 }} style={{ marginBottom: "10px" }}>
                     <Icon iconName={editingActionCode ? "Edit" : "LightningBolt"} style={{ color: "#0078d4", fontSize: "14px" }} />
                     <Text style={{ fontSize: "13px", fontWeight: 600, color: "#0078d4" }}>
@@ -936,6 +979,7 @@ export const PermissionCatalogModal: React.FC<IPermissionCatalogModalProps> = ({
                   </Stack>
                   <Stack tokens={{ childrenGap: 10 }}>
                     <TextField
+                      componentRef={actionCodeInputRef}
                       placeholder="Ví dụ: mdm.view_catalog, knowledge.publish"
                       value={actionCode}
                       disabled={!!editingActionCode}
@@ -949,6 +993,7 @@ export const PermissionCatalogModal: React.FC<IPermissionCatalogModalProps> = ({
                     />
 
                     <TextField
+                      componentRef={actionTitleInputRef}
                       label="Mô tả chức năng hành động"
                       placeholder="Ví dụ: Cho phép xem danh mục Master Data"
                       value={actionTitle}
