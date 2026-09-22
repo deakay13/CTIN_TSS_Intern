@@ -611,7 +611,7 @@ export class TicketCatalogAdapter {
 
   public async loadDevices(projectId: number): Promise<readonly ITicketDeviceOption[]> {
     const devices = await this.runtime.catalogGateway.getDevices(projectId);
-    return this.mapDeviceOptions(devices);
+    return this.withSupportPeriods(projectId, this.mapDeviceOptions(devices));
   }
 
   public async loadDevicePage(
@@ -621,7 +621,7 @@ export class TicketCatalogAdapter {
   ): Promise<{ options: readonly ITicketDeviceOption[]; nextLink?: string }> {
     if (this.runtime.catalogGateway.getDevicePage) {
       const page = await this.runtime.catalogGateway.getDevicePage(projectId, keyword, nextLink);
-      return { options: this.mapDeviceOptions(page.items), nextLink: page.nextLink };
+      return { options: await this.withSupportPeriods(projectId, this.mapDeviceOptions(page.items)), nextLink: page.nextLink };
     }
 
     const devices = await this.loadDevices(projectId);
@@ -646,7 +646,7 @@ export class TicketCatalogAdapter {
         label: exact.name || exact.code,
         serial: exact.serialNumber,
         serialNumber: exact.serialNumber,
-        supportEndAt: exact.supportEndAt,
+        supportEndAt: undefined,
       }] : [];
     }
     const devices = await this.runtime.catalogGateway.searchDevicesBySerial(normalized);
@@ -657,25 +657,19 @@ export class TicketCatalogAdapter {
         label: device.name || device.code,
         serial: device.serialNumber,
         serialNumber: device.serialNumber,
-        supportEndAt: device.supportEndAt,
+        supportEndAt: undefined,
       }));
   }
 
   public async resolveSerial(serialNumber: string): Promise<ITicketSerialResolution | undefined> {
     const resolved = await this.runtime.catalogGateway.resolveDeviceBySerial(serialNumber);
     if (!resolved) return undefined;
+    const contextualDevices = await this.withSupportPeriods(resolved.projectId, [{ id: resolved.id, label: resolved.name || resolved.code, serial: resolved.serialNumber, serialNumber: resolved.serialNumber, supportProjectId: resolved.projectId, supportEndAt: resolved.supportEndAt }]);
     return {
       customerId: resolved.customerId,
       projectId: resolved.projectId,
       serialNumber: resolved.serialNumber,
-      device: {
-        id: resolved.id,
-        label: resolved.name || resolved.code,
-        serial: resolved.serialNumber,
-        serialNumber: resolved.serialNumber,
-        supportProjectId: resolved.projectId,
-        supportEndAt: resolved.supportEndAt,
-      },
+      device: contextualDevices[0],
       projects: (resolved.projects || [{
         id: resolved.projectId,
         customerId: resolved.customerId,
@@ -689,6 +683,17 @@ export class TicketCatalogAdapter {
         isActive: project.isActive !== false,
       })),
     };
+  }
+
+  private async withSupportPeriods(projectId: number, devices: readonly ITicketDeviceOption[]): Promise<readonly ITicketDeviceOption[]> {
+    if (!this.runtime.catalogGateway.getDeviceSupportPeriods || !devices.length) return devices;
+    const periods = await this.runtime.catalogGateway.getDeviceSupportPeriods(projectId);
+    return devices.map(device => {
+      const matching = periods.filter(period => period.deviceId === device.id);
+      return matching.length
+        ? { ...device, supportEndAt: undefined, supportPeriods: matching, supportSource: "relation" as const }
+        : { ...device, supportSource: "legacy-device" as const };
+    });
   }
 
   private mapDeviceOptions(

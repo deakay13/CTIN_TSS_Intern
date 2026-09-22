@@ -6,6 +6,7 @@ import {
   ENV_TSS_EMAIL_SUGGESTIONS_LIST_TITLE,
   ENV_TSS_EMPLOYEES_LIST_TITLE,
   ENV_TSS_PROJECTS_LIST_TITLE,
+  ENV_TSS_PROJECT_PO_DEVICES_LIST_TITLE,
   ENV_TSS_SEVERITY_LIST_TITLE,
   ENV_TSS_SUPPORT_TEAMS_LIST_TITLE,
   ENV_TSS_TEAM_MEMBERS_LIST_TITLE,
@@ -24,6 +25,7 @@ import {
 
 import type {
   ITicketCatalogGateway,
+  ITicketDeviceSupportPeriod,
   ITicketChannelOption,
   ITicketPriorityOption,
   ITicketSeverityOption,
@@ -91,6 +93,17 @@ export class SharePointTicketCatalogGateway
   implements ITicketCatalogGateway {
   public constructor(context: WebPartContext) {
     super(context, ENV_TSS_TARGET_SITE_URL);
+  }
+
+  public async getDeviceSupportPeriods(projectId: number): Promise<readonly ITicketDeviceSupportPeriod[]> {
+    this.requiredId(projectId, "Project");
+    const rows = await this.getAllItems<{ Id: number; DeviceId?: ILookup; ProjectPOId?: { POCode?: string }; SupportStartAt?: string; SupportEndAt?: string; IsActive?: boolean }>(this.requiredList(ENV_TSS_PROJECT_PO_DEVICES_LIST_TITLE, "TSS_PROJECT_PO_DEVICES_LIST_TITLE"), {
+      select: ["Id", "ProjectId/Id", "DeviceId/Id", "ProjectPOId/POCode", "SupportStartAt", "SupportEndAt", "IsActive"],
+      expand: ["ProjectId", "DeviceId", "ProjectPOId"],
+      filter: `ProjectId/Id eq ${projectId}`,
+      top: 500,
+    });
+    return rows.filter(row => row.IsActive !== false).map(row => ({ id: this.requiredId(row.Id, "SupportPeriod"), deviceId: this.requiredLookupId(row.DeviceId, undefined, "SupportPeriod.Device"), poCode: row.ProjectPOId?.POCode, startAt: row.SupportStartAt, endAt: row.SupportEndAt }));
   }
 
   public async getTicketChannels(): Promise<readonly ITicketChannelOption[]> {

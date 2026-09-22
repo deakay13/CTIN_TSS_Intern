@@ -15,14 +15,22 @@ export interface IProjectImportComparisonRow {
   id: string;
   sourceRow: number;
   projectCode: string;
+  poCode: string;
   serialNumber: string;
   deviceName: string;
+  supplier: string;
   updatedDate: string;
   status: ProjectImportComparisonStatus;
   details: readonly IProjectImportFieldComparison[];
   messages: readonly string[];
+  projectPoId?: number;
+  projectPoKey?: string;
+  poAssignment?: "assigned" | "unassigned" | "conflict";
+  poServiceStartDate?: string;
+  poServiceEndDate?: string;
 }
 export interface IProjectImportProject {
+  id?: number;
   projectCode: string;
   projectName: string;
   customer: string;
@@ -31,6 +39,14 @@ export interface IProjectImportProject {
   endDate: string;
   customerWarning: string;
   deviceIds: readonly number[];
+}
+export interface IProjectImportProjectPo {
+  id: number;
+  projectId: number;
+  poCode: string;
+  serviceStartDate: string;
+  serviceEndDate: string;
+  isActive: boolean;
 }
 export interface IProjectImportPreviewService {
   preview(records: readonly IParsedProjectRecord[], audit: IProjectDeviceAuditResult): Promise<readonly IProjectImportComparisonRow[]>;

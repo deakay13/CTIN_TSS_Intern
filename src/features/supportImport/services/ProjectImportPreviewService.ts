@@ -8,7 +8,11 @@ export class ProjectImportPreviewService implements IProjectImportPreviewService
   public constructor(private readonly projectRepository: IProjectImportPreviewRepository) {}
 
   public async preview(records: readonly IParsedProjectRecord[], audit: IProjectDeviceAuditResult) {
-    const projects = await this.projectRepository.getProjects();
-    return buildProjectImportPreview(records, audit.devices, projects);
+    const [projects, projectPos, assignments] = await Promise.all([
+      this.projectRepository.getProjects(),
+      this.projectRepository.getProjectPos?.() || Promise.resolve([]),
+      this.projectRepository.getProjectPoAssignments?.() || Promise.resolve([]),
+    ]);
+    return buildProjectImportPreview(records, audit.devices, projects, projectPos, assignments);
   }
 }

@@ -1,9 +1,15 @@
 import * as React from "react";
 
 import type { IRmaActor } from "../domain/RmaCommands";
+import {
+  RMA_BULK_CREATE_LIMIT,
+  type IRmaBulkCreateResult,
+  type RmaBulkCreateItemResult,
+} from "../domain/RmaCommands";
 import { RmaDomainError } from "../domain/RmaErrors";
 import type { RmaOutcome } from "../domain/RmaTypes";
 import type { IRmaPrepareCreateResult, RmaCaseService } from "../services/RmaCaseService";
+import type { RmaBulkCreateService } from "../services/RmaBulkCreateService";
 import type { IRmaBackfillCommand, RmaWorkflowService } from "../services/RmaWorkflowService";
 
 export interface IRmaCreateDraft {
@@ -31,6 +37,7 @@ export interface IRmaCreateVMOptions {
   readonly ticketId: number;
   readonly actor: IRmaActor;
   readonly service: Pick<RmaCaseService, "prepareCreate" | "create">;
+  readonly bulkService?: Pick<RmaBulkCreateService, "createMany">;
   readonly workflow?: Pick<RmaWorkflowService, "backfill">;
   readonly canCorrect?: boolean;
   readonly onSuccess?: (rmaCaseId: number) => void;
@@ -39,6 +46,8 @@ export interface IRmaCreateVMOptions {
 }
 
 export type RmaCreateLoadState = "idle" | "loading" | "ready" | "error" | "submitting" | "success";
+export type RmaCreateMode = "single" | "multiple";
+export type RmaCreateResultState = "none" | "success" | "partial-success" | "failed";
 
 const errorMessages: Readonly<Record<string, string>> = {
   RMA_PERMISSION_DENIED: "Bạn không có quyền thực hiện thao tác RMA.",
@@ -55,6 +64,10 @@ const operationKey = (): string => {
   const cryptoApi = typeof crypto !== "undefined" ? crypto : undefined;
   if (cryptoApi && "randomUUID" in cryptoApi) return `open-${cryptoApi.randomUUID()}`;
   return `open-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 12)}`;
+};
+
+const logRmaEligibility = (details: Readonly<Record<string, string | number | boolean | undefined>>): void => {
+  console.log("[RMA_CREATE_ELIGIBILITY]", JSON.stringify(details));
 };
 
 const initialDraft = (date: string): IRmaCreateDraft => ({
@@ -92,6 +105,15 @@ export const useRmaCreateVM = (options: IRmaCreateVMOptions) => {
   const [fieldErrors, setFieldErrors] = React.useState<Readonly<Record<string, string>>>({});
   const [error, setError] = React.useState<string>();
   const [successId, setSuccessId] = React.useState<number>();
+  const [mode, setModeState] = React.useState<RmaCreateMode>("single");
+  const [selectedDeviceIds, setSelectedDeviceIds] = React.useState<number[]>([]);
+  const [deviceSearch, setDeviceSearch] = React.useState("");
+  const [includeUnavailable, setIncludeUnavailable] = React.useState(false);
+  const [discardSelectionConfirmation, setDiscardSelectionConfirmation] = React.useState(false);
+  const [confirmation, setConfirmation] = React.useState<{ mode: RmaCreateMode; caseCount: number; ticketCode: string; serials: readonly string[] }>();
+  const [progress, setProgress] = React.useState<{ completed: number; total: number }>();
+  const [bulkResults, setBulkResults] = React.useState<readonly RmaBulkCreateItemResult[]>([]);
+  const operationKeysRef = React.useRef<Map<number, string>>(new Map());
   const operationKeyRef = React.useRef("");
   const initializedRef = React.useRef(false);
   const requestRef = React.useRef(0);
@@ -103,7 +125,21 @@ export const useRmaCreateVM = (options: IRmaCreateVMOptions) => {
     try {
       const result = await options.service.prepareCreate(options.ticketId, options.actor);
       if (requestId !== requestRef.current) return;
+      logRmaEligibility({
+        ticketId: options.ticketId,
+        permissionGranted: result.disabledReason !== "RMA_PERMISSION_DENIED",
+        status: result.eligible ? "eligible" : "blocked",
+        eligible: result.eligible,
+        disabledReason: result.disabledReason,
+        eligibleDeviceCount: result.devices?.length || 0,
+      });
       setPrepared(result);
+      const defaultDeviceIds = result.defaults.oldDeviceId ? [result.defaults.oldDeviceId] : [];
+      setSelectedDeviceIds(defaultDeviceIds);
+      defaultDeviceIds.forEach((deviceId) => operationKeysRef.current.set(
+        deviceId,
+        operationKeysRef.current.get(deviceId) || (options.createOperationKey || operationKey)(),
+      ));
       setDraft((current) => ({
         ...current,
         oldDeviceId: current.oldDeviceId || result.defaults.oldDeviceId,
@@ -113,6 +149,15 @@ export const useRmaCreateVM = (options: IRmaCreateVMOptions) => {
       setState("ready");
     } catch (caught) {
       if (requestId !== requestRef.current) return;
+      logRmaEligibility({
+        ticketId: options.ticketId,
+        permissionGranted: true,
+        status: "error",
+        eligible: false,
+        disabledReason: "RMA_OPERATION_FAILED",
+        eligibleDeviceCount: 0,
+        errorType: caught instanceof Error ? caught.name : typeof caught,
+      });
       setError(toMessage(caught));
       setState("error");
     }
@@ -132,6 +177,15 @@ export const useRmaCreateVM = (options: IRmaCreateVMOptions) => {
     setFieldErrors({});
     setError(undefined);
     setSuccessId(undefined);
+    setModeState("single");
+    setSelectedDeviceIds([]);
+    setDeviceSearch("");
+    setIncludeUnavailable(false);
+    setDiscardSelectionConfirmation(false);
+    setConfirmation(undefined);
+    setProgress(undefined);
+    setBulkResults([]);
+    operationKeysRef.current = new Map();
     void load();
   }, [load, now, options.createOperationKey, options.isOpen]);
 
@@ -146,16 +200,82 @@ export const useRmaCreateVM = (options: IRmaCreateVMOptions) => {
   const selectDevice = React.useCallback((deviceId?: number): void => {
     const device = prepared?.devices.find((candidate) => candidate.id === deviceId);
     setDraft((current) => ({ ...current, oldDeviceId: deviceId, vendorId: device?.vendorId || current.vendorId }));
-  }, [prepared]);
+    setSelectedDeviceIds(deviceId ? [deviceId] : []);
+    if (deviceId && !operationKeysRef.current.has(deviceId)) {
+      operationKeysRef.current.set(deviceId, (options.createOperationKey || operationKey)());
+    }
+  }, [options.createOperationKey, prepared]);
+
+  const setMode = React.useCallback((nextMode: RmaCreateMode): void => {
+    if (nextMode === "single" && mode === "multiple" && selectedDeviceIds.length > 1) {
+      setDiscardSelectionConfirmation(true);
+      return;
+    }
+    setModeState(nextMode);
+    setConfirmation(undefined);
+    if (nextMode === "single") {
+      const retainedId = selectedDeviceIds[0];
+      setSelectedDeviceIds(retainedId ? [retainedId] : []);
+      selectDevice(retainedId);
+    }
+  }, [mode, selectDevice, selectedDeviceIds]);
+
+  const confirmDiscardSelections = React.useCallback((): void => {
+    const retainedId = selectedDeviceIds[0];
+    setDiscardSelectionConfirmation(false);
+    setModeState("single");
+    setSelectedDeviceIds(retainedId ? [retainedId] : []);
+    selectDevice(retainedId);
+  }, [selectDevice, selectedDeviceIds]);
+
+  const toggleDevice = React.useCallback((deviceId: number): void => {
+    const option = prepared?.deviceOptions.find((item) => item.device.id === deviceId);
+    if (!option?.eligible) return;
+    setSelectedDeviceIds((current) => {
+      if (current.indexOf(deviceId) >= 0) return current.filter((id) => id !== deviceId);
+      if (current.length >= RMA_BULK_CREATE_LIMIT) {
+        setFieldErrors((errors) => ({ ...errors, selectedDeviceIds: `Chỉ được chọn tối đa ${RMA_BULK_CREATE_LIMIT} thiết bị.` }));
+        return current;
+      }
+      if (!operationKeysRef.current.has(deviceId)) {
+        operationKeysRef.current.set(deviceId, (options.createOperationKey || operationKey)());
+      }
+      return [...current, deviceId];
+    });
+  }, [options.createOperationKey, prepared]);
+
+  const filteredDeviceOptions = React.useMemo(() => {
+    const keyword = deviceSearch.trim().toLocaleLowerCase("vi-VN");
+    return (prepared?.deviceOptions || []).filter((item) => {
+      if (!includeUnavailable && !item.eligible) return false;
+      if (!keyword) return true;
+      const device = item.device;
+      return [device.code, device.serialNumber, device.name || ""]
+        .some((value) => value.toLocaleLowerCase("vi-VN").indexOf(keyword) >= 0);
+    });
+  }, [deviceSearch, includeUnavailable, prepared]);
+
+  const selectAllFiltered = React.useCallback((): void => {
+    const eligibleIds = filteredDeviceOptions.filter((item) => item.eligible).map((item) => item.device.id);
+    setSelectedDeviceIds((current) => {
+      const next = Array.from(new Set([...current, ...eligibleIds])).slice(0, RMA_BULK_CREATE_LIMIT);
+      next.forEach((deviceId) => {
+        if (!operationKeysRef.current.has(deviceId)) {
+          operationKeysRef.current.set(deviceId, (options.createOperationKey || operationKey)());
+        }
+      });
+      return next;
+    });
+  }, [filteredDeviceOptions, options.createOperationKey]);
 
   const validate = React.useCallback((): Readonly<Record<string, string>> => {
     const errors: Record<string, string> = {};
-    if (!draft.oldDeviceId) errors.oldDeviceId = "Chọn thiết bị cũ.";
+    if (mode === "single" && !draft.oldDeviceId) errors.oldDeviceId = "Chọn thiết bị cũ.";
     if (!draft.ownerId) errors.ownerId = "Chọn người phụ trách.";
-    if (!draft.vendorId) errors.vendorId = "Chọn hãng bảo hành.";
+    if (mode === "single" && !draft.vendorId) errors.vendorId = "Chọn hãng bảo hành.";
     if (!draft.rmaCreatedAt) errors.rmaCreatedAt = "Nhập ngày tạo RMA.";
     else if (draft.rmaCreatedAt > now().toISOString().slice(0, 10)) errors.rmaCreatedAt = "Ngày tạo RMA không được ở tương lai.";
-    const rank = backfillRank(draft.targetStatus);
+    const rank = mode === "single" ? backfillRank(draft.targetStatus) : 0;
     if (rank > 0) {
       if (!options.canCorrect || !options.workflow) errors.targetStatus = "Không có quyền hoặc dịch vụ nhập bù RMA.";
       if (draft.backfillReason.trim().length < 5) errors.backfillReason = "Lý do nhập bù cần ít nhất 5 ký tự.";
@@ -195,14 +315,13 @@ export const useRmaCreateVM = (options: IRmaCreateVMOptions) => {
     }
     setFieldErrors(errors);
     return errors;
-  }, [draft, now, options.canCorrect]);
+  }, [draft, mode, now, options.canCorrect, options.workflow]);
 
-  const submit = React.useCallback(async (): Promise<number | undefined> => {
-    if (state === "submitting" || prepared?.eligible !== true) return undefined;
-    const errors = validate();
-    if (Object.keys(errors).length) return undefined;
+  const executeSingle = React.useCallback(async (): Promise<number | undefined> => {
+    if (state === "submitting") return undefined;
     setState("submitting");
     setError(undefined);
+    setConfirmation(undefined);
     try {
       let created = await options.service.create({
         actor: options.actor,
@@ -245,9 +364,90 @@ export const useRmaCreateVM = (options: IRmaCreateVMOptions) => {
       setState("ready");
       return undefined;
     }
-  }, [draft, options.actor, options.onSuccess, options.service, options.ticketId, options.workflow, prepared, state, validate]);
+  }, [draft, options.actor, options.onSuccess, options.service, options.ticketId, options.workflow, state]);
+
+  const submit = React.useCallback(async (): Promise<number | undefined> => {
+    if (state === "submitting" || prepared?.eligible !== true) return undefined;
+    const errors = validate();
+    if (mode === "multiple" && selectedDeviceIds.length === 0) {
+      setFieldErrors((current) => ({ ...current, selectedDeviceIds: "Chọn ít nhất một thiết bị." }));
+      return undefined;
+    }
+    if (Object.keys(errors).length) return undefined;
+    if (mode === "multiple") {
+      const selected = (prepared?.deviceOptions || []).filter((item) => selectedDeviceIds.indexOf(item.device.id) >= 0);
+      setConfirmation({
+        mode: "multiple",
+        caseCount: selected.length,
+        ticketCode: prepared?.source?.ticketCode || String(options.ticketId),
+        serials: selected.map((item) => item.device.serialNumber),
+      });
+      return undefined;
+    }
+    if (draft.oldDeviceId !== prepared?.ticketDeviceId) {
+      setConfirmation({
+        mode: "single",
+        caseCount: 1,
+        ticketCode: prepared?.source?.ticketCode || String(options.ticketId),
+        serials: [selectedDeviceIds.length ? (prepared?.deviceOptions.find((item) => item.device.id === draft.oldDeviceId)?.device.serialNumber || "") : ""],
+      });
+      return undefined;
+    }
+    return executeSingle();
+  }, [draft.oldDeviceId, executeSingle, mode, options.ticketId, prepared, selectedDeviceIds.length, state, validate]);
+
+  const executeBulk = React.useCallback(async (deviceIds: readonly number[]): Promise<void> => {
+    if (!options.bulkService || state === "submitting") return;
+    const selected = (prepared?.deviceOptions || []).filter((item) => deviceIds.indexOf(item.device.id) >= 0 && item.eligible);
+    setState("submitting");
+    setError(undefined);
+    setConfirmation(undefined);
+    setProgress({ completed: 0, total: selected.length });
+    try {
+      const result: IRmaBulkCreateResult = await options.bulkService.createMany({
+        actor: options.actor,
+        ticketId: options.ticketId,
+        ownerId: draft.ownerId as number,
+        rmaCreatedAt: draft.rmaCreatedAt,
+        outcomeType: draft.outcomeType,
+        notes: draft.notes.trim() || undefined,
+        items: selected.map((item) => ({
+          oldDeviceId: item.device.id,
+          vendorId: item.device.vendorId as number,
+          openOperationKey: operationKeysRef.current.get(item.device.id) as string,
+        })),
+      }, (value) => setProgress({ completed: value.completed, total: value.total }));
+      setBulkResults((current) => {
+        const attempted = new Set(result.items.map((item) => item.deviceId));
+        return [...current.filter((item) => !attempted.has(item.deviceId)), ...result.items];
+      });
+      setState("success");
+    } catch (caught) {
+      setError(toMessage(caught));
+      setState("ready");
+    }
+  }, [draft, options.actor, options.bulkService, options.ticketId, prepared, state]);
+
+  const confirmSubmit = React.useCallback(async (): Promise<void> => {
+    if (confirmation?.mode === "single") {
+      await executeSingle();
+      return;
+    }
+    await executeBulk(selectedDeviceIds);
+  }, [confirmation, executeBulk, executeSingle, selectedDeviceIds]);
+
+  const retryFailed = React.useCallback(async (): Promise<void> => {
+    await executeBulk(bulkResults.filter((item) => item.kind === "failed").map((item) => item.deviceId));
+  }, [bulkResults, executeBulk]);
 
   const selectedDevice = prepared?.devices.find((device) => device.id === draft.oldDeviceId);
+  const failedCount = bulkResults.filter((item) => item.kind === "failed").length;
+  const successfulCount = bulkResults.length - failedCount;
+  const resultState: RmaCreateResultState = bulkResults.length === 0
+    ? "none"
+    : failedCount === 0
+      ? "success"
+      : successfulCount === 0 ? "failed" : "partial-success";
   return {
     state,
     prepared,
@@ -258,6 +458,16 @@ export const useRmaCreateVM = (options: IRmaCreateVMOptions) => {
     validationSummary: Object.values(fieldErrors),
     error,
     successId,
+    mode,
+    selectedDeviceIds,
+    deviceSearch,
+    includeUnavailable,
+    filteredDeviceOptions,
+    confirmation,
+    discardSelectionConfirmation,
+    progress,
+    bulkResults,
+    resultState,
     isDirty: Boolean(
       draft.vendorSrNumber || draft.vendorRmaNumber || draft.notes || draft.backfillReason
       || draft.targetStatus !== "Draft" || draft.submittedToVendorAt || draft.vendorProcessingAt
@@ -273,6 +483,17 @@ export const useRmaCreateVM = (options: IRmaCreateVMOptions) => {
     canBackfill: options.canCorrect === true && Boolean(options.workflow),
     setField,
     selectDevice,
+    setMode,
+    toggleDevice,
+    setDeviceSearch,
+    setIncludeUnavailable,
+    selectAllFiltered,
+    clearSelectedDevices: () => setSelectedDeviceIds([]),
+    cancelConfirmation: () => setConfirmation(undefined),
+    cancelDiscardSelections: () => setDiscardSelectionConfirmation(false),
+    confirmDiscardSelections,
+    confirmSubmit,
+    retryFailed,
     submit,
     retry: load,
   };

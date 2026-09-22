@@ -206,8 +206,8 @@ export const RmaDetailPageContent: React.FC<IRmaDetailPageContentProps> = ({ rma
       >
         Hồ sơ đang ở trạng thái đồng bộ {vm.consistencyAlert.state}. Khóa thao tác: {vm.consistencyAlert.operationKey || "—"}. {vm.consistencyAlert.errorCode || ""}
       </MessageBar>}
-      <section className={styles.surface}>
-        <div className={styles.detailHeader}>
+      <section className={`${styles.surface} ${styles.statusBarCard}`}>
+        <div className={styles.statusBarHeader}>
           <span className={styles.statusBadge} aria-label={`Trạng thái RMA: ${rmaStatusLabel(item.status)}`}>
             <Icon iconName="Repair" aria-hidden="true" />
             {rmaStatusLabel(item.status)}

@@ -31,6 +31,7 @@ describe("RMA access", () => {
   });
 
   test("denies resource access when a scoped grant does not match", async () => {
+    const log = jest.spyOn(console, "log").mockImplementation(() => undefined);
     const evaluateActions = jest.fn().mockResolvedValue({
       "rma.read": {
         decision: "granted",
@@ -47,5 +48,64 @@ describe("RMA access", () => {
     await expect(adapter.evaluate("user@ctin.vn", "rma.read", {
       ticketId: 1, customerId: 2, projectId: 3, projectKey: "PRJ-02",
     })).resolves.toBe(false);
+
+    expect(log).toHaveBeenCalledWith("[RMA_AUTHORIZATION_RESOURCE]", expect.any(String));
+    expect(JSON.parse(log.mock.calls[0][1])).toEqual(expect.objectContaining({
+      action: "rma.read",
+      decision: "granted",
+      allowed: false,
+      effectiveScope: expect.objectContaining({
+        all: false,
+        keyedScopes: { Project: ["PRJ-01"] },
+      }),
+      resource: expect.objectContaining({
+        ticketId: 1,
+        projectKey: "PRJ-02",
+        customerKey: "2",
+      }),
+    }));
+    log.mockRestore();
+  });
+
+  test("logs the assignments and effective scope used by the access snapshot", async () => {
+    const log = jest.spyOn(console, "log").mockImplementation(() => undefined);
+    const evaluateActions = jest.fn().mockResolvedValue({
+      "rma.create": {
+        decision: "granted",
+        effectiveScope: {
+          all: true,
+          isSystemAdmin: false,
+          keyedScopes: {},
+          dynamicScopes: [],
+          issues: [],
+          sources: [{
+            assignmentId: 77,
+            principalType: "User",
+            principalKey: "user@ctin.vn",
+            permissionSetCode: "RMA_OPERATOR",
+            grantedScopeType: "All",
+          }],
+        },
+        issues: [],
+        sources: [],
+      },
+    });
+    const adapter = new RmaAuthorizationAdapter(
+      { evaluateActions } as any,
+      { getActiveTeamsForUser: jest.fn().mockResolvedValue([]) } as any,
+    );
+
+    await adapter.evaluateSnapshot("user@ctin.vn", ["rma.create"]);
+
+    expect(log).toHaveBeenCalledWith("[RMA_AUTHORIZATION_SNAPSHOT]", expect.any(String));
+    expect(JSON.parse(log.mock.calls[0][1])).toEqual(expect.objectContaining({
+      action: "rma.create",
+      allowed: true,
+      effectiveScope: expect.objectContaining({
+        all: true,
+        sources: [expect.objectContaining({ assignmentId: 77, grantedScopeType: "All" })],
+      }),
+    }));
+    log.mockRestore();
   });
 });

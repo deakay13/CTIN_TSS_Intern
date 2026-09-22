@@ -3,6 +3,7 @@ import type { IRmaAttachmentRepository, IRmaCaseRepository, IRmaEventRepository 
 import type { IRmaActor } from "../domain/RmaCommands";
 import type { RmaAccessService } from "../access/RmaAccessService";
 import type { RmaCaseService } from "../services/RmaCaseService";
+import type { RmaBulkCreateService } from "../services/RmaBulkCreateService";
 import type { RmaReplacementCoordinator } from "../services/RmaReplacementCoordinator";
 import type { RmaWorkflowService } from "../services/RmaWorkflowService";
 
@@ -17,6 +18,7 @@ export interface IRmaRuntime {
   readonly communication: IRmaVendorCommunicationPort;
   readonly accessService: RmaAccessService;
   readonly caseService: RmaCaseService;
+  readonly bulkCreateService: RmaBulkCreateService;
   readonly workflowService: RmaWorkflowService;
   readonly replacementCoordinator: RmaReplacementCoordinator;
   readonly subscribeMdmChanges?: (listener: (projectId?: number) => void) => () => void;

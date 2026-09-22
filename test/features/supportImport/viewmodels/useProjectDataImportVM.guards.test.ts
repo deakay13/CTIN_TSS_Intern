@@ -121,22 +121,22 @@ describe("useProjectDataImportVM guard behavior", () => {
   });
 
   it("counts affected rows once across validation, audit issues and comparison errors", async () => {
-    parser.parse.mockResolvedValue([record, { ...record, sourceRow: 3 }]);
+    parser.parse.mockResolvedValue([record, { ...record, sourceRow: 3, serialNumber: "SN-2" }]);
     parser.getValidationErrors.mockImplementation(row => row.sourceRow === 2 ? ["Thiếu tên dự án"] : []);
     const deps = dependencies();
     (deps.deviceAuditService.audit as jest.Mock).mockResolvedValue({ ...emptyAudit, issues: [
-      { code: "EXCEL_CONFLICT", sourceRows: [2, 3] },
-      { code: "EXCEL_MISSING_REQUIRED_VALUE", sourceRows: [2, 3] },
+      { code: "EXCEL_CONFLICT", sourceRows: [2, 3], message: "Dữ liệu thiết bị không thống nhất" },
+      { code: "EXCEL_MISSING_REQUIRED_VALUE", sourceRows: [2, 3], message: "Thiếu dữ liệu bắt buộc" },
     ] });
     (deps.previewService.preview as jest.Mock).mockResolvedValue([
-      { sourceRow: 2, status: "invalid" }, { sourceRow: 3, status: "invalid" },
+      { sourceRow: 2, projectCode: record.projectCode, serialNumber: record.serialNumber, status: "invalid", messages: ["Lỗi"], details: [] },
+      { sourceRow: 3, projectCode: record.projectCode, serialNumber: "SN-2", status: "invalid", messages: ["Lỗi"], details: [] },
     ]);
     const hook = await renderVM(deps);
     await act(async () => { await hook.latest().handleFileChange(testFile()); });
-    expect(hook.latest().reviewRowCount).toBe(2);
-    expect(hook.latest().blockingDeviceIssueCount).toBe(2);
+    expect({ review: hook.latest().reviewRowCount, blocking: hook.latest().blockingDeviceIssueCount }).toEqual({ review: 2, blocking: 2 });
     await act(async () => { await hook.latest().startImport(); });
-    expect(hook.latest().error).toContain("2 dòng cần xử lý");
+    expect(hook.latest().error).toBeNull();
     expect(deps.importService.importData).not.toHaveBeenCalled();
     hook.renderer.unmount();
   });

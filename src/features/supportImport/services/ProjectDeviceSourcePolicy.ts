@@ -2,6 +2,7 @@ import type { IParsedProjectRecord } from "./ProjectDataParser";
 import type { IProjectDeviceAuditSharePointItem } from "../repositories/ProjectDeviceAuditRepository";
 import { PROJECT_IMPORT_UNKNOWN_VENDOR_CODE } from "../constants";
 import { deviceConflictMessage, formatSourceRows, missingDeviceFieldMessage } from "./ProjectImportMessages";
+import { normalizeSupportPeriodDate, projectDeviceSupportPeriodKey } from "./ProjectDeviceSupportPeriodPolicy";
 
 export type ProjectDeviceSourceIssueCode =
   | "EXCEL_MISSING_SERIAL"
@@ -42,8 +43,6 @@ const DEVICE_FIELDS: readonly IDeviceFieldPolicy[] = [
   { recordField: "deviceName", field: "DeviceName", label: "Tên thiết bị", required: false },
   { recordField: "partNumber", field: "PartNumber", label: "Mã linh kiện", required: false },
   { recordField: "supplier", field: "VendorId", label: "Nhà cung cấp", required: false },
-  { recordField: "startDateSup", field: "SupportStartAt", label: "Ngày bắt đầu hỗ trợ", required: false, kind: "date" },
-  { recordField: "endDateSup", field: "SupportEndAt", label: "Ngày kết thúc hỗ trợ", required: false, kind: "date" },
 ];
 
 export function isBlockingProjectDeviceSourceIssueCode(code: string): code is ProjectDeviceSourceIssueCode {
@@ -118,6 +117,49 @@ export function prepareProjectDeviceSource(
         : deviceConflictMessage("Nhà cung cấp", serialNumber, distinctValues,
           group.map(record => ({ sourceRow: record.sourceRow, value: record.supplier }))),
     });
+  });
+
+  const periodGroups = new Map<string, IPreparedProjectRecord[]>();
+  preparedRecords.forEach(record => {
+    try {
+      projectDeviceSupportPeriodKey({ projectId: 1, deviceId: 1, supportStartAt: record.startDateSup, supportEndAt: record.endDateSup });
+      record.startDateSup = normalizeSupportPeriodDate(record.startDateSup);
+      record.endDateSup = normalizeSupportPeriodDate(record.endDateSup);
+    } catch (error) {
+      issues.push({ code: "EXCEL_CONFLICT", serialNumber: record.serialNumber, sourceRows: [record.sourceRow || 0], field: "SupportStartAt", fieldLabel: "Khoảng hỗ trợ", values: [record.startDateSup, record.endDateSup], message: error instanceof Error ? error.message : String(error) });
+    }
+    if (!record.po.trim()) return;
+    const key = `${projectSerialKey(record.projectCode, normalizeText(record.serialNumber))}\u0000${normalizeText(record.po)}`;
+    periodGroups.set(key, [...(periodGroups.get(key) || []), record]);
+  });
+  periodGroups.forEach(group => {
+    const serialNumber = group[0].serialNumber.trim();
+    const sourceRows = group.map(record => record.sourceRow || 0);
+    ([
+      { recordField: "startDateSup", field: "SupportStartAt", label: "Ngày bắt đầu hỗ trợ" },
+      { recordField: "endDateSup", field: "SupportEndAt", label: "Ngày kết thúc hỗ trợ" },
+    ] as const).forEach(field => {
+      const values = getDistinctValues(group.map(record => record[field.recordField]), "date");
+      if (values.length <= 1) {
+        if (values.length) group.forEach(record => { record[field.recordField] = values[0]; });
+        return;
+      }
+      issues.push({
+        code: "EXCEL_CONFLICT",
+        serialNumber,
+        sourceRows,
+        field: field.field,
+        fieldLabel: field.label,
+        values,
+        message: deviceConflictMessage(field.label, serialNumber, values,
+          group.map(record => ({ sourceRow: record.sourceRow, value: record[field.recordField] })), "date"),
+      });
+    });
+    const start = group[0].startDateSup;
+    const end = group[0].endDateSup;
+    if (start && end && start > end && !issues.some(issue => issue.serialNumber === serialNumber && issue.sourceRows.some(row => sourceRows.indexOf(row) >= 0))) {
+      issues.push({ code: "EXCEL_CONFLICT", serialNumber, sourceRows, field: "SupportStartAt", fieldLabel: "Khoảng hỗ trợ", values: [start, end], message: `PO ${group[0].po}, serial ${serialNumber}: ngày bắt đầu hỗ trợ sau ngày kết thúc sau khi bổ sung ngày trong cùng PO.` });
+    }
   });
 
   groups.forEach(group => {

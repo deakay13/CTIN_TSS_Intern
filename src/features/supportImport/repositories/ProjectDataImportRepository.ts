@@ -5,6 +5,7 @@ import { SUPPORT_ASSET_STATUS } from "@features/supportCore";
 
 export interface IProjectImportConflict { entity: string; field: string; existingValue: string; importValue: string; }
 export interface IProjectImportResolution { id: number; conflicts: IProjectImportConflict[]; created: boolean; }
+export interface IProjectUpsertResult { id: number; conflicts: IProjectImportConflict[]; created: boolean; }
 export interface IProjectImportDevice { id: number; vendorId: number; supportStartAt: string; supportEndAt: string; }
 export interface IProjectImportReferenceIds { customerId: number; poId?: number; poIds?: number[]; deviceIds: number[]; }
 export interface IProjectImportDeviceVendorReference { id: number; unknownId: number; preserveExisting?: boolean; }
@@ -13,11 +14,11 @@ export interface IProjectDataImportRepository {
   findOrCreateVendor(vendorCode: string): Promise<IProjectImportResolution>;
   findOrCreateProjectPo(poCode: string): Promise<IProjectImportResolution>;
   findOrCreateDevice(record: IParsedProjectRecord, vendor: IProjectImportDeviceVendorReference): Promise<IProjectImportResolution>;
-  upsertProject(record: IParsedProjectRecord, references: IProjectImportReferenceIds): Promise<IProjectImportConflict[]>;
+  upsertProject(record: IParsedProjectRecord, references: IProjectImportReferenceIds): Promise<IProjectUpsertResult>;
   getExistingSerialNumbers(): Promise<Set<string>>;
 }
 interface ISharePointItem { Id: number; [field: string]: unknown; }
-interface IFieldInput { name: string; label: string; value: unknown; kind?: "date"; placeholderValue?: unknown; }
+interface IFieldInput { name: string; label: string; value: unknown; kind?: "date"; placeholderValue?: unknown; overwriteWhenDifferent?: boolean; }
 
 class ThrottledError extends Error {
   public constructor(public readonly retryAfterMs?: number) {
@@ -59,7 +60,6 @@ export class ProjectDataImportRepository implements IProjectDataImportRepository
       { name: "DeviceCode", label: "Mã thiết bị", value: record.serialNumber }, { name: "DeviceName", label: "Tên thiết bị", value: record.deviceName },
       { name: "PartNumber", label: "Mã linh kiện", value: record.partNumber },
       ...(vendor.preserveExisting ? [] : [{ name: "VendorIdId", label: "Nhà cung cấp", value: vendor.id, placeholderValue: vendor.unknownId }]),
-      { name: "SupportStartAt", label: "Bắt đầu hỗ trợ", value: record.startDateSup, kind: "date" }, { name: "SupportEndAt", label: "Kết thúc hỗ trợ", value: record.endDateSup, kind: "date" },
     ], key => {
       if (vendor.preserveExisting) throw new Error(`Thiết bị ${key} không còn tồn tại. Vui lòng đối soát lại nhà cung cấp trước khi nhập.`);
       return {
@@ -69,8 +69,6 @@ export class ProjectDataImportRepository implements IProjectDataImportRepository
         PartNumber: record.partNumber,
         Status: SUPPORT_ASSET_STATUS.operating,
         VendorIdId: vendor.id,
-        SupportStartAt: record.startDateSup || null,
-        SupportEndAt: record.endDateSup || "",
       };
     });
   }
@@ -81,7 +79,7 @@ export class ProjectDataImportRepository implements IProjectDataImportRepository
     return { id: item.Id, vendorId: Number(item.VendorIdId), supportStartAt: this.valueText(item.SupportStartAt), supportEndAt: this.valueText(item.SupportEndAt) };
   }
 
-  public upsertProject(record: IParsedProjectRecord, refs: IProjectImportReferenceIds): Promise<IProjectImportConflict[]> {
+  public upsertProject(record: IParsedProjectRecord, refs: IProjectImportReferenceIds): Promise<IProjectUpsertResult> {
     return this.withLock(`entity:TSS_Projects|ProjectCode|${this.normalize(record.projectCode)}`, async () => {
       const existing = await this.findExisting("TSS_Projects", "ProjectCode", record.projectCode, ["ProjectName", "ServiceStartDate", "ServiceEndDate", "CustomerWarning", "CustomerIdId", "POIdId", "DeviceIdId", "IsActive"]);
       const fields: IFieldInput[] = [
@@ -93,7 +91,7 @@ export class ProjectDataImportRepository implements IProjectDataImportRepository
         const payload = this.projectPayload(record, refs);
         const created = await this.post(this.itemsUrl("TSS_Projects"), payload);
         this.cacheItem("TSS_Projects", "ProjectCode", record.projectCode, { Id: this.itemId(created, "TSS_Projects"), ...payload });
-        return [];
+        return { id: this.itemId(created, "TSS_Projects"), conflicts: [], created: true };
       }
       const { patch, conflicts } = this.fillEmpty("Dự án", existing, fields);
       // TSS_Projects.IsActive has no application default — only the UI form writes it.
@@ -115,7 +113,7 @@ export class ProjectDataImportRepository implements IProjectDataImportRepository
         await this.post(this.itemUrl("TSS_Projects", existing.Id), patch, { "X-HTTP-Method": "MERGE", "IF-MATCH": "*" });
         Object.assign(existing, patch);
       }
-      return conflicts;
+      return { id: existing.Id, conflicts, created: false };
     });
   }
 
@@ -164,6 +162,10 @@ export class ProjectDataImportRepository implements IProjectDataImportRepository
         const importText = this.valueText(field.value);
         const importComparable = this.compareText(field, importText);
         if (currentComparable === importComparable) return;
+        if (field.overwriteWhenDifferent) {
+          patch[field.name] = field.value;
+          return;
+        }
         if (field.placeholderValue !== undefined) {
           const placeholderComparable = this.compareText(field, this.valueText(field.placeholderValue));
           if (currentComparable === placeholderComparable && importComparable !== placeholderComparable) {

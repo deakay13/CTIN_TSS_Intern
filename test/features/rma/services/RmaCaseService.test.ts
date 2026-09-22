@@ -159,6 +159,7 @@ describe("RmaCaseService", () => {
   });
 
   test("prepares eligible devices and deterministic defaults", async () => {
+    const log = jest.spyOn(console, "log").mockImplementation(() => undefined);
     const { service, cases } = createFixture();
     const occupied = await cases.create({
       code: "RMA-OLD",
@@ -185,6 +186,73 @@ describe("RmaCaseService", () => {
       defaults: { oldDeviceId: 501, ownerId: 17, vendorId: 7 },
     });
     expect(context.devices.map((item) => item.id)).toEqual([501]);
+    expect(log).toHaveBeenCalledWith("[RMA_ELIGIBLE_DEVICE_SCOPE]", expect.any(String));
+    expect(JSON.parse(log.mock.calls[0][1])).toEqual({
+      ticketId: 42,
+      ticketProjectId: 3,
+      projectCode: "PRJ-03",
+      projectLinkedDeviceCount: 3,
+      candidateDeviceCount: 3,
+      operatingDeviceCount: 2,
+      activeRmaDeviceCount: 1,
+      eligibleDeviceCount: 1,
+      blockedDeviceCount: 2,
+    });
+    log.mockRestore();
+  });
+
+  test("prepares every Project Device with one deterministic eligibility reason and Ticket history", async () => {
+    const fixture = createFixture();
+    const mdm = (fixture.service as any).mdm;
+    jest.spyOn(mdm, "listEligibleDevices").mockResolvedValue([
+      devices[0],
+      devices[1],
+      devices[2],
+      { id: 504, code: "DEV-504", name: "Thiếu serial", serialNumber: " ", normalizedSerial: "", status: "Operating", vendorId: 7, projectIds: [3] },
+      { id: 505, code: "DEV-505", name: "Thiếu hãng", serialNumber: "OLD-05", normalizedSerial: "OLD-05", status: "Operating", projectIds: [3] },
+      { id: 506, code: "DEV-506", name: "Sai dự án", serialNumber: "OLD-06", normalizedSerial: "OLD-06", status: "Operating", vendorId: 7, projectIds: [9] },
+    ]);
+    const occupied = await fixture.cases.create({
+      code: "RMA-OLD", ticketId: 42, customerId: 2, projectId: 3, oldDeviceId: 502,
+      oldSerialSnapshot: "OLD-02", ownerId: 17, vendorId: 8, rmaCreatedAt: "2026-08-20",
+      outcomeType: "Pending", status: "Draft", activeDeviceKey: "DEVICE:502",
+      openOperationKey: "existing-operation-key", consistencyState: "Consistent",
+    });
+
+    const result = await fixture.service.prepareCreate(42, command.actor);
+
+    expect(result.ticketDeviceId).toBe(501);
+    expect(result.deviceOptions).toEqual(expect.arrayContaining([
+      expect.objectContaining({ device: expect.objectContaining({ id: 501 }), isTicketDevice: true, eligible: true }),
+      expect.objectContaining({ device: expect.objectContaining({ id: 502 }), eligible: false, disabledReason: "ACTIVE_RMA_EXISTS", existingRmaCaseId: occupied.id }),
+      expect.objectContaining({ device: expect.objectContaining({ id: 503 }), eligible: false, disabledReason: "DEVICE_NOT_OPERATING" }),
+      expect.objectContaining({ device: expect.objectContaining({ id: 504 }), eligible: false, disabledReason: "DEVICE_SERIAL_MISSING" }),
+      expect.objectContaining({ device: expect.objectContaining({ id: 505 }), eligible: false, disabledReason: "DEVICE_VENDOR_MISSING" }),
+      expect.objectContaining({ device: expect.objectContaining({ id: 506 }), eligible: false, disabledReason: "DEVICE_PROJECT_MISMATCH" }),
+    ]));
+    expect(result.existingTicketRmas).toEqual([
+      expect.objectContaining({ id: occupied.id, code: "RMA-OLD", oldDeviceId: 502, oldSerialSnapshot: "OLD-02", status: "Draft" }),
+    ]);
+    expect(result.devices.map((item) => item.id)).toEqual([501]);
+  });
+
+  test("does not silently default to another Device when the Ticket Device is unavailable", async () => {
+    const fixture = createFixture();
+    await fixture.cases.create({
+      code: "RMA-TICKET-DEVICE", ticketId: 40, customerId: 2, projectId: 3, oldDeviceId: 501,
+      oldSerialSnapshot: "OLD-01", ownerId: 17, vendorId: 7, rmaCreatedAt: "2026-08-20",
+      outcomeType: "Pending", status: "Draft", activeDeviceKey: "DEVICE:501",
+      openOperationKey: "occupied-ticket-device", consistencyState: "Consistent",
+    });
+
+    const result = await fixture.service.prepareCreate(42, command.actor);
+
+    expect(result).toMatchObject({ eligible: true, ticketDeviceId: 501 });
+    expect(result.defaults.oldDeviceId).toBeUndefined();
+    expect(result.deviceOptions.find((item) => item.device.id === 501)).toMatchObject({
+      eligible: false,
+      disabledReason: "ACTIVE_RMA_EXISTS",
+    });
   });
 
   test("returns a specific disabled reason for an ineligible Ticket", async () => {

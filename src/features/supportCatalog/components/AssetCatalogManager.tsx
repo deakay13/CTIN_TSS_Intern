@@ -154,6 +154,7 @@ export const AssetCatalogManager: React.FC<IAssetCatalogManagerProps> = ({
               <ActionButton variant="ghost" iconName="Refresh" label="Thử lại" onClick={vm.reload} />
             </div>
           )}
+          <p>Ngày và cảnh báo hỗ trợ tại danh mục này là dữ liệu thiết bị cũ. Xem chi tiết Dự án để biết các khoảng hỗ trợ theo PO hoặc lịch sử không có PO.</p>
           <AssetMetricCards 
             summaryLoading={summaryLoading} 
             totalCount={totalCount} 

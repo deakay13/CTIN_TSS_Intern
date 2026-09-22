@@ -24,6 +24,8 @@ class SharePointRmaWriteError extends Error {
   }
 }
 
+const ACTIVE_DEVICE_QUERY_BATCH_SIZE = 10;
+
 export class SharePointRmaCaseRepository extends ListRepository implements IRmaCaseRepository {
   public constructor(context: WebPartContext, targetSiteUrl: string = ENV_TSS_TARGET_SITE_URL) {
     super(context, targetSiteUrl);
@@ -66,8 +68,8 @@ export class SharePointRmaCaseRepository extends ListRepository implements IRmaC
   public async getActiveByDeviceIds(deviceIds: readonly number[]): Promise<readonly IRmaCase[]> {
     const uniqueIds = Array.from(new Set(deviceIds.filter((id) => Number.isInteger(id) && id > 0)));
     const activeCases: IRmaCase[] = [];
-    for (let offset = 0; offset < uniqueIds.length; offset += 40) {
-      const batch = uniqueIds.slice(offset, offset + 40);
+    for (let offset = 0; offset < uniqueIds.length; offset += ACTIVE_DEVICE_QUERY_BATCH_SIZE) {
+      const batch = uniqueIds.slice(offset, offset + ACTIVE_DEVICE_QUERY_BATCH_SIZE);
       const result = await this.getItems<Record<string, unknown>>(this.listTitle(), {
         select: RMA_CASE_SELECT.slice(),
         expand: RMA_CASE_EXPAND.slice(),

@@ -2,11 +2,28 @@
  * @jest-environment jsdom
  */
 import * as React from "react";
+import { readFileSync } from "fs";
+import { join } from "path";
 import { act, create } from "react-test-renderer";
 
 import { TicketSerialPicker } from "@features/tickets/components/TicketForm/TicketSerialPicker";
 
 describe("TicketSerialPicker", () => {
+  it("keeps both serial and severity loading indicators rotating", () => {
+    const stylesheet = readFileSync(
+      join(process.cwd(), "src/features/tickets/styles/TicketForm.module.scss"),
+      "utf8",
+    );
+    const severityLoadingRule = stylesheet.match(/\.selectFieldLoading[\s\S]*?animation:\s*spin\s+0\.75s\s+linear\s+infinite([^;]*);/);
+    const serialLoadingRule = stylesheet.match(/\.serialPickerSpin\s*{[\s\S]*?animation:\s*serialPickerRotate\s+0\.75s\s+linear\s+infinite([^;]*);/);
+
+    expect(severityLoadingRule).not.toBeNull();
+    expect(serialLoadingRule).not.toBeNull();
+    expect(severityLoadingRule![1]).toContain("!important");
+    expect(serialLoadingRule![1]).toContain("!important");
+    expect(stylesheet).not.toMatch(/@media\s*\(prefers-reduced-motion:\s*reduce\)[\s\S]*?animation:\s*none;/);
+  });
+
   it("shows the loading ring only while checking the serial", () => {
     const props = {
       value: "SN-123",

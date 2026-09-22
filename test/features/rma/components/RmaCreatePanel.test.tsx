@@ -40,11 +40,25 @@ jest.mock("@core/ui/InlineAlert", () => {
   };
 });
 
+jest.mock("@core/ui/Spinner", () => {
+  const ReactRuntime = require("react");
+  return {
+    Spinner: (props: any) => ReactRuntime.createElement("div", {
+      "data-control": "Spinner",
+      "data-label": props.label,
+    }, props.label),
+  };
+});
+
 jest.mock("@core/ui/SidePanel", () => {
   const ReactRuntime = require("react");
   return {
     SidePanel: (props: any) => ReactRuntime.createElement(
-      "section", { "data-control": "SidePanel", "data-header": props.title },
+      "section", {
+        "data-control": "SidePanel",
+        "data-header": props.title,
+        "data-allow-fullscreen": props.allowFullscreen,
+      },
       props.children, props.footer,
     ),
   };
@@ -75,15 +89,52 @@ const vm = {
     devices: [{ id: 501, code: "DEV-1", serialNumber: "OLD-1" }],
     owners: [{ id: 17, displayName: "Owner", email: "owner@ctin.vn" }],
     vendors: [{ id: 7, code: "V1", name: "Vendor" }], defaults: {},
+    ticketDeviceId: 501,
+    deviceOptions: [{ device: { id: 501, code: "DEV-1", serialNumber: "OLD-1", vendorId: 7 }, isTicketDevice: true, eligible: true }],
+    existingTicketRmas: [{ id: 91, code: "RMA-91", oldDeviceId: 501, oldSerialSnapshot: "OLD-1", status: "Draft" }],
   },
   draft: { oldDeviceId: 501, ownerId: 17, vendorId: 7, rmaCreatedAt: "2026-08-28", outcomeType: "Pending", vendorSrNumber: "", vendorRmaNumber: "", notes: "", backfillReason: "" },
   selectedDevice: { serialNumber: "OLD-1" }, fieldErrors: {}, validationSummary: [],
   isDirty: false, isSubmitting: false, canBackfill: false,
-  setField: jest.fn(), selectDevice: jest.fn(), submit: jest.fn(), retry: jest.fn(),
+  mode: "single", selectedDeviceIds: [501], deviceSearch: "", includeUnavailable: false,
+  filteredDeviceOptions: [], bulkResults: [], resultState: "none", confirmation: undefined, progress: undefined,
+  discardSelectionConfirmation: false,
+  setField: jest.fn(), selectDevice: jest.fn(), submit: jest.fn(), retry: jest.fn(), setMode: jest.fn(),
+  toggleDevice: jest.fn(), setDeviceSearch: jest.fn(), setIncludeUnavailable: jest.fn(),
+  selectAllFiltered: jest.fn(), clearSelectedDevices: jest.fn(), cancelConfirmation: jest.fn(),
+  confirmSubmit: jest.fn(), retryFailed: jest.fn(),
+  cancelDiscardSelections: jest.fn(), confirmDiscardSelections: jest.fn(),
 } as any;
 
 describe("RmaCreatePanel", () => {
+  it("allows the panel to expand to fullscreen", () => {
+    const renderer = create(<RmaCreatePanel
+      isOpen
+      ticketId={42}
+      actor={{} as any}
+      service={{} as any}
+      onDismiss={jest.fn()}
+    />);
+
+    expect(renderer.root.findByProps({ "data-control": "SidePanel" }).props["data-allow-fullscreen"]).toBe(true);
+  });
+
   beforeEach(() => { (useRmaCreateVM as jest.Mock).mockReturnValue(vm); });
+
+  test("shows a dedicated loading state and hides the form actions while preparing", () => {
+    (useRmaCreateVM as jest.Mock).mockReturnValueOnce({ ...vm, state: "loading" });
+    const renderer = create(<RmaCreatePanel
+      isOpen ticketId={42} actor={{ email: "user@ctin.vn", displayName: "A" }}
+      service={{} as any} onDismiss={jest.fn()}
+    />);
+
+    expect(renderer.root.findByProps({
+      "data-control": "Spinner",
+      "data-label": "Đang tải thông tin tạo RMA...",
+    })).toBeDefined();
+    expect(renderer.root.findAllByProps({ "data-label": "Ticket" })).toHaveLength(0);
+    expect(renderer.root.findAllByProps({ "data-text": "Tạo RMA cho OLD-1" })).toHaveLength(0);
+  });
 
   test("renders visible labels, read-only Ticket scope and required RMA inputs", () => {
     const renderer = create(<RmaCreatePanel
@@ -96,7 +147,7 @@ describe("RmaCreatePanel", () => {
       "Ticket", "Khách hàng", "Dự án", "Thiết bị cũ", "Serial cũ",
       "Người phụ trách", "Hãng bảo hành", "Ngày tạo RMA", "Kết quả dự kiến",
     ]));
-    expect(renderer.root.findByProps({ "data-text": "Tạo RMA" }).props.disabled).toBe(false);
+    expect(renderer.root.findByProps({ "data-text": "Tạo RMA cho OLD-1" }).props.disabled).toBe(false);
   });
 
   test("keeps the explicit Ticket/SLA warning and replacement milestone guidance in source", () => {
@@ -121,5 +172,61 @@ describe("RmaCreatePanel", () => {
 
     expect(renderer.root.findByProps({ "data-control": "InlineAlert", "data-message": "Vui lòng kiểm tra các trường sau." })).toBeDefined();
     expect(JSON.stringify(renderer.toJSON())).toContain("Chọn thiết bị cũ.");
+  });
+
+  test("renders creation modes, Ticket Device safety copy, history, and serial-specific action", () => {
+    const renderer = create(<RmaCreatePanel
+      isOpen ticketId={42} actor={{ email: "user@ctin.vn", displayName: "A" }}
+      service={{} as any} bulkService={{} as any} onDismiss={jest.fn()}
+    />);
+    const content = JSON.stringify(renderer.toJSON());
+    expect(content).toContain("Một thiết bị");
+    expect(content).toContain("Nhiều thiết bị");
+    expect(content).toContain("Thiết bị của Ticket");
+    expect(content).toContain("RMA đã có của Ticket");
+    expect(content).toContain("RMA-91");
+    expect(renderer.root.findByProps({ "data-text": "Chọn thiết bị khác trong dự án" })).toBeDefined();
+    expect(renderer.root.findAllByProps({ "data-label": "Chọn thiết bị khác" })).toHaveLength(0);
+    expect(renderer.root.findByProps({ "data-text": "Tạo RMA cho OLD-1" })).toBeDefined();
+  });
+
+  test("renders bulk progress and partial result actions", () => {
+    (useRmaCreateVM as jest.Mock).mockReturnValueOnce({
+      ...vm,
+      mode: "multiple",
+      state: "success",
+      progress: { completed: 2, total: 3 },
+      resultState: "partial-success",
+      bulkResults: [
+        { deviceId: 501, kind: "created", rmaCase: { id: 31, code: "RMA-31", oldSerialSnapshot: "OLD-1" } },
+        { deviceId: 502, kind: "failed", errorCode: "RMA_OPERATION_FAILED", message: "Không thể tạo" },
+      ],
+    });
+    const renderer = create(<RmaCreatePanel
+      isOpen ticketId={42} actor={{ email: "user@ctin.vn", displayName: "A" }}
+      service={{} as any} bulkService={{} as any} onDismiss={jest.fn()} onOpenDetail={jest.fn()}
+    />);
+    const content = JSON.stringify(renderer.toJSON());
+    expect(content).toContain("Đã tạo một phần");
+    expect(content).toContain("RMA-31");
+    expect(content).toContain("Thử lại các thiết bị lỗi");
+  });
+
+  test("announces bulk progress before the first result is available", () => {
+    (useRmaCreateVM as jest.Mock).mockReturnValueOnce({
+      ...vm,
+      mode: "multiple",
+      state: "submitting",
+      isSubmitting: true,
+      progress: { completed: 0, total: 3 },
+      bulkResults: [],
+    });
+    const renderer = create(<RmaCreatePanel
+      isOpen ticketId={42} actor={{ email: "user@ctin.vn", displayName: "A" }}
+      service={{} as any} bulkService={{} as any} onDismiss={jest.fn()}
+    />);
+
+    const status = renderer.root.findByProps({ role: "status" });
+    expect(status.children.join("")).toContain("Đang tạo 0/3 hồ sơ RMA");
   });
 });

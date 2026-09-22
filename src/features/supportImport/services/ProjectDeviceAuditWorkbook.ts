@@ -13,6 +13,7 @@ const CATEGORIES: Record<ProjectDeviceAuditIssueCode, IReportCategory> = {
   EXCEL_CONFLICT: { label: "Dữ liệu không thống nhất", action: "Lọc đúng mã dự án và SN trong file gốc. Xác minh các giá trị khác nhau và xử lý dòng trùng; chỉ giữ một dòng cho mỗi cặp mã dự án và SN." },
   PROJECT_FIELD_CONFLICT: { label: "Dữ liệu dự án không thống nhất", action: "Lọc theo mã dự án trong file gốc. Các dòng thiết bị của cùng dự án đang ghi khác giá trị cho trường này — thống nhất lại rồi tải lại file gốc." },
   VALUE_MISMATCH: { label: "Khác dữ liệu hệ thống", action: "Đối chiếu hai giá trị, xác minh nguồn đúng trước khi sửa file gốc hoặc dữ liệu hệ thống." },
+  SHAREPOINT_VALUE_OVERWRITE: { label: "Lưu khoảng hỗ trợ theo Excel", action: "Có PO: cập nhật ngày không trống trên đúng liên kết PO–thiết bị. Không PO: thêm khoảng lịch sử riêng; giữ các khoảng đã có. Không ghi đè ngày toàn cục của thiết bị.", informational: true },
   SHAREPOINT_MISSING_SERIAL: { label: "Hệ thống thiếu serial", action: "Nhờ người quản lý dữ liệu kiểm tra thiết bị theo ID hệ thống; không tự suy ra dòng file gốc." },
   SHAREPOINT_DEVICE_MISSING: { label: "Thiết bị mới", action: "Chưa có trên hệ thống. Chỉ được tạo khi nhóm dữ liệu đủ điều kiện và nhập thành công.", informational: true },
   SHAREPOINT_MISSING_VALUE: { label: "Bổ sung ô trống hệ thống", action: "Ô trống được bổ sung từ file gốc khi nhập thành công; kiểm tra các lỗi khác của nhóm trước khi nhập.", informational: true },
@@ -234,9 +235,10 @@ export class ProjectDeviceAuditWorkbook {
   ): void {
     const summaries = new Map<string, { label: string; action: string; count: number }>();
     information.forEach(issue => {
-      if (issue.code !== "SHAREPOINT_DEVICE_MISSING" && issue.code !== "SHAREPOINT_MISSING_VALUE" && issue.code !== "EXCEL_MISSING_SERIAL") return;
+      if (issue.code !== "SHAREPOINT_DEVICE_MISSING" && issue.code !== "SHAREPOINT_MISSING_VALUE"
+        && issue.code !== "SHAREPOINT_VALUE_OVERWRITE" && issue.code !== "EXCEL_MISSING_SERIAL") return;
       const category = CATEGORIES[issue.code];
-      const label = issue.code === "SHAREPOINT_MISSING_VALUE"
+      const label = issue.code === "SHAREPOINT_MISSING_VALUE" || issue.code === "SHAREPOINT_VALUE_OVERWRITE"
         ? `${category.label} — ${issue.fieldLabel}`
         : category.label;
       const existing = summaries.get(label);

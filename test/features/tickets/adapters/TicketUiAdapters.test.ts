@@ -750,6 +750,18 @@ describe("TicketUiAdapters", () => {
   });
 
   describe("TicketCatalogAdapter Facade", () => {
+    it.each([{ periods: [] }, { periods: [{ id: 1, deviceId: 100 }] }, { periods: [{ id: 1, deviceId: 100, endAt: "2024-01-01" }, { id: 2, deviceId: 100, endAt: "2026-01-01" }] }])("uses contextual periods without choosing a date or falling back when a relation exists: %j", async ({ periods }) => {
+      const gateway = {
+        getDevices: jest.fn().mockResolvedValue([{ id: 100, projectId: 10, code: "D100", serialNumber: "SN100", isActive: true, supportEndAt: "2030-01-01" }]),
+        getDeviceSupportPeriods: jest.fn().mockResolvedValue(periods),
+      };
+      const adapter = new TicketCatalogAdapter({ commandService: {} as any, queryService: {} as any, catalogGateway: gateway as any, actor: mockActor });
+      const devices = await adapter.loadDevices(10);
+      expect(gateway.getDeviceSupportPeriods).toHaveBeenCalledWith(10);
+      expect(devices[0].supportSource).toBe(periods.length ? "relation" : "legacy-device");
+      expect(devices[0].supportEndAt).toBe(periods.length ? undefined : "2030-01-01");
+      if (periods.length) expect(devices[0].supportPeriods).toEqual(periods);
+    });
     it("loads active and expired Project options from catalogGateway", async () => {
       const mockCatalogGateway = {
         getCustomers: jest.fn().mockResolvedValue([

@@ -53,4 +53,28 @@ describe("ProjectImportPreviewRepository", () => {
     })]);
     expect(get.mock.calls[1][0]).toBe("https://tenant.example/legacy-next");
   });
+
+  it("reads PO-device assignments without a nested SharePoint lookup expansion", async () => {
+    const get = jest.fn().mockImplementation(async (url: string) => {
+      if (url.includes("TSS_ProjectPOs")) {
+        return { ok: true, json: async () => ({ value: [{
+          Id: 7, ProjectId: { Id: 3 }, POCode: "PO-1", Status: "Active",
+        }] }) };
+      }
+      return { ok: true, json: async () => ({ value: [{
+        Id: 12, ProjectId: { Id: 3 }, ProjectPOId: { Id: 7 }, DeviceId: { Id: 99 }, IsActive: true,
+      }] }) };
+    });
+    const repository = new ProjectImportPreviewRepository({ get } as any, "https://tenant.example/site");
+
+    await expect(repository.getProjectPoAssignments()).resolves.toEqual([{
+      id: 12, projectId: 3, projectPoId: 7, poCode: "PO-1", deviceId: 99, isActive: true,
+      supportStartAt: "", supportEndAt: "", key: "",
+    }]);
+
+    const assignmentUrl = get.mock.calls.map(call => call[0] as string).find(url => url.includes("TSS_ProjectPODevices")) || "";
+    expect(assignmentUrl).toContain("ProjectPOId/Id");
+    expect(assignmentUrl).toContain("$expand=ProjectId,ProjectPOId,DeviceId");
+    expect(assignmentUrl).not.toContain("ProjectPOId/ProjectId");
+  });
 });

@@ -1,5 +1,6 @@
 import { RmaDomainError } from "./RmaErrors";
-import type { RmaEventType, RmaOutcome, RmaStatus } from "./RmaTypes";
+import type { IRmaCase, RmaEventType, RmaOutcome, RmaStatus } from "./RmaTypes";
+import type { RmaErrorCode } from "./RmaErrors";
 
 export interface IRmaActor {
   readonly email: string;
@@ -19,6 +20,34 @@ export interface IRmaCreateCommand {
   readonly vendorSrNumber?: string;
   readonly vendorRmaNumber?: string;
   readonly notes?: string;
+}
+
+export const RMA_BULK_CREATE_LIMIT = 25;
+
+export interface IRmaBulkCreateItem {
+  readonly oldDeviceId: number;
+  readonly vendorId: number;
+  readonly openOperationKey: string;
+}
+
+export interface IRmaBulkCreateCommand {
+  readonly actor: IRmaActor;
+  readonly ticketId: number;
+  readonly ownerId: number;
+  readonly rmaCreatedAt: string;
+  readonly outcomeType: RmaOutcome;
+  readonly notes?: string;
+  readonly items: readonly IRmaBulkCreateItem[];
+}
+
+export type RmaBulkCreateItemResult =
+  | { readonly deviceId: number; readonly kind: "created" | "already-created"; readonly rmaCase: IRmaCase }
+  | { readonly deviceId: number; readonly kind: "failed"; readonly errorCode: RmaErrorCode; readonly message: string };
+
+export interface IRmaBulkCreateResult {
+  readonly items: readonly RmaBulkCreateItemResult[];
+  readonly createdCount: number;
+  readonly failedCount: number;
 }
 
 export interface IRmaUpdateCommand {

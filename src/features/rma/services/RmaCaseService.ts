@@ -49,6 +49,9 @@ export interface IRmaPrepareCreateResult {
     readonly projectCode?: string;
   };
   readonly devices: readonly IRmaDeviceSnapshot[];
+  readonly ticketDeviceId?: number;
+  readonly deviceOptions: readonly IRmaCreateDeviceOption[];
+  readonly existingTicketRmas: readonly Pick<IRmaCase, "id" | "code" | "oldDeviceId" | "oldSerialSnapshot" | "status">[];
   readonly owners: readonly IRmaEmployeeOption[];
   readonly vendors: readonly IRmaVendorOption[];
   readonly defaults: {
@@ -56,6 +59,21 @@ export interface IRmaPrepareCreateResult {
     readonly ownerId?: number;
     readonly vendorId?: number;
   };
+}
+
+export type RmaCreateDeviceBlockReason =
+  | "DEVICE_NOT_OPERATING"
+  | "DEVICE_SERIAL_MISSING"
+  | "DEVICE_VENDOR_MISSING"
+  | "ACTIVE_RMA_EXISTS"
+  | "DEVICE_PROJECT_MISMATCH";
+
+export interface IRmaCreateDeviceOption {
+  readonly device: IRmaDeviceSnapshot;
+  readonly isTicketDevice: boolean;
+  readonly eligible: boolean;
+  readonly disabledReason?: RmaCreateDeviceBlockReason;
+  readonly existingRmaCaseId?: number;
 }
 
 const noPostCommitEffects: IRmaPostCommitEffects = { run: async () => undefined };
@@ -98,26 +116,73 @@ export class RmaCaseService {
     }
 
     const candidates = await this.mdm.listEligibleDevices(ticket.projectId);
-    const activeCandidates = candidates.filter((device) =>
-      device.status === "Đang hoạt động" || device.status === "Operating",
-    );
+    const activeCandidates = candidates.filter((device) => this.isOperatingDevice(device));
     const activeCases = this.cases.getActiveByDeviceIds
       ? await this.cases.getActiveByDeviceIds(activeCandidates.map((device) => device.id))
       : (await Promise.all(activeCandidates.map((device) => this.cases.getActiveByDeviceId(device.id))))
           .filter((item): item is IRmaCase => Boolean(item));
-    const activeDeviceIds = new Set(activeCases.map((item) => item.oldDeviceId));
-    const devices = activeCandidates.filter((device) => !activeDeviceIds.has(device.id));
+    const activeCasesByDeviceId = new Map(activeCases.map((item) => [item.oldDeviceId, item]));
     const owners = (await this.employees.listActive()).filter((owner) => owner.active);
     const vendors = (await this.mdm.listVendors()).filter((vendor) => vendor.active);
+    const activeVendorIds = new Set(vendors.map((vendor) => vendor.id));
+    const deviceOptions = candidates.map((device): IRmaCreateDeviceOption => {
+      const common = { device, isTicketDevice: device.id === ticket.deviceId };
+      if (device.projectIds.indexOf(ticket.projectId) < 0) {
+        return { ...common, eligible: false, disabledReason: "DEVICE_PROJECT_MISMATCH" };
+      }
+      if (!this.isOperatingDevice(device)) {
+        return { ...common, eligible: false, disabledReason: "DEVICE_NOT_OPERATING" };
+      }
+      if (!device.serialNumber?.trim()) {
+        return { ...common, eligible: false, disabledReason: "DEVICE_SERIAL_MISSING" };
+      }
+      if (!device.vendorId || !activeVendorIds.has(device.vendorId)) {
+        return { ...common, eligible: false, disabledReason: "DEVICE_VENDOR_MISSING" };
+      }
+      const activeCase = activeCasesByDeviceId.get(device.id);
+      if (activeCase) {
+        return {
+          ...common,
+          eligible: false,
+          disabledReason: "ACTIVE_RMA_EXISTS",
+          existingRmaCaseId: activeCase.id,
+        };
+      }
+      return { ...common, eligible: true };
+    });
+    const devices = deviceOptions.filter((item) => item.eligible).map((item) => item.device);
+    const existingTicketRmas: Array<Pick<IRmaCase, "id" | "code" | "oldDeviceId" | "oldSerialSnapshot" | "status">> = [];
+    let nextLink: string | undefined;
+    do {
+      const page = await this.cases.listPage({ ticketId: ticket.id, nextLink, pageSize: 200 });
+      existingTicketRmas.push(...page.items.map((item) => ({
+        id: item.id,
+        code: item.code,
+        oldDeviceId: item.oldDeviceId,
+        oldSerialSnapshot: item.oldSerialSnapshot,
+        status: item.status,
+      })));
+      nextLink = page.nextLink;
+    } while (nextLink);
+    console.log("[RMA_ELIGIBLE_DEVICE_SCOPE]", JSON.stringify({
+      ticketId: ticket.id,
+      ticketProjectId: ticket.projectId,
+      projectCode: ticket.projectCode || project.code,
+      projectLinkedDeviceCount: project.deviceIds.length,
+      candidateDeviceCount: candidates.length,
+      operatingDeviceCount: activeCandidates.length,
+      activeRmaDeviceCount: activeCasesByDeviceId.size,
+      eligibleDeviceCount: devices.length,
+      blockedDeviceCount: deviceOptions.length - devices.length,
+    }));
 
-    const ticketDevice = devices.find((device) => device.id === ticket.deviceId);
-    const selectedDevice = ticketDevice || devices[0];
-    if (!selectedDevice) {
+    const ticketDevice = deviceOptions.find((item) => item.isTicketDevice && item.eligible)?.device;
+    if (devices.length === 0) {
       const allActiveCandidatesOccupied = activeCandidates.length > 0
-        && activeCandidates.every((device) => activeDeviceIds.has(device.id));
+        && activeCandidates.every((device) => activeCasesByDeviceId.has(device.id));
       return this.disabled(
         allActiveCandidatesOccupied ? "RMA_ACTIVE_CASE_EXISTS" : "RMA_DEVICE_PROJECT_MISMATCH",
-        { devices, owners, vendors },
+        { devices, owners, vendors, ticketDeviceId: ticket.deviceId, deviceOptions, existingTicketRmas },
       );
     }
 
@@ -138,24 +203,34 @@ export class RmaCaseService {
         projectCode: ticket.projectCode,
       },
       devices,
+      ticketDeviceId: ticket.deviceId,
+      deviceOptions,
+      existingTicketRmas,
       owners,
       vendors,
       defaults: {
-        oldDeviceId: selectedDevice.id,
+        oldDeviceId: ticketDevice?.id,
         ownerId: selectedOwner?.id,
-        vendorId: selectedDevice.vendorId,
+        vendorId: ticketDevice?.vendorId,
       },
     };
   }
 
   public async create(command: IRmaCreateCommand): Promise<IRmaCase> {
+    return (await this.createWithResult(command)).rmaCase;
+  }
+
+  public async createWithResult(command: IRmaCreateCommand): Promise<{
+    readonly rmaCase: IRmaCase;
+    readonly alreadyCreated: boolean;
+  }> {
     const ticket = await this.requiredTicket(command.ticketId);
     this.assertTicketTypeAllowsRma(ticket);
 
     const existing = await this.cases.getByOpenOperationKey(command.openOperationKey);
     if (existing) {
       await this.assertAllowed(command.actor.email, RMA_PERMISSION_ACTION_CODES.read, await this.resourceFromCase(existing));
-      return this.reconcileCreatedCase(existing, command.actor, true);
+      return { rmaCase: await this.reconcileCreatedCase(existing, command.actor, true), alreadyCreated: true };
     }
 
     const device = await this.mdm.getDeviceById(command.oldDeviceId);
@@ -216,7 +291,7 @@ export class RmaCaseService {
       consistencyState: "Pending",
       pendingOperationKey: command.openOperationKey,
     });
-    return this.reconcileCreatedCase(created, command.actor, true);
+    return { rmaCase: await this.reconcileCreatedCase(created, command.actor, true), alreadyCreated: false };
   }
 
   public async getById(id: number, actor: IRmaActor): Promise<IRmaCase> {
@@ -533,15 +608,24 @@ export class RmaCaseService {
 
   private disabled(
     reason: RmaErrorCode,
-    options: Partial<Pick<IRmaPrepareCreateResult, "devices" | "owners" | "vendors">> = {},
+    options: Partial<Pick<IRmaPrepareCreateResult,
+      "devices" | "owners" | "vendors" | "ticketDeviceId" | "deviceOptions" | "existingTicketRmas"
+    >> = {},
   ): IRmaPrepareCreateResult {
     return {
       eligible: false,
       disabledReason: reason,
       devices: options.devices || [],
+      ticketDeviceId: options.ticketDeviceId,
+      deviceOptions: options.deviceOptions || [],
+      existingTicketRmas: options.existingTicketRmas || [],
       owners: options.owners || [],
       vendors: options.vendors || [],
       defaults: {},
     };
+  }
+
+  private isOperatingDevice(device: IRmaDeviceSnapshot): boolean {
+    return device.status === "Đang hoạt động" || device.status === "Operating";
   }
 }

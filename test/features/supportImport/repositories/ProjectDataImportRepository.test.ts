@@ -71,7 +71,8 @@ describe("ProjectDataImportRepository", () => {
     const conflicts = await repository.upsertProject(record, { customerId: 1, poId: 3, deviceIds: [4] });
 
     expect(post).not.toHaveBeenCalled();
-    expect(conflicts).toEqual([expect.objectContaining({ entity: "Dự án", field: "Tên dự án", existingValue: "Tên trên SharePoint", importValue: "Dự án 1" })]);
+    expect(conflicts.conflicts).toEqual([expect.objectContaining({ entity: "Dự án", field: "Tên dự án", existingValue: "Tên trên SharePoint", importValue: "Dự án 1" })]);
+    expect(conflicts.id).toBe(9);
   });
 
   it("does not flag a date as conflicting just because SharePoint echoes it back with a time-of-day suffix", async () => {
@@ -85,7 +86,7 @@ describe("ProjectDataImportRepository", () => {
     const conflicts = await repository.upsertProject(record, { customerId: 1, poId: 3, deviceIds: [4] });
 
     expect(post).not.toHaveBeenCalled();
-    expect(conflicts).toEqual([]);
+    expect(conflicts.conflicts).toEqual([]);
   });
 
   it("still flags a project date as conflicting when the underlying calendar date genuinely differs", async () => {
@@ -99,7 +100,7 @@ describe("ProjectDataImportRepository", () => {
     const conflicts = await repository.upsertProject(record, { customerId: 1, poId: 3, deviceIds: [4] });
 
     expect(post).not.toHaveBeenCalled();
-    expect(conflicts).toEqual([expect.objectContaining({ field: "Ngày bắt đầu", existingValue: "2021-05-16T07:00:00Z", importValue: "2021-05-15" })]);
+    expect(conflicts.conflicts).toEqual([expect.objectContaining({ field: "Ngày bắt đầu", existingValue: "2021-05-16T07:00:00Z", importValue: "2021-05-15" })]);
   });
 
   it("does not flag a device support date as conflicting when SharePoint stores the Vietnam date as a UTC timestamp", async () => {
@@ -114,6 +115,23 @@ describe("ProjectDataImportRepository", () => {
       { id: 2, unknownId: 35 },
     );
 
+    expect(device.conflicts).toEqual([]);
+  });
+
+  it("preserves global Device dates because import writes periods on relations", async () => {
+    const get = jest.fn().mockResolvedValue(jsonResponse({ value: [{
+      Id: 4, SerialNumberNormalized: "SN-01", DeviceCode: "SN-01", DeviceName: "Router", PartNumber: "PN-01", VendorIdId: 2,
+      SupportStartAt: "2021-05-31", SupportEndAt: "2024-05-30",
+    }] }));
+    const post = jest.fn().mockResolvedValue(jsonResponse({}));
+    const repository = new ProjectDataImportRepository({ get, post } as any, "https://example.test");
+
+    const device = await repository.findOrCreateDevice(
+      { ...record, startDateSup: "2022-05-15", endDateSup: "2024-05-14" },
+      { id: 2, unknownId: 35 },
+    );
+
+    expect(post).not.toHaveBeenCalled();
     expect(device.conflicts).toEqual([]);
   });
 
@@ -243,7 +261,7 @@ describe("ProjectDataImportRepository", () => {
     const post = jest.fn().mockResolvedValue({ ok: true, json: async () => { throw new SyntaxError("Unexpected end of JSON input"); } });
     const repository = new ProjectDataImportRepository({ get, post } as any, "https://example.test");
 
-    await expect(repository.upsertProject(record, { customerId: 1, poId: 3, deviceIds: [4] })).resolves.toEqual([]);
+    await expect(repository.upsertProject(record, { customerId: 1, poId: 3, deviceIds: [4] })).resolves.toEqual(expect.objectContaining({ id: 9, conflicts: [], created: false }));
   });
 
   it("merges PO lookup IDs across repeated project upserts and ignores duplicate PO IDs", async () => {

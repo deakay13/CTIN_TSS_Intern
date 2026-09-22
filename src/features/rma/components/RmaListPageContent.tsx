@@ -303,7 +303,7 @@ const columns = (onOpen: (id: number) => void): Column<IRmaCaseListItem>[] => [
     width: "190px",
     wrapText: true,
     render: (item) => (
-      <span style={{ color: "#64748b" }}>
+      <span style={{ color: "#1e293b" }}>
         {item.customerCode || item.customerId} / {item.projectCode || item.projectId}
       </span>
     ),
@@ -323,13 +323,13 @@ const columns = (onOpen: (id: number) => void): Column<IRmaCaseListItem>[] => [
     id: "oldSerial",
     title: "Serial cũ",
     width: "145px",
-    render: (item) => <div style={{ textAlign: "center", color: "#64748b" }}>{item.oldSerialSnapshot || "—"}</div>,
+    render: (item) => <div style={{ textAlign: "center", color: "#1e293b" }}>{item.oldSerialSnapshot || "—"}</div>,
   },
   {
     id: "newSerial",
     title: "Serial mới",
     width: "145px",
-    render: (item) => <div style={{ textAlign: "center" }}>{item.newSerialCandidate || "—"}</div>,
+    render: (item) => <div style={{ textAlign: "center", color: "#1e293b" }}>{item.newSerialCandidate || "—"}</div>,
   },
   {
     id: "outcome",

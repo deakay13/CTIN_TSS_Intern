@@ -496,6 +496,8 @@ export const ManagedProjects: React.FC<
         isOpen={!!detailProject}
         onDismiss={() => setDetailProject(null)}
         project={detailProject}
+        loadProjectPos={catalog.listProjectPos ? (projectId) => catalog.listProjectPos!(projectId) : undefined}
+        loadSupportPeriods={catalog.listProjectSupportPeriods ? (projectId) => catalog.listProjectSupportPeriods!(projectId) : undefined}
         getAssetsHref={
           canViewAssets
             ? (project) => buildAssetsByProjectPath(project.id)

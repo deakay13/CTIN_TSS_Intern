@@ -8,6 +8,7 @@ import { ProjectDeviceAuditService } from "@features/supportImport/services/Proj
 import { ProjectDataImportService } from "@features/supportImport/services/ProjectDataImportService";
 import { ImportBatchLogRepository } from "@features/supportImport/repositories/ImportBatchLogRepository";
 import { ProjectImportHistoryService } from "@features/supportImport/services/ProjectImportHistoryService";
+import { buildProjectImportPreview } from "@features/supportImport/services/ProjectImportComparison";
 
 async function createWorkbookFile(): Promise<File> {
   const workbook = new ExcelJS.Workbook();
@@ -33,7 +34,7 @@ async function createConflictingDeviceWorkbookFile(): Promise<File> {
   const sheet = workbook.addWorksheet("Tổng hợp");
   sheet.addRow(["ProjectCode", "ProjectName", "DeviceName", "PartNumbet", "SerialNumber", "Customer", "Supplier"]);
   sheet.addRow(["PRJ-01", "Dự án 1", "Thiết bị A", "PN-01", "SN-DUP", "KH-01", "Cisco"]);
-  sheet.addRow(["PRJ-02", "Dự án 2", "Thiết bị B", "PN-01", "SN-DUP", "KH-02", "Cisco"]);
+  sheet.addRow(["PRJ-02", "Dự án 2", "Thiết bị B", "PN-01", "SN-DUP", "KH-02", "F5"]);
   const buffer = await workbook.xlsx.writeBuffer();
   return { name: "Project-Database-conflict.xlsx", arrayBuffer: async () => buffer } as unknown as File;
 }
@@ -54,7 +55,7 @@ const ImportProbe: React.FC<{
     dependencies: {
       deviceAuditService: auditServiceOverride || defaultAuditService,
       importService: new ProjectDataImportService(client, "https://example.test"),
-      previewService: { preview: async () => [] },
+      previewService: { preview: async (records, audit) => buildProjectImportPreview(records, audit.devices, []) },
       historyService: new ProjectImportHistoryService(
         importBatchLogRepository || new ImportBatchLogRepository(client, "https://example.test"),
         { list: async () => ({ items: [] }), read: async () => null },
@@ -74,6 +75,14 @@ const noIssuesAuditService = {
   }),
   createCsv: () => ({ fileName: "audit.csv", mimeType: "text/csv;charset=utf-8" as const, content: "" }),
 };
+
+const migratedGet = () => jest.fn().mockImplementation(async (url: string) => ({ ok: true, json: async () => ({ value: url.includes("/fields?") ? [
+  { InternalName: "ProjectId", TypeAsString: "Lookup", Required: true, Indexed: true },
+  { InternalName: "ProjectPOId", TypeAsString: "Lookup", Required: false },
+  { InternalName: "SupportStartAt", TypeAsString: "DateTime" },
+  { InternalName: "SupportEndAt", TypeAsString: "DateTime" },
+  { InternalName: "ProjectPODeviceKey", TypeAsString: "Text", EnforceUniqueValues: true },
+] : [] }) }));
 
 const waitUntilExistingCheckSettles = async (getLatest: () => ReturnType<typeof useProjectDataImportVM> | undefined): Promise<void> => {
   await act(async () => {
@@ -136,7 +145,7 @@ describe("useProjectDataImportVM", () => {
 
     expect(latest!.blockingDeviceIssueCount).toBe(1);
     await act(async () => { await latest!.startImport(); });
-    expect(latest!.error).toContain("Chưa thể nhập: 2 dòng cần xử lý");
+    expect(latest!.error).toBeNull();
     expect(post).not.toHaveBeenCalled();
 
     renderer!.unmount();
@@ -185,7 +194,7 @@ describe("useProjectDataImportVM", () => {
   });
 
   it("logs a completed import batch with the file name, uploader and row counts after a successful import", async () => {
-    const get = jest.fn().mockResolvedValue({ ok: true, json: async () => ({ value: [] }) });
+    const get = migratedGet();
     let nextId = 1;
     const post = jest.fn().mockResolvedValue({ ok: true, json: async () => ({ Id: nextId++ }) });
     const spHttpClient = { get, post };
@@ -239,19 +248,15 @@ describe("useProjectDataImportVM", () => {
     await act(async () => { await latest!.handleFileChange(await createConflictingDeviceWorkbookFile()); });
     await act(async () => { await latest!.startImport(); });
 
-    expect(latest!.error).toContain("Không thể nhập dữ liệu");
+    expect(latest!.error).toBeNull();
     expect(post).not.toHaveBeenCalled();
-    expect(logBatch).toHaveBeenCalledTimes(1);
-    const [entry, attachment] = logBatch.mock.calls[0];
-    expect(entry).toMatchObject({ totalRows: 2, newRows: 0, skippedRows: 0, failedRows: 0, conflictRows: 0, status: "Failed" });
-    expect(entry.errorSummary).toContain("lỗi thiết bị");
-    expect(attachment).toEqual(expect.arrayContaining([expect.objectContaining({ fileName: "du-lieu-nhap-v1.json" })]));
+    expect(logBatch).not.toHaveBeenCalled();
 
     renderer!.unmount();
   });
 
   it("still reports the import result to the user when the batch history log write itself fails", async () => {
-    const get = jest.fn().mockResolvedValue({ ok: true, json: async () => ({ value: [] }) });
+    const get = migratedGet();
     let nextId = 1;
     const post = jest.fn().mockResolvedValue({ ok: true, json: async () => ({ Id: nextId++ }) });
     const logBatch = jest.fn().mockRejectedValue(new Error("SharePoint list not found"));

@@ -31,10 +31,10 @@ describe("ProjectDataImportRepository device creation", () => {
       PartNumber: "PN-01",
       Status: "Operating",
       VendorIdId: 2,
-      SupportStartAt: "2026-07-01",
-      SupportEndAt: "2026-12-31",
     });
     expect(devicePayload).not.toHaveProperty("Title");
+    expect(devicePayload).not.toHaveProperty("SupportStartAt");
+    expect(devicePayload).not.toHaveProperty("SupportEndAt");
   });
 
   it("creates a device with the UNKNOWN lookup when the supplier is blank", async () => {

@@ -17,6 +17,8 @@ export interface ITicketSystemResolutionValues {
   deviceName?: string;
   serialNumber?: string;
   vendorSupportEndAt?: string;
+  vendorSupportPeriods?: readonly import("../../contracts/ITicketDependencyGateways").ITicketDeviceSupportPeriod[];
+  vendorSupportSource?: "relation" | "legacy-device";
   slaName?: string;
   firstResponseTarget?: string;
   resolutionTarget?: string;
@@ -250,7 +252,15 @@ export const TicketSystemResolutionCard: React.FC<ITicketSystemResolutionCardPro
           {scopeState !== "OutOfScope" && resolution.deviceName ? (
             <div className={styles.resolutionItem}>
               <span className={styles.itemLabel}>Hạn hỗ trợ hãng</span>
-              {renderSupportBadge(resolution.vendorSupportEndAt, "vendor")}
+              {resolution.vendorSupportPeriods?.length ? <div>
+                <span>{resolution.vendorSupportPeriods.length} khoảng hỗ trợ — xem từng khoảng, không có hạn đại diện</span>
+                {resolution.vendorSupportPeriods.map(period => <div key={period.id}>
+                  {period.poCode || "Không có PO — dữ liệu lịch sử"}: {period.startAt ? new Date(period.startAt).toLocaleDateString("vi-VN") : "Chưa có ngày bắt đầu"} – {period.endAt ? new Date(period.endAt).toLocaleDateString("vi-VN") : "Chưa có ngày kết thúc"}
+                </div>)}
+              </div> : <div>
+                {resolution.vendorSupportSource === "legacy-device" ? <span>Dữ liệu thiết bị cũ — chưa phân bổ theo dự án</span> : null}
+                {renderSupportBadge(resolution.vendorSupportEndAt, "vendor")}
+              </div>}
             </div>
           ) : null}
         </div>

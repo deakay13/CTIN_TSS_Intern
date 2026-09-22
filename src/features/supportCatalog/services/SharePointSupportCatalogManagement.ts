@@ -23,6 +23,9 @@ import AssetRepository from "../repositories/AssetRepository";
 import CatalogLookupRepository from "../repositories/CatalogLookupRepository";
 import SupportCatalogTicketUsageRepository from "../repositories/SupportCatalogTicketUsageRepository";
 import { SupportProjectConcurrencyError } from "../errors/SupportProjectConcurrencyError";
+import { ProjectPoRepository } from "../repositories/ProjectPoRepository";
+import { ProjectPoService } from "./ProjectPoService";
+import type { IProjectPoDraft } from "../models/IProjectPo";
 
 
 export default class SharePointSupportCatalogManagement implements ISupportCatalogManagement {
@@ -31,6 +34,7 @@ export default class SharePointSupportCatalogManagement implements ISupportCatal
   private readonly assetRepo: AssetRepository;
   private readonly lookupRepo: CatalogLookupRepository;
   private readonly ticketUsageRepo: SupportCatalogTicketUsageRepository;
+  private readonly projectPoService: ProjectPoService;
 
 
   public constructor(context: WebPartContext) {
@@ -39,6 +43,7 @@ export default class SharePointSupportCatalogManagement implements ISupportCatal
     this.assetRepo = new AssetRepository(context);
     this.lookupRepo = new CatalogLookupRepository(context);
     this.ticketUsageRepo = new SupportCatalogTicketUsageRepository(context);
+    this.projectPoService = new ProjectPoService(new ProjectPoRepository(context.spHttpClient, context.pageContext.web.absoluteUrl));
 
   }
 
@@ -225,6 +230,11 @@ export default class SharePointSupportCatalogManagement implements ISupportCatal
   public async checkSerialExists(serialNumber: string, excludeId?: number): Promise<boolean> {
     return this.assetRepo.checkSerialExists(serialNumber, excludeId);
   }
+
+  public listProjectPos(projectId: number) { return this.projectPoService.listForProject(projectId); }
+  public listProjectSupportPeriods(projectId: number) { return this.projectPoService.listSupportPeriods(projectId); }
+  public saveProjectPo(projectId: number, draft: IProjectPoDraft, id?: number) { return this.projectPoService.save(projectId, draft, id); }
+  public assignProjectPoDevices(projectId: number, projectPoId: number, deviceIds: readonly number[]) { return this.projectPoService.assignDevices(projectId, projectPoId, deviceIds); }
 
   public async findAssetById(id: number): Promise<IAsset | undefined> {
     return this.assetRepo.getById(id);

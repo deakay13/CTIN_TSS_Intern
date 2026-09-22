@@ -79,7 +79,6 @@ const FILTER_DROPDOWN_STYLES: Partial<IDropdownStyles> = {
     },
   },
   caretDownWrapper: { height: 44, lineHeight: 44, color: "#0078d4" },
-  dropdownItemsWrapper: { maxHeight: 260, overflowY: "auto" },
   dropdownItem: { minHeight: 36, fontSize: 14, selectors: { ":hover": { backgroundColor: "#f1f5f9" } } },
   dropdownItemSelected: {
     minHeight: 36,
@@ -119,7 +118,25 @@ function useComparisonLayout(): { isMobile: boolean; isTablet: boolean } {
 
 function StatusBadge({ label, status }: { label: string; status: string }): JSX.Element {
   const colors = STATUS_COLORS[status] || STATUS_COLORS.unchanged;
-  return <span style={{ display: "inline-block", padding: "3px 9px", borderRadius: 12, fontSize: 12, fontWeight: 600, color: colors.color, background: colors.background, border: `1px solid ${colors.border}` }}>{label}</span>;
+  return (
+    <span
+      style={{
+        display: "inline-flex",
+        alignItems: "center",
+        padding: "3px 9px",
+        borderRadius: 12,
+        fontSize: 12,
+        fontWeight: 600,
+        color: colors.color,
+        background: colors.background,
+        border: `1px solid ${colors.border}`,
+        whiteSpace: "nowrap",
+        flexShrink: 0,
+      }}
+    >
+      {label}
+    </span>
+  );
 }
 
 function DetailResultBadge({ detail }: { detail: IProjectImportFieldComparison }): JSX.Element {
@@ -264,6 +281,9 @@ function DetailModal({
   hasImportPlan?: boolean;
 }): JSX.Element {
   const statusLabel = row && labelFor ? labelFor(row.status) : row ? row.status : "";
+  const poAssignmentLabel = row?.poAssignment === "assigned" ? "Đã gắn đúng PO"
+    : row?.poAssignment === "conflict" ? "Đang thuộc PO khác"
+    : row?.poCode ? "Chưa gắn vào PO" : "Chưa xác định PO";
 
   const renderDetailRows = (details: readonly IProjectImportFieldComparison[]) => {
     return details.map(detail => {
@@ -344,6 +364,22 @@ function DetailModal({
             <div>
               <div style={{ fontSize: 12, color: "#64748b", marginBottom: 2 }}>Mã dự án</div>
               <div style={{ fontSize: 14, fontWeight: 700, color: "#0f172a" }}>{row.projectCode || "Trống"}</div>
+            </div>
+            <div>
+              <div style={{ fontSize: 12, color: "#64748b", marginBottom: 2 }}>PO</div>
+              <div style={{ fontSize: 14, fontWeight: 700, color: "#0f172a" }}>{row.poCode || "Chưa xác định"}</div>
+            </div>
+            <div>
+              <div style={{ fontSize: 12, color: "#64748b", marginBottom: 2 }}>Thời hạn PO</div>
+              <div style={{ fontSize: 14, fontWeight: 600, color: "#334155" }}>{formatProjectImportDate(row.poServiceStartDate)} – {formatProjectImportDate(row.poServiceEndDate)}</div>
+            </div>
+            <div>
+              <div style={{ fontSize: 12, color: "#64748b", marginBottom: 2 }}>Nhà cung cấp</div>
+              <div style={{ fontSize: 14, fontWeight: 600, color: "#334155" }}>{row.supplier || "Chưa xác định"}</div>
+            </div>
+            <div>
+              <div style={{ fontSize: 12, color: "#64748b", marginBottom: 2 }}>Gắn thiết bị vào PO</div>
+              <div><StatusBadge status={row.poAssignment === "conflict" ? "invalid" : row.poAssignment === "assigned" ? "unchanged" : "link"} label={poAssignmentLabel} /></div>
             </div>
             <div>
               <div style={{ fontSize: 12, color: "#64748b", marginBottom: 2 }}>Số serial</div>
@@ -443,7 +479,7 @@ export const ProjectImportComparisonTable: React.FC<IProjectImportComparisonTabl
   const { isMobile, isTablet } = useComparisonLayout();
   const statusOptions = React.useMemo<IDropdownOption[]>(() => [
     { key: "all", text: "Tất cả" },
-    ...vm.summary.map(item => ({ key: item.key, text: `${item.label} (${item.count})` })),
+    ...vm.summary.map(item => ({ key: item.key, text: `${item.label} (${item.count.toLocaleString("vi-VN")})` })),
   ], [vm.summary]);
   const projectOptions = React.useMemo<IDropdownOption[]>(() => [
     { key: "all", text: "Tất cả" },
@@ -458,34 +494,68 @@ export const ProjectImportComparisonTable: React.FC<IProjectImportComparisonTabl
   const detailsButton = (row: IProjectImportComparisonRow): JSX.Element => <ActionButton className={isMobile ? "tss-project-import-full-action" : undefined} variant="ghost" size="small" iconName="View" label="Xem chi tiết" onClick={() => vm.selectRow(row)} />;
   const renderStatus = (row: IProjectImportComparisonRow): JSX.Element => <div style={{ display: "flex", flexDirection: "column", gap: 4, alignItems: "flex-start", minWidth: 0 }}>
     <StatusBadge status={row.status} label={labelFor(row.status)} />
+    <StatusBadge status={row.poAssignment === "conflict" ? "invalid" : row.poAssignment === "assigned" ? "unchanged" : "link"} label={row.poAssignment === "assigned" ? "Đã gắn đúng PO" : row.poAssignment === "conflict" ? "Đang thuộc PO khác" : row.poCode ? "Chưa gắn vào PO" : "Chưa xác định PO"} />
     {heldRows !== undefined && <StatusBadge status={heldBySourceRow.has(row.sourceRow) ? "invalid" : "new"} label={heldBySourceRow.has(row.sourceRow) ? "Tạm giữ" : "Đủ điều kiện nhập"} />}
   </div>;
   const columns: Column<IProjectImportComparisonRow>[] = isTablet ? [
-    { id: "identity", title: "Dự án và thiết bị", width: "42%", wrapText: true, render: row => <div><strong>{row.projectCode || "Chưa có mã dự án"}</strong><div>Số serial: {row.serialNumber || "Trống"}</div><div style={{ color: "#605e5c" }}>{row.deviceName || "Chưa có tên thiết bị"}</div></div> },
-    { id: "date", title: "Ngày nguồn", width: "18%", render: row => formatProjectImportDate(row.updatedDate) },
-    { id: "status", title: "Kết quả", width: "22%", render: renderStatus },
+    { id: "identity", title: "Dự án, PO và thiết bị", width: "40%", wrapText: true, render: row => <div><strong>{row.projectCode || "Chưa có mã dự án"}</strong><div>PO: {row.poCode || "Chưa xác định"} ({formatProjectImportDate(row.poServiceStartDate)} – {formatProjectImportDate(row.poServiceEndDate)})</div><div>Số serial: {row.serialNumber || "Trống"}</div><div style={{ color: "#605e5c" }}>{row.deviceName || "Chưa có tên thiết bị"} · {row.supplier || "Chưa xác định hãng"}</div></div> },
+    { id: "date", title: "Ngày nguồn", width: "16%", render: row => formatProjectImportDate(row.updatedDate) },
+    { id: "status", title: "Kết quả", width: "26%", render: renderStatus },
     { id: "action", title: "Thao tác", width: "18%", render: detailsButton },
   ] : [
-    { id: "project", title: "Mã dự án", width: "16%", render: row => row.projectCode || "Trống" },
-    { id: "serial", title: "Số serial", width: "17%", render: row => row.serialNumber || "Trống" },
-    { id: "name", title: "Tên thiết bị", width: "24%", wrapText: true, render: row => row.deviceName || "Trống" },
-    { id: "date", title: "Ngày nguồn", width: "14%", render: row => formatProjectImportDate(row.updatedDate) },
-    { id: "status", title: "Kết quả", width: "17%", render: renderStatus },
-    { id: "action", title: "Thao tác", width: "12%", render: detailsButton },
+    { id: "project", title: "Dự án", width: "12%", render: row => row.projectCode || "Trống" },
+    { id: "po", title: "PO và thời hạn", width: "21%", wrapText: true, render: row => <div><strong>{row.poCode || "Chưa xác định"}</strong><div>{formatProjectImportDate(row.poServiceStartDate)} – {formatProjectImportDate(row.poServiceEndDate)}</div></div> },
+    { id: "device", title: "Thiết bị và hãng", width: "25%", wrapText: true, render: row => <div><strong>{row.serialNumber || "Trống"}</strong><div>{row.deviceName || "Trống"}</div><div style={{ color: "#605e5c" }}>{row.supplier || "Chưa xác định"}</div></div> },
+    { id: "status", title: "Kết quả", width: "25%", render: renderStatus },
+    { id: "action", title: "Thao tác", width: "17%", render: detailsButton },
   ];
 
   return <section aria-label="Kết quả đối chiếu dữ liệu">
     <style>{`.tss-project-import-full-action { width: 100%; min-height: 44px; }`}</style>
-    <p style={{ margin: "0 0 12px", color: "#605e5c" }}>Ngày cập nhật nguồn dùng để tra cứu. Khi nhập, hệ thống chỉ bổ sung ô trống và giữ nguyên giá trị đã có.</p>
-    {vm.summary.length > 0 && <div aria-label="Thống kê đối chiếu" style={{ display: "flex", flexWrap: "wrap", gap: 8, marginBottom: 12 }}>{vm.summary.map(item => <StatusBadge key={item.key} status={item.key} label={`${item.label}: ${item.count}`} />)}</div>}
-    {vm.missingDateCount > 0 && <div role="note" style={{ padding: "10px 12px", marginBottom: 12, background: "#eff6ff", color: "#323130", border: "1px solid #b4d6fa", borderRadius: 6 }}>Có {vm.missingDateCount.toLocaleString("vi-VN")} dòng chưa có ngày cập nhật nguồn. Trường này không bắt buộc và không phải nguyên nhân chặn nhập.</div>}
+    <div style={{ marginTop: 20, marginBottom: 12 }}>
+      <div style={{ display: "flex", alignItems: "center", gap: 8, marginBottom: 4 }}>
+        <Icon iconName="Compare" style={{ color: "#0078d4", fontSize: 16 }} />
+        <span style={{ fontSize: 14, fontWeight: 600, color: "#323130" }}>
+          Chi tiết đối chiếu dữ liệu
+        </span>
+      </div>
+      <p style={{ margin: 0, color: "#605e5c", fontSize: 12.5, lineHeight: 1.5 }}>
+        Ngày cập nhật nguồn dùng để tra cứu. Khi nhập, hệ thống chỉ bổ sung ô trống và giữ nguyên giá trị đã có.
+      </p>
+    </div>
+    {vm.summary.length > 0 && (
+      <div aria-label="Thống kê đối chiếu" style={{ display: "flex", flexWrap: "wrap", gap: 8, marginBottom: 12 }}>
+        {vm.summary.map(item => (
+          <StatusBadge key={item.key} status={item.key} label={`${item.label}: ${item.count.toLocaleString("vi-VN")}`} />
+        ))}
+      </div>
+    )}
+    {vm.missingDateCount > 0 && (
+      <div
+        style={{
+          display: "flex",
+          alignItems: "center",
+          gap: 8,
+          marginBottom: 14,
+          padding: "8px 12px",
+          background: "#f8f9fa",
+          borderRadius: 6,
+          border: "1px solid #e1dfdd",
+        }}
+      >
+        <Icon iconName="Info" style={{ color: "#0078d4", fontSize: 14, flexShrink: 0 }} />
+        <div role="note" style={{ fontSize: 12.5, color: "#605e5c", lineHeight: 1.4 }}>
+          Có {vm.missingDateCount.toLocaleString("vi-VN")} dòng chưa có ngày cập nhật nguồn. Trường này không bắt buộc và không phải nguyên nhân chặn nhập.
+        </div>
+      </div>
+    )}
     <div style={{ display: "flex", flexDirection: isMobile ? "column" : "row", flexWrap: "wrap", gap: 12, alignItems: isMobile ? "stretch" : "flex-end", marginBottom: 16 }}>
       <div className={formControlStyles.fieldGroup} style={{ flex: isMobile ? "1 1 100%" : "1 1 220px", minWidth: isMobile ? "100%" : 220 }}><label className={formControlStyles.fieldLabel} htmlFor="project-import-search">Tìm kiếm</label><SearchBox id="project-import-search" styles={SEARCH_STYLES} ariaLabel="Tìm kiếm dự án hoặc thiết bị" value={vm.search} onChange={(_, value) => vm.setSearch(value || "")} placeholder="Nhập mã dự án, số serial hoặc tên thiết bị" /></div>
       <div className={formControlStyles.fieldGroup} style={{ flex: isMobile ? "1 1 100%" : "0 1 180px" }}><label className={formControlStyles.fieldLabel}>Kết quả</label><Dropdown ariaLabel="Lọc theo kết quả" selectedKey={vm.status} options={statusOptions} styles={FILTER_DROPDOWN_STYLES} calloutProps={FILTER_CALLOUT_PROPS} onChange={(_, option) => vm.setStatus(String(option?.key || "all"))} /></div>
       <div className={formControlStyles.fieldGroup} style={{ flex: isMobile ? "1 1 100%" : "0 1 170px" }}><label className={formControlStyles.fieldLabel}>Dự án</label><Dropdown ariaLabel="Lọc theo dự án" selectedKey={vm.project} options={projectOptions} styles={FILTER_DROPDOWN_STYLES} calloutProps={FILTER_CALLOUT_PROPS} onChange={(_, option) => vm.setProject(String(option?.key || "all"))} /></div>
       <div className={formControlStyles.fieldGroup} style={{ flex: isMobile ? "1 1 100%" : "0 1 170px" }}><label className={formControlStyles.fieldLabel}>Ngày nguồn</label><Dropdown ariaLabel="Lọc theo ngày nguồn" selectedKey={vm.date} options={dateOptions} styles={FILTER_DROPDOWN_STYLES} calloutProps={FILTER_CALLOUT_PROPS} onChange={(_, option) => vm.setDate(String(option?.key || "all"))} /></div>
     </div>
-    {vm.filteredRows.length === 0 ? <PageState kind="empty" message={rows.length === 0 ? "Chưa có dữ liệu đối chiếu." : "Không có dòng dữ liệu phù hợp với bộ lọc."} /> : isMobile ? <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>{vm.pagination.paginatedItems.map(row => <article key={row.id} style={{ padding: 14, border: "1px solid #e1dfdd", borderRadius: 8, background: "#fff" }}><div style={{ display: "flex", justifyContent: "space-between", gap: 8, alignItems: "flex-start" }}><div><strong>{row.projectCode || "Chưa có mã dự án"}</strong><div style={{ marginTop: 3 }}>Số serial: {row.serialNumber || "Trống"}</div></div>{renderStatus(row)}</div><div style={{ marginTop: 10, color: "#605e5c" }}>{row.deviceName || "Chưa có tên thiết bị"}</div><div style={{ marginTop: 6 }}>Ngày nguồn: {formatProjectImportDate(row.updatedDate)}</div><div style={{ marginTop: 12, width: "100%" }}>{detailsButton(row)}</div></article>)}</div> : <DataTable items={vm.pagination.paginatedItems} columns={columns} compact={isTablet} scrollMode="page" />}
+    {vm.filteredRows.length === 0 ? <PageState kind="empty" message={rows.length === 0 ? "Chưa có dữ liệu đối chiếu." : "Không có dòng dữ liệu phù hợp với bộ lọc."} /> : isMobile ? <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>{vm.pagination.paginatedItems.map(row => <article key={row.id} style={{ padding: 14, border: "1px solid #e1dfdd", borderRadius: 12, background: "#fff" }}><div style={{ display: "flex", justifyContent: "space-between", gap: 8, alignItems: "flex-start", flexWrap: "wrap" }}><div><strong>{row.projectCode || "Chưa có mã dự án"}</strong><div style={{ marginTop: 3 }}>PO: {row.poCode || "Chưa xác định"}</div></div><div style={{ display: "flex", flexWrap: "wrap", gap: 4 }}>{renderStatus(row)}</div></div><div style={{ marginTop: 10 }}><div><strong>Thời hạn PO:</strong> {formatProjectImportDate(row.poServiceStartDate)} – {formatProjectImportDate(row.poServiceEndDate)}</div><div><strong>Thiết bị:</strong> {row.serialNumber || "Trống"} · {row.deviceName || "Chưa có tên thiết bị"}</div><div><strong>Nhà cung cấp:</strong> {row.supplier || "Chưa xác định"}</div><div><strong>Ngày nguồn:</strong> {formatProjectImportDate(row.updatedDate)}</div></div><div style={{ marginTop: 12, width: "100%" }}>{detailsButton(row)}</div></article>)}</div> : <div style={{ overflowX: "auto", WebkitOverflowScrolling: "touch", width: "100%" }}><DataTable items={vm.pagination.paginatedItems} columns={columns} compact={isTablet} scrollMode="page" /></div>}
     <PaginationControls currentPage={vm.pagination.currentPage} totalPages={vm.pagination.totalPages} pageSize={vm.pagination.pageSize} totalItems={vm.filteredRows.length} onPageChange={vm.pagination.setCurrentPage} onPageSizeChange={vm.pagination.setPageSize} unit="dòng" />
     <DetailModal row={vm.selectedRow} onClose={vm.closeDetails} labelFor={labelFor} hasImportPlan={heldRows !== undefined} heldReason={vm.selectedRow ? heldBySourceRow.get(vm.selectedRow.sourceRow) : undefined} />
   </section>;

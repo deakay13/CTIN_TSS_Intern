@@ -17,8 +17,8 @@ const record = (overrides: Partial<IParsedProjectRecord> = {}): IParsedProjectRe
   startDate: "2021-05-13",
   endDate: "2024-07-08",
   supplier: "f5",
-  startDateSup: "2023-05-15",
-  endDateSup: "2024-05-14",
+  startDateSup: "",
+  endDateSup: "",
   customerWarning: "EXPIRED",
   vendorWarning: "EXPIRED",
   snWarranty: "",
@@ -62,8 +62,7 @@ describe("ProjectDeviceAuditService", () => {
     expect(result.issues).toEqual(expect.arrayContaining([
       expect.objectContaining({ code: "EXCEL_CONFLICT", field: "DeviceName", sourceRows: [13125, 24440] }),
       expect.objectContaining({ code: "SHAREPOINT_MISSING_VALUE", field: "PartNumber", suggestedValue: "F5 BIG-IP 2000 Series" }),
-      expect.objectContaining({ code: "SHAREPOINT_MISSING_VALUE", field: "SupportStartAt", suggestedValue: "2023-05-15" }),
-      expect.objectContaining({ code: "EXCEL_CONFLICT", field: "SupportEndAt" }),
+      expect.objectContaining({ code: "SHAREPOINT_VALUE_OVERWRITE", field: "SupportEndAt", suggestedValue: "2024-07-08" }),
     ]));
   });
 
@@ -165,7 +164,24 @@ describe("ProjectDeviceAuditService", () => {
     expect(result.issues).toHaveLength(2);
   });
 
-  it("ignores secondary device differences and support-date differences between projects", async () => {
+  it("reports support-date differences as automatic Excel-authoritative updates", async () => {
+    const service = new ProjectDeviceAuditService(repositoryWith([
+      device({ partNumber: "F5 BIG-IP 2000 Series", supportStartAt: "2021-05-31", supportEndAt: "2024-05-30" }),
+    ]));
+
+    const result = await service.audit([
+      record({ startDateSup: "2022-05-15", endDateSup: "2024-05-14" }),
+    ]);
+
+    expect(result.issues).toEqual(expect.arrayContaining([
+      expect.objectContaining({ code: "SHAREPOINT_VALUE_OVERWRITE", field: "SupportStartAt", suggestedValue: "2022-05-15" }),
+      expect.objectContaining({ code: "SHAREPOINT_VALUE_OVERWRITE", field: "SupportEndAt", suggestedValue: "2024-05-14" }),
+    ]));
+    expect(result.attentionIssueCount).toBe(0);
+    expect(result.attentionDeviceCount).toBe(0);
+  });
+
+  it("preserves support dates for one serial across projects without blocking", async () => {
     const service = new ProjectDeviceAuditService(repositoryWith([
       device({ deviceName: "Router", partNumber: "PN-01", supportStartAt: "2024-01-01", supportEndAt: "2024-12-31" }),
     ]));
@@ -175,7 +191,11 @@ describe("ProjectDeviceAuditService", () => {
       record({ sourceRow: 3, projectCode: "PRJ-02", deviceName: "Switch", partNumber: "PN-02", startDateSup: "2025-01-01", endDateSup: "2025-12-31" }),
     ]);
 
-    expect(result.issues).toEqual([]);
+    expect(result.issues).toEqual(expect.arrayContaining([
+      expect.objectContaining({ code: "SHAREPOINT_VALUE_OVERWRITE", field: "SupportStartAt" }),
+      expect.objectContaining({ code: "SHAREPOINT_VALUE_OVERWRITE", field: "SupportEndAt" }),
+    ]));
+    expect(result.attentionDeviceCount).toBe(0);
   });
 
   it("still counts a real conflict as attention-worthy even alongside new and SharePoint-only devices", async () => {
@@ -197,7 +217,7 @@ describe("ProjectDeviceAuditService", () => {
 
   it("exports a BOM-prefixed CSV and neutralizes spreadsheet formulas", async () => {
     const service = new ProjectDeviceAuditService(repositoryWith([
-      device({ supportStartAt: "=HYPERLINK(\"https://example.test\")" }),
+      device({ vendorCode: "=HYPERLINK(\"https://example.test\")" }),
     ]), () => new Date("2026-08-25T12:30:00Z"));
     const result = await service.audit([record({ deviceName: "Thiết bị cân bằng tải" })]);
 
