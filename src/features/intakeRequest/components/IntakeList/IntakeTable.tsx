@@ -47,6 +47,7 @@ export const IntakeCardItem: React.FC<IIntakeCardItemProps> = ({ item, onOpenDet
           {selectable && (
             <Checkbox
               checked={selected}
+              styles={{ checkbox: { borderRadius: "50%" } }}
               ariaLabel={`Chọn ${item.requestNumber}`}
               onChange={(_, checked) => onSelectionChange?.(item, checked === true)}
             />
