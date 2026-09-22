@@ -151,7 +151,7 @@ export const IntakeEmailExclusionManagementPanel: React.FC<
     <Stack horizontal tokens={{ childrenGap: 8 }} verticalAlign="center" className={styles.actionGroup}>
       <ActionButton
         variant="ghost"
-        size="medium"
+        size={isMobile ? "small" : "medium"}
         label="Chỉnh sửa"
         iconName="Edit"
         className={`${styles.actionButton} ${styles.editActionButton}`}
@@ -161,7 +161,7 @@ export const IntakeEmailExclusionManagementPanel: React.FC<
       />
       <ActionButton
         variant="ghost"
-        size="medium"
+        size={isMobile ? "small" : "medium"}
         label={rule.isActive ? "Ngừng" : "Kích hoạt"}
         iconName={rule.isActive ? "Blocked2" : "CheckMark"}
         className={`${styles.actionButton} ${rule.isActive ? styles.deactivateActionButton : styles.activateActionButton}`}
@@ -285,10 +285,18 @@ export const IntakeEmailExclusionManagementPanel: React.FC<
             {records.map((rule) => (
               <div key={rule.id} className={styles.mobileRuleCard}>
                 <Stack tokens={{ childrenGap: 8 }}>
-                  <strong className={styles.mobileRuleValue}>{rule.value}</strong>
-                  <span className={styles.mobileRuleType}>{rule.matchType === "Email" ? "Email" : "Tên miền"}</span>
-                  {rule.note && <span className={styles.mobileRuleNote}>{rule.note}</span>}
-                  <StatusBadge isActive={rule.isActive} />
+                  <div className={styles.mobileRuleHeader}>
+                    <strong className={styles.mobileRuleValue}>{rule.value}</strong>
+                    <StatusBadge isActive={rule.isActive} />
+                  </div>
+                  <div className={styles.mobileRuleField}>
+                    <span className={styles.mobileRuleLabel}>Loại:</span>
+                    <span className={styles.mobileRuleType}>{rule.matchType === "Email" ? "Email" : "Tên miền"}</span>
+                  </div>
+                  <div className={styles.mobileRuleField}>
+                    <span className={styles.mobileRuleLabel}>Ghi chú:</span>
+                    <span className={styles.mobileRuleNote}>{rule.note || "—"}</span>
+                  </div>
                   {actions(rule)}
                 </Stack>
               </div>
