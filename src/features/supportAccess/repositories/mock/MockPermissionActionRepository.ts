@@ -15,6 +15,7 @@ export class MockPermissionActionRepository implements IPermissionActionReposito
     { id: 8, actionCode: PERMISSION_ACTION_CODES.ADM_TEAM_MANAGE, title: 'Quản lý Nhóm Hỗ trợ', category: 'ADM' },
     { id: 9, actionCode: PERMISSION_ACTION_CODES.ADM_ROUTING_MANAGE, title: 'Cấu hình phạm vi định tuyến', category: 'ADM' },
     { id: 10, actionCode: PERMISSION_ACTION_CODES.ADM_ROUTING_EVALUATE, title: 'Đánh giá định tuyến', category: 'ADM' },
+    { id: 26, actionCode: PERMISSION_ACTION_CODES.ADM_INTAKE_EMAIL_EXCLUSION_MANAGE, title: 'Quản lý quy tắc loại trừ email', category: 'ADM' },
     { id: 11, actionCode: 'mdm.view_catalog', title: 'Xem danh mục Master Data MDM', category: 'MDM' },
     { id: 12, actionCode: 'mdm.sync_hrm', title: 'Đồng bộ danh mục từ HRM', category: 'MDM' },
     { id: 13, actionCode: PERMISSION_ACTION_CODES.FRM_TEMPLATE_VIEW, title: 'Xem mẫu biểu FRM', category: 'FRM' },

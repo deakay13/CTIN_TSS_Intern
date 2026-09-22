@@ -23,6 +23,7 @@ describe('Mock Repositories', () => {
       'adm.team.manage',
       'adm.routing.manage',
       'adm.routing.evaluate',
+      'adm.intake_email_exclusion.manage',
       'adm.manage_roles',
       'adm.permission.view',
     ]);

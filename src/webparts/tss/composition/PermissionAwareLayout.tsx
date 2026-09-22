@@ -57,6 +57,7 @@ export const PermissionAwareLayout: React.FC<IPermissionAwareLayoutProps> = (pro
     admRoleManage: admReady ? adm.access.can(PERMISSION_ACTION_CODES.ADM_MANAGE_ROLES) : undefined,
     admPermissionView: admReady ? adm.access.can(PERMISSION_ACTION_CODES.ADM_PERMISSION_VIEW) : undefined,
     admRoutingEvaluate: admReady ? adm.access.can(PERMISSION_ACTION_CODES.ADM_ROUTING_EVALUATE) : undefined,
+    admIntakeEmailExclusions: admReady ? adm.access.can(PERMISSION_ACTION_CODES.ADM_INTAKE_EMAIL_EXCLUSION_MANAGE) : undefined,
   }, props.hiddenSidebarItems);
 
   const isRmaRoute = props.route.key === "assets"
