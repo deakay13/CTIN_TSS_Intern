@@ -80,7 +80,7 @@ const sidebarItems: readonly SidebarItem[] = [
       { id: "admRbac", title: "Ma trận phân quyền", icon: "Permissions", path: "/adm?tab=rbac" },
       { id: "admDataScope", title: "Phạm vi dữ liệu", icon: "Filter", path: "/adm?tab=datascope" },
       { id: "admRouting", title: "Mô phỏng định tuyến", icon: "BranchMerge", path: "/adm?tab=routing" },
-      { id: "admIntakeEmailExclusions", title: "Email không tiếp nhận", icon: "Blocked2", path: "/adm?tab=intake-email-exclusions" },
+      { id: "admIntakeEmailExclusions", title: "Quy tắc loại trừ email", icon: "Blocked2", path: "/adm?tab=intake-email-exclusions" },
     ],
   },
 ];

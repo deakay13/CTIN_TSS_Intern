@@ -15,6 +15,10 @@ describe("Intake email exclusion responsive layout", () => {
     expect(source).toContain("@media (min-width: 769px) and (max-width: 1024px)");
     expect(source).toContain("@media (min-width: 1025px)");
     expect(source).toContain("min-height: 44px");
+    expect(source).toContain("box-sizing: border-box");
+    expect(source).toContain("flex: 0 0 auto");
+    expect(source).toContain("height: 36px");
+    expect(source).toContain("justify-content: flex-end");
   });
 
   it("defines responsive form spacing checkpoints", () => {

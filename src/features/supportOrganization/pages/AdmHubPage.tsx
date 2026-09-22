@@ -87,7 +87,7 @@ const ADM_TAB_ITEMS = [
   { key: "rbac", headerText: "Ma trận Phân quyền", itemIcon: "Permissions" },
   { key: "datascope", headerText: "Phạm vi dữ liệu", itemIcon: "Filter" },
   { key: "routing", headerText: "Mô phỏng Định tuyến", itemIcon: "BranchMerge" },
-  { key: "intake-email-exclusions", headerText: "Email không tiếp nhận", itemIcon: "Blocked2" },
+  { key: "intake-email-exclusions", headerText: "Quy tắc loại trừ email", itemIcon: "Blocked2" },
 ];
 
 export interface IAdmHubPageProps {

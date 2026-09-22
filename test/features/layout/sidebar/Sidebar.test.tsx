@@ -91,6 +91,16 @@ describe("Sidebar", () => {
     expect(groupedButton?.props.className).toContain("active");
   });
 
+  it("shows the email exclusion rules destination in system administration", () => {
+    const renderer = create(
+      <MemoryRouter initialEntries={["/adm?tab=intake-email-exclusions"]}>
+        <Sidebar />
+      </MemoryRouter>,
+    );
+
+    expect(JSON.stringify(renderer.toJSON())).toContain("Quy tắc loại trừ email");
+  });
+
   it.each([
     ["/assets", "Danh mục hỗ trợ"],
     ["/assets?section=rma", "RMA"],
