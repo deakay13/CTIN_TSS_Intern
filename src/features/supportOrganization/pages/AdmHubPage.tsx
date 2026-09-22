@@ -268,7 +268,7 @@ export const AdmHubPage: React.FC<IAdmHubPageProps> = ({ runtime, context, intak
       case 'rbac': return access.canManageRoles || access.canPreviewPermissions;
       case 'datascope': return access.canPreviewPermissions;
       case 'routing': return access.canEvaluateRouting;
-      case 'intake-email-exclusions': return Boolean(intakeEmailExclusionsPanel && access.hasAnyAccess);
+      case 'intake-email-exclusions': return Boolean(intakeEmailExclusionsPanel && access.canManageEmailExclusions);
       default: return false;
     }
   }), [access, intakeEmailExclusionsPanel]);

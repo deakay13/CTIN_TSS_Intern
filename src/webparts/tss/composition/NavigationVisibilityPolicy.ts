@@ -16,6 +16,7 @@ export interface INavigationPermissionSnapshot {
   readonly admRoleManage?: boolean;
   readonly admPermissionView?: boolean;
   readonly admRoutingEvaluate?: boolean;
+  readonly admIntakeEmailExclusions?: boolean;
 }
 
 const explicitlyDenied = (...decisions: readonly (boolean | undefined)[]): boolean =>
@@ -64,6 +65,7 @@ export const resolveHiddenSidebarItems = (
   hideUnlessGranted("admRbac", permissions.admRoleManage, permissions.admPermissionView);
   hideUnlessGranted("admDataScope", permissions.admPermissionView);
   hideUnlessGranted("admRouting", permissions.admRoutingEvaluate);
+  hideUnlessGranted("admIntakeEmailExclusions", permissions.admIntakeEmailExclusions);
 
   return Array.from(hidden);
 };

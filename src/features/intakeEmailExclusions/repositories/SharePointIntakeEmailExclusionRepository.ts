@@ -1,5 +1,8 @@
 import type { WebPartContext } from "@microsoft/sp-webpart-base";
-import { ENV_TSS_INTAKE_EMAIL_EXCLUSIONS_LIST_TITLE } from "@config/EnvConfig";
+import {
+  ENV_TSS_INTAKE_EMAIL_EXCLUSIONS_LIST_TITLE,
+  ENV_TSS_TARGET_SITE_URL,
+} from "@config/EnvConfig";
 import ListRepository from "@core/repositories/ListRepository";
 
 import {
@@ -32,7 +35,7 @@ export class SharePointIntakeEmailExclusionRepository
   implements IIntakeEmailExclusionRepository
 {
   public constructor(context: WebPartContext) {
-    super(context);
+    super(context, ENV_TSS_TARGET_SITE_URL);
   }
 
   public async list(): Promise<readonly IIntakeEmailExclusionRule[]> {

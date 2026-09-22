@@ -31,6 +31,7 @@ describe('AdmAccessService', () => {
     expect(access.canReadEmployees).toBe(true);
     expect(access.canManageTeams).toBe(true);
     expect(access.canEvaluateRouting).toBe(true);
+    expect(access.canManageEmailExclusions).toBe(true);
   });
 
   it('resolves coordinator and team lead actions from their Permission Set assignments', async () => {
@@ -43,9 +44,11 @@ describe('AdmAccessService', () => {
     expect(coordinator.canManageTeams).toBe(true);
     expect(coordinator.canManageRouting).toBe(true);
     expect(coordinator.canPreviewPermissions).toBe(true);
+    expect(coordinator.canManageEmailExclusions).toBe(true);
     expect(coordinator.canManageRoles).toBe(false);
     expect(teamLead.canEvaluateRouting).toBe(true);
     expect(teamLead.canReadEmployees).toBe(false);
+    expect(teamLead.canManageEmailExclusions).toBe(false);
   });
 
   it('uses active Support Team assignments and does not resolve M365 memberships', async () => {

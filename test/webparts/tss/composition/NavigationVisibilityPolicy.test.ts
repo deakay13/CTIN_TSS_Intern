@@ -22,6 +22,7 @@ describe("resolveHiddenSidebarItems", () => {
       admRoleManage: false,
       admPermissionView: false,
       admRoutingEvaluate: false,
+      admIntakeEmailExclusions: false,
     })).toEqual([
       "dashboard",
       "intakeRequest",
@@ -41,6 +42,7 @@ describe("resolveHiddenSidebarItems", () => {
       "admRbac",
       "admDataScope",
       "admRouting",
+      "admIntakeEmailExclusions",
     ]);
   });
 
@@ -59,6 +61,7 @@ describe("resolveHiddenSidebarItems", () => {
       admRoleManage: undefined,
       admPermissionView: undefined,
       admRoutingEvaluate: undefined,
+      admIntakeEmailExclusions: undefined,
     })).toEqual([
       "rma",
       "projectDataImport",
@@ -69,6 +72,7 @@ describe("resolveHiddenSidebarItems", () => {
       "admRbac",
       "admDataScope",
       "admRouting",
+      "admIntakeEmailExclusions",
     ]);
   });
 
@@ -82,6 +86,7 @@ describe("resolveHiddenSidebarItems", () => {
       admRoleManage: true,
       admPermissionView: true,
       admRoutingEvaluate: true,
+      admIntakeEmailExclusions: true,
     })).toEqual([]);
   });
 
@@ -93,6 +98,7 @@ describe("resolveHiddenSidebarItems", () => {
       admPermissionView: true,
       admTeamManage: true,
       admRoutingEvaluate: true,
+      admIntakeEmailExclusions: true,
       rmaRead: true,
       slaView: true,
       mdmImportExecute: true,
@@ -105,6 +111,7 @@ describe("resolveHiddenSidebarItems", () => {
       admPermissionView: false,
       admTeamManage: true,
       admRoutingEvaluate: true,
+      admIntakeEmailExclusions: true,
       rmaRead: true,
       slaView: true,
       mdmImportExecute: true,
@@ -122,6 +129,7 @@ describe("resolveHiddenSidebarItems", () => {
       admRoleManage: true,
       admPermissionView: true,
       admRoutingEvaluate: true,
+      admIntakeEmailExclusions: true,
     })).toEqual(["ticketChannels"]);
     expect(resolveHiddenSidebarItems({
       mdmTicketChannelView: true,
@@ -133,6 +141,7 @@ describe("resolveHiddenSidebarItems", () => {
       admRoleManage: true,
       admPermissionView: true,
       admRoutingEvaluate: true,
+      admIntakeEmailExclusions: true,
     })).toEqual([]);
     expect(resolveHiddenSidebarItems({
       mdmTicketChannelView: undefined,
@@ -144,6 +153,7 @@ describe("resolveHiddenSidebarItems", () => {
       admRoleManage: true,
       admPermissionView: true,
       admRoutingEvaluate: true,
+      admIntakeEmailExclusions: true,
     })).toEqual([]);
   });
 
@@ -159,6 +169,7 @@ describe("resolveHiddenSidebarItems", () => {
         admRoleManage: true,
         admPermissionView: true,
         admRoutingEvaluate: true,
+        admIntakeEmailExclusions: true,
       },
       ["custom", "tickets"],
     )).toEqual(["custom", "tickets"]);

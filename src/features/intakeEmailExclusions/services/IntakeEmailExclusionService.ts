@@ -10,19 +10,24 @@ import {
   normalizeIntakeEmailExclusionDraft,
 } from "../domain/policies/IntakeEmailExclusionPolicy";
 import type { IIntakeEmailExclusionRepository } from "../repositories/IIntakeEmailExclusionRepository";
+import { PERMISSION_ACTION_CODES } from "../../supportAccess/constants";
+import type { IAdmActionAuthorizer } from "../../supportAccess/services/AdmAccessService";
 
 export class IntakeEmailExclusionService {
   public constructor(
     private readonly repository: IIntakeEmailExclusionRepository,
+    private readonly authorizer?: IAdmActionAuthorizer,
   ) {}
 
-  public list(): Promise<readonly IIntakeEmailExclusionRule[]> {
+  public async list(): Promise<readonly IIntakeEmailExclusionRule[]> {
+    this.requireManagePermission();
     return this.repository.list();
   }
 
   public async create(
     draft: IIntakeEmailExclusionDraft,
   ): Promise<IIntakeEmailExclusionRule> {
+    this.requireManagePermission();
     const normalized = normalizeIntakeEmailExclusionDraft(draft);
     assertUniqueIntakeEmailExclusion(normalized, await this.repository.list());
     return this.mapDuplicateError(() => this.repository.create(normalized));
@@ -32,6 +37,7 @@ export class IntakeEmailExclusionService {
     id: number,
     draft: IIntakeEmailExclusionDraft,
   ): Promise<IIntakeEmailExclusionRule> {
+    this.requireManagePermission();
     const normalized = normalizeIntakeEmailExclusionDraft(draft);
     assertUniqueIntakeEmailExclusion(
       normalized,
@@ -41,10 +47,11 @@ export class IntakeEmailExclusionService {
     return this.mapDuplicateError(() => this.repository.update(id, normalized));
   }
 
-  public setActive(
+  public async setActive(
     id: number,
     isActive: boolean,
   ): Promise<IIntakeEmailExclusionRule> {
+    this.requireManagePermission();
     return this.repository.setActive(id, isActive);
   }
 
@@ -71,5 +78,9 @@ export class IntakeEmailExclusionService {
       }
       throw error;
     }
+  }
+
+  private requireManagePermission(): void {
+    this.authorizer?.require(PERMISSION_ACTION_CODES.ADM_INTAKE_EMAIL_EXCLUSION_MANAGE);
   }
 }

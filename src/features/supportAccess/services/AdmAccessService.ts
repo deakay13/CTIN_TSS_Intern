@@ -31,6 +31,7 @@ export interface IAdmAccessSnapshot {
   canManageTeams: boolean;
   canManageRouting: boolean;
   canEvaluateRouting: boolean;
+  canManageEmailExclusions: boolean;
   canManageRoles: boolean;
   canPreviewPermissions: boolean;
 }
@@ -46,6 +47,7 @@ class AdmAccessSnapshot implements IAdmAccessSnapshot {
   public readonly canManageTeams: boolean;
   public readonly canManageRouting: boolean;
   public readonly canEvaluateRouting: boolean;
+  public readonly canManageEmailExclusions: boolean;
   public readonly canManageRoles: boolean;
   public readonly canPreviewPermissions: boolean;
 
@@ -58,6 +60,7 @@ class AdmAccessSnapshot implements IAdmAccessSnapshot {
     this.canManageTeams = this.can(PERMISSION_ACTION_CODES.ADM_TEAM_MANAGE);
     this.canManageRouting = this.can(PERMISSION_ACTION_CODES.ADM_ROUTING_MANAGE);
     this.canEvaluateRouting = this.can(PERMISSION_ACTION_CODES.ADM_ROUTING_EVALUATE);
+    this.canManageEmailExclusions = this.can(PERMISSION_ACTION_CODES.ADM_INTAKE_EMAIL_EXCLUSION_MANAGE);
     this.canManageRoles = this.can(PERMISSION_ACTION_CODES.ADM_MANAGE_ROLES);
     this.canPreviewPermissions = this.can(PERMISSION_ACTION_CODES.ADM_PERMISSION_VIEW);
     this.hasAnyAccess = (ADM_PERMISSION_ACTION_CODES as readonly string[]).some((actionCode) => this.can(actionCode));

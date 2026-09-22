@@ -193,7 +193,10 @@ const flushPageEffects = async (): Promise<void> => {
   await flushPromises();
 };
 
-const renderPage = async (): Promise<ReactTestRenderer> => {
+const renderPage = async (
+  userEmail = 'admin@ctin.vn',
+  intakeEmailExclusionsPanel?: React.ReactNode,
+): Promise<ReactTestRenderer> => {
   const accessService = new AdmAccessService(
     new AuthorizationService(
       new MockPermissionActionRepository(),
@@ -206,8 +209,8 @@ const renderPage = async (): Promise<ReactTestRenderer> => {
   await act(async () => {
     renderer = create(React.createElement(
       AdmAccessProvider,
-      { service: accessService, userEmail: 'admin@ctin.vn' },
-      React.createElement(AdmHubPage),
+      { service: accessService, userEmail },
+      React.createElement(AdmHubPage, { intakeEmailExclusionsPanel }),
     ));
     await flushPageEffects();
   });
@@ -250,6 +253,17 @@ describe('AdmHubPage Support Team assignment integration', () => {
   beforeEach(() => {
     mockInitialSearchParams = 'tab=employees';
     mockSearchParamsUpdates.length = 0;
+  });
+
+  it('shows the email exclusion tab only with its dedicated ADM action', async () => {
+    const panel = React.createElement('email-exclusion-panel');
+    const coordinatorRenderer = await renderPage('coordinator@ctin.vn', panel);
+    const coordinatorTabs = coordinatorRenderer.root.findByType('responsive-pivot-header' as any).props.items;
+    expect(coordinatorTabs.map((item: any) => item.key)).toContain('intake-email-exclusions');
+
+    const teamLeadRenderer = await renderPage('teamlead@ctin.vn', panel);
+    const teamLeadTabs = teamLeadRenderer.root.findByType('responsive-pivot-header' as any).props.items;
+    expect(teamLeadTabs.map((item: any) => item.key)).not.toContain('intake-email-exclusions');
   });
 
   it('uses one protected team and capability tab and composes both inner views', async () => {
