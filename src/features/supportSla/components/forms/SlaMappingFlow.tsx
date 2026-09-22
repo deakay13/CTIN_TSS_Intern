@@ -162,7 +162,7 @@ export const SlaMappingFlow: React.FC<{
               label="SLA đã phát hành"
               options={published.map((policy) => ({
                 value: String(policy.id),
-                label: `${policy.code} · ${policy.version} · ${slaSeverityLabel(policy.severity!)}`,
+                label: `${policy.name} - ${slaSeverityLabel(policy.severity!)}`,
               }))}
               required
               searchable

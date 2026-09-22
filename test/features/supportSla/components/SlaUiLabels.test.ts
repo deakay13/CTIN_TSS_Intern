@@ -1,4 +1,8 @@
-import { slaEventTypeLabel, slaStateLabel } from "@features/supportSla/components/SlaUiLabels";
+import {
+  slaEventTypeLabel,
+  slaSeverityLabel,
+  slaStateLabel,
+} from "@features/supportSla/components/SlaUiLabels";
 
 describe("slaEventTypeLabel", () => {
   it("translates SLA event types for the event history", () => {
@@ -12,5 +16,10 @@ describe("slaEventTypeLabel", () => {
     expect(slaStateLabel("AtRisk")).toBe("Có nguy cơ quá hạn");
     expect(slaStateLabel("Breached")).toBe("Đã quá hạn");
     expect(slaStateLabel("Met")).toBe("Đạt SLA");
+  });
+
+  it("keeps the SharePoint severity value unchanged", () => {
+    expect(slaSeverityLabel("Medium")).toBe("Medium");
+    expect(slaSeverityLabel("ASK A QUESTION")).toBe("ASK A QUESTION");
   });
 });

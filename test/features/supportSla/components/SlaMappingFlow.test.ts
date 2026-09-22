@@ -33,10 +33,11 @@ const policy = (
   id: number,
   code: string,
   severity?: string,
+  name = code,
 ): ISlaPolicyAdministrationRecord => ({
   id,
   code,
-  name: code,
+  name,
   severity,
   severityId: severity ? id + 100 : undefined,
   calendarType: "AlwaysOn",
@@ -57,7 +58,7 @@ describe("SlaMappingFlow", () => {
       renderer = create(React.createElement(SlaMappingFlow, {
         open: true,
         policies: [
-          policy(7, "SLA-MEDIUM", "Medium"),
+          policy(7, "SLA-MEDIUM", "Medium", "Out of scope"),
           policy(8, "SLA-NO-SEVERITY"),
         ],
         projects: [{
@@ -78,7 +79,7 @@ describe("SlaMappingFlow", () => {
     expect(dropdowns).toHaveLength(2);
     expect(dropdowns[1].props.label).toBe("SLA đã phát hành");
     expect(dropdowns[1].props.options).toEqual([
-      { value: "7", label: "SLA-MEDIUM · 1 · Trung bình" },
+      { value: "7", label: "Out of scope - Medium" },
     ]);
 
     act(() => dropdowns[0].props.onChange("21"));
@@ -88,7 +89,7 @@ describe("SlaMappingFlow", () => {
       "data-component": "custom-text-field",
     }).find((field) => field.props.label === "Mức độ nghiêm trọng");
     expect(severityField?.props.readOnly).toBe(true);
-    expect(severityField?.props.value).toBe("Trung bình");
+    expect(severityField?.props.value).toBe("Medium");
 
     const effectiveFromField = renderer!.root.findAllByProps({
       "data-component": "custom-text-field",

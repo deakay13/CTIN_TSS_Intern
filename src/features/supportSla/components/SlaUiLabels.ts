@@ -1,4 +1,4 @@
-import { formatSlaStateDisplay, formatTicketSeverityDisplay } from "@features/supportCore";
+import { formatSlaStateDisplay } from "@features/supportCore";
 import type { TicketSlaEventType, TicketSlaLifecycleState } from "../models/ITicketSlaLifecycle";
 
 export const slaRoleLabel = (role: string): string => ({
@@ -28,10 +28,7 @@ export const slaCatalogStatusLabel = (status: string): string => ({
   Inactive: "Ngừng hoạt động",
 })[status] || status;
 
-export const slaSeverityLabel = (severity: string): string => {
-  if (severity === "UNKNOWN" || severity === "Unknown") return "Chưa xác định";
-  return formatTicketSeverityDisplay(severity);
-};
+export const slaSeverityLabel = (severity: string): string => severity;
 
 export const slaWarningMilestoneLabel = (milestone: string): string => ({
   Response: "Phản hồi đầu tiên",
