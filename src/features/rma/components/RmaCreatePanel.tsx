@@ -3,6 +3,7 @@ import { ActionButton } from "@core/ui/buttons";
 import { ConfirmDialog, CustomTextField, DropdownField } from "@core/ui/fields";
 import { InlineAlert } from "@core/ui/InlineAlert";
 import { SidePanel } from "@core/ui/SidePanel";
+import { Spinner } from "@core/ui/Spinner";
 
 import type { IRmaActor } from "../domain/RmaCommands";
 import type { RmaOutcome } from "../domain/RmaTypes";
@@ -118,7 +119,7 @@ export const RmaCreatePanel: React.FC<IRmaCreatePanelProps> = (props) => {
     label: item.code + " · " + item.name,
   }));
 
-  const footer = vm.state === "success" ? null : (
+  const footer = vm.state === "loading" || vm.state === "success" ? null : (
     <div className={styles.createFooterActions}>
       <ActionButton
         disabled={vm.isSubmitting}
@@ -155,14 +156,14 @@ export const RmaCreatePanel: React.FC<IRmaCreatePanelProps> = (props) => {
         title="Tạo hồ sơ RMA"
         width="extra-wide"
       >
-        <div className={styles.context}>
+        {vm.state !== "loading" && <div className={styles.context}>
           <span>BIỂU MẪU MỘT TRANG</span>
           <p>Khai báo đầy đủ hồ sơ bảo hành thiết bị RMA gắn với phiếu yêu cầu kỹ thuật.</p>
-        </div>
+        </div>}
 
         {vm.state === "loading" && (
-          <div style={{ marginBottom: 16 }}>
-            <InlineAlert message="Đang kiểm tra điều kiện tạo RMA..." type="info" />
+          <div aria-live="polite" className={styles.loadingState} role="status">
+            <Spinner label="Đang tải thông tin tạo RMA..." size="large" />
           </div>
         )}
         {vm.state === "error" && (
@@ -238,7 +239,7 @@ export const RmaCreatePanel: React.FC<IRmaCreatePanelProps> = (props) => {
               />
             )}
           </div>
-        ) : (
+        ) : vm.state !== "loading" ? (
           <div className={styles.formSections}>
             {/* Section 1: Ngữ cảnh phiếu yêu cầu */}
             <section className={styles.formSection}>
@@ -527,7 +528,7 @@ export const RmaCreatePanel: React.FC<IRmaCreatePanelProps> = (props) => {
               Tạo RMA không tự chuyển Ticket sang Waiting và không tự tạm dừng SLA.
             </div>
           </div>
-        )}
+        ) : null}
       </SidePanel>
 
       <ConfirmDialog

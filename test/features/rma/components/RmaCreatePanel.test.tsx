@@ -40,6 +40,16 @@ jest.mock("@core/ui/InlineAlert", () => {
   };
 });
 
+jest.mock("@core/ui/Spinner", () => {
+  const ReactRuntime = require("react");
+  return {
+    Spinner: (props: any) => ReactRuntime.createElement("div", {
+      "data-control": "Spinner",
+      "data-label": props.label,
+    }, props.label),
+  };
+});
+
 jest.mock("@core/ui/SidePanel", () => {
   const ReactRuntime = require("react");
   return {
@@ -110,6 +120,21 @@ describe("RmaCreatePanel", () => {
   });
 
   beforeEach(() => { (useRmaCreateVM as jest.Mock).mockReturnValue(vm); });
+
+  test("shows a dedicated loading state and hides the form actions while preparing", () => {
+    (useRmaCreateVM as jest.Mock).mockReturnValueOnce({ ...vm, state: "loading" });
+    const renderer = create(<RmaCreatePanel
+      isOpen ticketId={42} actor={{ email: "user@ctin.vn", displayName: "A" }}
+      service={{} as any} onDismiss={jest.fn()}
+    />);
+
+    expect(renderer.root.findByProps({
+      "data-control": "Spinner",
+      "data-label": "Đang tải thông tin tạo RMA...",
+    })).toBeDefined();
+    expect(renderer.root.findAllByProps({ "data-label": "Ticket" })).toHaveLength(0);
+    expect(renderer.root.findAllByProps({ "data-text": "Tạo RMA cho OLD-1" })).toHaveLength(0);
+  });
 
   test("renders visible labels, read-only Ticket scope and required RMA inputs", () => {
     const renderer = create(<RmaCreatePanel
