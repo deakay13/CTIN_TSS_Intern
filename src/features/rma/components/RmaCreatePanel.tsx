@@ -120,7 +120,7 @@ export const RmaCreatePanel: React.FC<IRmaCreatePanelProps> = (props) => {
 
   const vendorOptions = (vm.prepared?.vendors || []).map((item) => ({
     value: String(item.id),
-    label: item.code + " · " + item.name,
+    label: item.name,
   }));
 
   const footer = vm.state === "loading" || vm.state === "success" ? null : (
@@ -334,7 +334,7 @@ export const RmaCreatePanel: React.FC<IRmaCreatePanelProps> = (props) => {
                   label="Serial cũ"
                   readOnly
                   required
-                  value={vm.selectedDevice?.serialNumber || ""}
+                  value={vm.selectedDevice?.serialNumber || ticketDeviceOption?.device.serialNumber || ""}
                 />
                 <div className={styles.fullWidth}>
                   <ActionButton
