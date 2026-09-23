@@ -25,6 +25,100 @@ const prepared = {
 } as any;
 
 describe("useRmaCreateVM", () => {
+  test("keeps Project Devices empty until a two-character search is debounced", async () => {
+    const ticketPrepared = {
+      ...prepared,
+      devices: [prepared.devices[0]],
+      deviceOptions: [prepared.deviceOptions[0]],
+    };
+    const service = {
+      prepareCreate: jest.fn().mockResolvedValue(ticketPrepared),
+      searchCreateDevices: jest.fn().mockResolvedValue(prepared.deviceOptions.slice(1)),
+      create: jest.fn(),
+    };
+    const hook = await renderHook(() => useRmaCreateVM({
+      isOpen: true, ticketId: 42, actor, service: service as any,
+    }), {});
+
+    expect(service.prepareCreate).toHaveBeenNthCalledWith(1, 42, actor, "ticket");
+    expect(hook.getResult().prepared.deviceOptions).toHaveLength(1);
+    expect(hook.getResult().filteredDeviceOptions).toEqual([]);
+    expect(hook.getResult().projectDevicesState).toBe("idle");
+
+    jest.useFakeTimers();
+    act(() => hook.getResult().setDeviceSearch("D"));
+    act(() => { jest.advanceTimersByTime(300); });
+    expect(service.searchCreateDevices).not.toHaveBeenCalled();
+
+    act(() => hook.getResult().setDeviceSearch("DE"));
+    await act(async () => {
+      jest.advanceTimersByTime(300);
+      await Promise.resolve();
+      await Promise.resolve();
+    });
+    jest.useRealTimers();
+
+    expect(service.searchCreateDevices).toHaveBeenCalledWith(42, actor, "DE", 20);
+    expect(hook.getResult().prepared.deviceOptions).toHaveLength(3);
+    expect(hook.getResult().projectDevicesState).toBe("ready");
+    hook.unmount();
+  });
+
+  test("ignores a Device search response after the panel closes", async () => {
+    const ticketPrepared = {
+      ...prepared,
+      devices: [prepared.devices[0]],
+      deviceOptions: [prepared.deviceOptions[0]],
+    };
+    let resolveProjectDevices!: (value: typeof prepared.deviceOptions) => void;
+    const projectDevices = new Promise<typeof prepared.deviceOptions>((resolve) => { resolveProjectDevices = resolve; });
+    const service = {
+      prepareCreate: jest.fn().mockResolvedValue(ticketPrepared),
+      searchCreateDevices: jest.fn().mockReturnValue(projectDevices),
+      create: jest.fn(),
+    };
+    const hook = await renderHook(({ isOpen }: { isOpen: boolean }) => useRmaCreateVM({
+      isOpen, ticketId: 42, actor, service: service as any,
+    }), { isOpen: true });
+
+    await act(async () => {
+      hook.getResult().setDeviceSearch("DEV");
+      await new Promise<void>((resolve) => setTimeout(resolve, 350));
+    });
+    expect(hook.getResult().projectDevicesState).toBe("loading");
+
+    await hook.rerender({ isOpen: false });
+    await act(async () => {
+      resolveProjectDevices(prepared.deviceOptions);
+      await Promise.resolve();
+    });
+
+    expect(hook.getResult().state).toBe("idle");
+    expect(hook.getResult().projectDevicesState).toBe("idle");
+    expect(hook.getResult().prepared.deviceOptions).toHaveLength(1);
+    hook.unmount();
+  });
+
+  test("logs JSON timing for every panel preparation without a debug flag", async () => {
+    const info = jest.spyOn(console, "info").mockImplementation(() => undefined);
+    const service = { prepareCreate: jest.fn().mockResolvedValue(prepared), create: jest.fn() };
+    const hook = await renderHook(() => useRmaCreateVM({
+      isOpen: true, ticketId: 42, actor, service: service as any,
+    }), {});
+
+    const logs = info.mock.calls.map(([value]) => JSON.parse(String(value)));
+    const started = logs.find((entry) => entry.event === "RMA_CREATE_PANEL_LOAD_STARTED");
+    const completed = logs.find((entry) => entry.event === "RMA_CREATE_PANEL_LOAD_COMPLETED");
+    expect(started).toEqual(expect.objectContaining({ ticketId: 42, correlationId: expect.any(String) }));
+    expect(completed).toEqual(expect.objectContaining({
+      ticketId: 42,
+      correlationId: started.correlationId,
+      durationMs: expect.any(Number),
+      eligibleDeviceCount: 2,
+    }));
+    hook.unmount();
+  });
+
   test("prefills, updates vendor with Device and keeps the operation key/draft across retry", async () => {
     const service = {
       prepareCreate: jest.fn().mockResolvedValue(prepared),
@@ -105,7 +199,7 @@ describe("useRmaCreateVM", () => {
     hook.unmount();
   });
 
-  test("defaults to the Ticket Device and selects only eligible filtered Devices", async () => {
+  test("defaults to the Ticket Device and filters out ineligible Devices from search results", async () => {
     const service = { prepareCreate: jest.fn().mockResolvedValue(prepared), create: jest.fn() };
     const bulkService = { createMany: jest.fn() };
     const hook = await renderHook(() => useRmaCreateVM({
@@ -117,10 +211,10 @@ describe("useRmaCreateVM", () => {
     act(() => {
       hook.getResult().setMode("multiple");
       hook.getResult().setDeviceSearch("DEV");
-      hook.getResult().selectAllFiltered();
     });
-    expect(hook.getResult().selectedDeviceIds).toEqual([501, 502]);
-    expect(hook.getResult().selectedDeviceIds).not.toContain(503);
+    const filteredIds = hook.getResult().filteredDeviceOptions.map((item: any) => item.device.id);
+    expect(filteredIds).toEqual([501, 502]);
+    expect(filteredIds).not.toContain(503);
     hook.unmount();
   });
 
@@ -158,15 +252,22 @@ describe("useRmaCreateVM", () => {
     act(() => {
       hook.getResult().setMode("multiple");
       hook.getResult().toggleDevice(502);
+      hook.getResult().setBulkItemField(501, "vendorSrNumber", " SR-501 ");
+      hook.getResult().setBulkItemField(501, "vendorRmaNumber", " RMA-501 ");
+      hook.getResult().setBulkItemField(502, "vendorSrNumber", "SR-502");
     });
     await act(async () => { await hook.getResult().submit(); });
     expect(hook.getResult().confirmation).toMatchObject({ caseCount: 2, ticketCode: "TKT-42" });
     await act(async () => { await hook.getResult().confirmSubmit(); await flushPromises(); });
     expect(hook.getResult().resultState).toBe("partial-success");
     const originalKey = bulkService.createMany.mock.calls[0][0].items.find((entry) => entry.oldDeviceId === 502).openOperationKey;
+    expect(bulkService.createMany.mock.calls[0][0].items).toEqual([
+      expect.objectContaining({ oldDeviceId: 501, vendorSrNumber: "SR-501", vendorRmaNumber: "RMA-501" }),
+      expect.objectContaining({ oldDeviceId: 502, vendorSrNumber: "SR-502", vendorRmaNumber: undefined }),
+    ]);
     await act(async () => { await hook.getResult().retryFailed(); await flushPromises(); });
     expect(bulkService.createMany.mock.calls[1][0].items).toEqual([
-      expect.objectContaining({ oldDeviceId: 502, openOperationKey: originalKey }),
+      expect.objectContaining({ oldDeviceId: 502, openOperationKey: originalKey, vendorSrNumber: "SR-502" }),
     ]);
     expect(hook.getResult().resultState).toBe("success");
     hook.unmount();

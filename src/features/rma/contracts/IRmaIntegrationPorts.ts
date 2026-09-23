@@ -87,6 +87,7 @@ export interface IRmaMdmPort {
   getDeviceById(deviceId: number): Promise<IRmaDeviceSnapshot | undefined>;
   getProjectById(projectId: number): Promise<IRmaProjectSnapshot | undefined>;
   listEligibleDevices(projectId: number): Promise<readonly IRmaDeviceSnapshot[]>;
+  searchProjectDevices(projectId: number, keyword: string, limit: number): Promise<readonly IRmaDeviceSnapshot[]>;
   listVendors(): Promise<readonly IRmaVendorOption[]>;
   normalizeSerial(serialNumber: string): string;
   findByNormalizedSerial(normalizedSerial: string): Promise<IRmaDeviceSnapshot | undefined>;

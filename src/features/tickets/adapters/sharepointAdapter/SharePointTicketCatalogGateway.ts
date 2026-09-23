@@ -65,6 +65,12 @@ interface IDeviceRow {
   Status?: unknown;
   SupportEndAt?: unknown;
 }
+interface IProjectDeviceRelationRow {
+  Id?: unknown;
+  ProjectId?: ILookup;
+  DeviceId?: ILookup;
+  IsActive?: unknown;
+}
 interface ITicketSerialHistoryRow {
   Id?: unknown;
   SerialNumber?: unknown;
@@ -507,35 +513,15 @@ export class SharePointTicketCatalogGateway
     const deviceId = this.requiredId(device.Id, "Device");
     const projectList = this.requiredList(ENV_TSS_PROJECTS_LIST_TITLE, "TSS_PROJECTS_LIST_TITLE");
     const now = new Date();
-    let projects: IProjectRow[];
-    try {
-      projects = await this.getAllItems<IProjectRow>(projectList, {
-        select: ["Id", "ProjectCode", "ProjectName", "CustomerId/Id", "DeviceId/Id", "ServiceStartDate", "ServiceEndDate", "IsActive"],
-        expand: ["CustomerId", "DeviceId"],
-        // DeviceId is a non-indexed LookupMulti column on the live list. Filtering it
-        // directly causes SPQueryThrottledException. ServiceStartDate is indexed, so
-        // bound the server query with it and match device lookup IDs in the adapter.
-        filter: `IsActive eq 1 and ServiceStartDate le datetime'${now.toISOString()}'`,
-        top: 200,
-        orderBy: [{ field: "ServiceStartDate", ascending: false }],
-      });
-    } catch (error) {
-      console.error("[TKT_SERIAL_LOOKUP_PROJECT_QUERY_FAILED]", {
-        listTitle: projectList,
-        filterOrder: ["ServiceStartDate"],
-        error,
-      });
-      throw error;
-    }
+    const relationProjects = await this.getProjectsByDeviceRelation(deviceId, projectList);
+    const usesRelation = relationProjects.length > 0;
+    const projects = usesRelation
+      ? relationProjects
+      : await this.getLegacyProjectsByDevice(deviceId, projectList, now);
     const eligibleProjects = projects
-      .filter((project) => {
-        const state = getTicketProjectServiceWindowState(project.ServiceStartDate, project.ServiceEndDate, now);
-        return (state === "Active" || state === "Expired")
-          && getProjectDeviceIds(project.DeviceId, project.DeviceIdId).includes(deviceId);
-      })
       .sort((left, right) =>
-        Number(isTicketProjectServiceActive(right.ServiceStartDate, right.ServiceEndDate, now))
-        - Number(isTicketProjectServiceActive(left.ServiceStartDate, left.ServiceEndDate, now))
+        Number(usesRelation ? right.IsActive !== false : isTicketProjectServiceActive(right.ServiceStartDate, right.ServiceEndDate, now))
+        - Number(usesRelation ? left.IsActive !== false : isTicketProjectServiceActive(left.ServiceStartDate, left.ServiceEndDate, now))
         || this.serviceStartTimestamp(right.ServiceStartDate) - this.serviceStartTimestamp(left.ServiceStartDate)
         || this.requiredId(right.Id, "Project") - this.requiredId(left.Id, "Project"),
       );
@@ -568,9 +554,61 @@ export class SharePointTicketCatalogGateway
         name: this.optionalText(project.ProjectName),
         serviceStartDate: this.optionalText(project.ServiceStartDate),
         serviceEndDate: this.optionalText(project.ServiceEndDate),
-        isActive: isTicketProjectServiceActive(project.ServiceStartDate, project.ServiceEndDate, now),
+        isActive: usesRelation
+          ? project.IsActive !== false
+          : isTicketProjectServiceActive(project.ServiceStartDate, project.ServiceEndDate, now),
       })),
     };
+  }
+
+  private async getProjectsByDeviceRelation(deviceId: number, projectList: string): Promise<IProjectRow[]> {
+    const relationList = this.requiredList(ENV_TSS_PROJECT_PO_DEVICES_LIST_TITLE || "TSS_ProjectPODevices", "TSS_PROJECT_PO_DEVICES_LIST_TITLE");
+    const relations = await this.getAllItems<IProjectDeviceRelationRow>(relationList, {
+      select: ["Id", "ProjectId/Id", "DeviceId/Id", "IsActive"],
+      expand: ["ProjectId", "DeviceId"],
+      filter: `DeviceId/Id eq ${deviceId}`,
+      top: 200,
+    });
+    const projectIds = Array.from(new Set(relations
+      .filter((relation) => relation.IsActive !== false)
+      .map((relation) => this.requiredLookupId(relation.ProjectId, undefined, "ProjectPODevice.Project"))));
+    if (!projectIds.length) return [];
+    const projects = await this.getAllItems<IProjectRow>(projectList, {
+      select: ["Id", "ProjectCode", "ProjectName", "CustomerId/Id", "ServiceStartDate", "ServiceEndDate", "IsActive"],
+      expand: ["CustomerId"],
+      filter: `(${projectIds.map((projectId) => `Id eq ${projectId}`).join(" or ")})`,
+      top: Math.min(projectIds.length, 200),
+    });
+    const expectedIds = new Set(projectIds);
+    return projects.filter((project) => project.IsActive !== false && expectedIds.has(this.requiredId(project.Id, "Project")));
+  }
+
+  private async getLegacyProjectsByDevice(deviceId: number, projectList: string, now: Date): Promise<IProjectRow[]> {
+    let projects: IProjectRow[];
+    try {
+      projects = await this.getAllItems<IProjectRow>(projectList, {
+        select: ["Id", "ProjectCode", "ProjectName", "CustomerId/Id", "DeviceId/Id", "ServiceStartDate", "ServiceEndDate", "IsActive"],
+        expand: ["CustomerId", "DeviceId"],
+        // DeviceId is a non-indexed LookupMulti column on the live list. Filtering it
+        // directly causes SPQueryThrottledException. ServiceStartDate is indexed, so
+        // bound the server query with it and match device lookup IDs in the adapter.
+        filter: `IsActive eq 1 and ServiceStartDate le datetime'${now.toISOString()}'`,
+        top: 200,
+        orderBy: [{ field: "ServiceStartDate", ascending: false }],
+      });
+    } catch (error) {
+      console.error("[TKT_SERIAL_LOOKUP_PROJECT_QUERY_FAILED]", {
+        listTitle: projectList,
+        filterOrder: ["ServiceStartDate"],
+        error,
+      });
+      throw error;
+    }
+    return projects.filter((project) => {
+      const state = getTicketProjectServiceWindowState(project.ServiceStartDate, project.ServiceEndDate, now);
+      return (state === "Active" || state === "Expired")
+        && getProjectDeviceIds(project.DeviceId, project.DeviceIdId).includes(deviceId);
+    });
   }
 
   private async resolveDeviceFromTicketHistory(

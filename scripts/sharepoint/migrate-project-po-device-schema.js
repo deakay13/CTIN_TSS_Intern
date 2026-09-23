@@ -31,7 +31,7 @@
     { internalName: "SupportStartAt", type: "DateTime", required: false },
     { internalName: "SupportEndAt", type: "DateTime", required: false },
     { internalName: "ProjectPOId", type: "Lookup", required: false, lookupList: PROJECT_POS_LIST, lookupField: "POCode" },
-    { internalName: "DeviceId", type: "Lookup", required: true, lookupList: DEVICES_LIST, lookupField: "DeviceCode" },
+    { internalName: "DeviceId", type: "Lookup", required: true, indexed: true, lookupList: DEVICES_LIST, lookupField: "DeviceCode" },
     { internalName: "ProjectPODeviceKey", type: "Text", required: true, indexed: true, unique: true },
     { internalName: "IsActive", type: "Boolean", required: true, defaultValue: "1" },
   ];

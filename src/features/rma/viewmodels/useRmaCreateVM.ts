@@ -11,6 +11,7 @@ import type { RmaOutcome } from "../domain/RmaTypes";
 import type { IRmaPrepareCreateResult, RmaCaseService } from "../services/RmaCaseService";
 import type { RmaBulkCreateService } from "../services/RmaBulkCreateService";
 import type { IRmaBackfillCommand, RmaWorkflowService } from "../services/RmaWorkflowService";
+import { rmaPerformanceInfo } from "../services/rmaDiagnostics";
 
 export interface IRmaCreateDraft {
   readonly oldDeviceId?: number;
@@ -36,7 +37,7 @@ export interface IRmaCreateVMOptions {
   readonly isOpen: boolean;
   readonly ticketId: number;
   readonly actor: IRmaActor;
-  readonly service: Pick<RmaCaseService, "prepareCreate" | "create">;
+  readonly service: Pick<RmaCaseService, "prepareCreate" | "searchCreateDevices" | "create">;
   readonly bulkService?: Pick<RmaBulkCreateService, "createMany">;
   readonly workflow?: Pick<RmaWorkflowService, "backfill">;
   readonly canCorrect?: boolean;
@@ -46,8 +47,13 @@ export interface IRmaCreateVMOptions {
 }
 
 export type RmaCreateLoadState = "idle" | "loading" | "ready" | "error" | "submitting" | "success";
+export type RmaProjectDevicesLoadState = "idle" | "loading" | "ready" | "error";
 export type RmaCreateMode = "single" | "multiple";
 export type RmaCreateResultState = "none" | "success" | "partial-success" | "failed";
+export interface IRmaBulkItemDraft {
+  readonly vendorSrNumber: string;
+  readonly vendorRmaNumber: string;
+}
 
 const errorMessages: Readonly<Record<string, string>> = {
   RMA_PERMISSION_DENIED: "Bạn không có quyền thực hiện thao tác RMA.",
@@ -67,7 +73,7 @@ const operationKey = (): string => {
 };
 
 const logRmaEligibility = (details: Readonly<Record<string, string | number | boolean | undefined>>): void => {
-  console.log("[RMA_CREATE_ELIGIBILITY]", JSON.stringify(details));
+  rmaPerformanceInfo("RMA_CREATE_ELIGIBILITY", details);
 };
 
 const initialDraft = (date: string): IRmaCreateDraft => ({
@@ -107,23 +113,35 @@ export const useRmaCreateVM = (options: IRmaCreateVMOptions) => {
   const [successId, setSuccessId] = React.useState<number>();
   const [mode, setModeState] = React.useState<RmaCreateMode>("single");
   const [selectedDeviceIds, setSelectedDeviceIds] = React.useState<number[]>([]);
+  const [bulkItemDrafts, setBulkItemDrafts] = React.useState<Readonly<Record<number, IRmaBulkItemDraft>>>({});
   const [deviceSearch, setDeviceSearch] = React.useState("");
-  const [includeUnavailable, setIncludeUnavailable] = React.useState(false);
   const [discardSelectionConfirmation, setDiscardSelectionConfirmation] = React.useState(false);
   const [confirmation, setConfirmation] = React.useState<{ mode: RmaCreateMode; caseCount: number; ticketCode: string; serials: readonly string[] }>();
   const [progress, setProgress] = React.useState<{ completed: number; total: number }>();
   const [bulkResults, setBulkResults] = React.useState<readonly RmaBulkCreateItemResult[]>([]);
+  const [projectDevicesState, setProjectDevicesState] = React.useState<RmaProjectDevicesLoadState>("idle");
+  const [projectDevicesError, setProjectDevicesError] = React.useState<string>();
+  const selectedDeviceIdsRef = React.useRef<readonly number[]>([]);
   const operationKeysRef = React.useRef<Map<number, string>>(new Map());
   const operationKeyRef = React.useRef("");
   const initializedRef = React.useRef(false);
   const requestRef = React.useRef(0);
+  const projectDevicesRequestRef = React.useRef(0);
+  selectedDeviceIdsRef.current = selectedDeviceIds;
 
   const load = React.useCallback(async (): Promise<void> => {
     const requestId = ++requestRef.current;
+    const correlationId = `${operationKeyRef.current || `ticket-${options.ticketId}`}:load-${requestId}`;
+    const startedAt = Date.now();
+    rmaPerformanceInfo("RMA_CREATE_PANEL_LOAD_STARTED", {
+      correlationId,
+      ticketId: options.ticketId,
+      requestId,
+    });
     setState("loading");
     setError(undefined);
     try {
-      const result = await options.service.prepareCreate(options.ticketId, options.actor);
+      const result = await options.service.prepareCreate(options.ticketId, options.actor, "ticket");
       if (requestId !== requestRef.current) return;
       logRmaEligibility({
         ticketId: options.ticketId,
@@ -132,6 +150,18 @@ export const useRmaCreateVM = (options: IRmaCreateVMOptions) => {
         eligible: result.eligible,
         disabledReason: result.disabledReason,
         eligibleDeviceCount: result.devices?.length || 0,
+      });
+      rmaPerformanceInfo("RMA_CREATE_PANEL_LOAD_COMPLETED", {
+        correlationId,
+        ticketId: options.ticketId,
+        requestId,
+        durationMs: Date.now() - startedAt,
+        eligible: result.eligible,
+        eligibleDeviceCount: result.devices?.length || 0,
+        deviceOptionCount: result.deviceOptions?.length || 0,
+        ownerCount: result.owners?.length || 0,
+        vendorCount: result.vendors?.length || 0,
+        existingTicketRmaCount: result.existingTicketRmas?.length || 0,
       });
       setPrepared(result);
       const defaultDeviceIds = result.defaults.oldDeviceId ? [result.defaults.oldDeviceId] : [];
@@ -158,6 +188,14 @@ export const useRmaCreateVM = (options: IRmaCreateVMOptions) => {
         eligibleDeviceCount: 0,
         errorType: caught instanceof Error ? caught.name : typeof caught,
       });
+      rmaPerformanceInfo("RMA_CREATE_PANEL_LOAD_FAILED", {
+        correlationId,
+        ticketId: options.ticketId,
+        requestId,
+        durationMs: Date.now() - startedAt,
+        errorType: caught instanceof Error ? caught.name : typeof caught,
+        errorCode: caught instanceof RmaDomainError ? caught.code : "RMA_OPERATION_FAILED",
+      });
       setError(toMessage(caught));
       setState("error");
     }
@@ -167,7 +205,10 @@ export const useRmaCreateVM = (options: IRmaCreateVMOptions) => {
     if (!options.isOpen) {
       initializedRef.current = false;
       requestRef.current += 1;
+      projectDevicesRequestRef.current += 1;
       setState("idle");
+      setProjectDevicesState("idle");
+      setProjectDevicesError(undefined);
       return;
     }
     if (initializedRef.current) return;
@@ -179,15 +220,88 @@ export const useRmaCreateVM = (options: IRmaCreateVMOptions) => {
     setSuccessId(undefined);
     setModeState("single");
     setSelectedDeviceIds([]);
+    setBulkItemDrafts({});
     setDeviceSearch("");
-    setIncludeUnavailable(false);
     setDiscardSelectionConfirmation(false);
     setConfirmation(undefined);
     setProgress(undefined);
     setBulkResults([]);
+    setProjectDevicesState("idle");
+    setProjectDevicesError(undefined);
     operationKeysRef.current = new Map();
     void load();
   }, [load, now, options.createOperationKey, options.isOpen]);
+
+  const searchProjectDevices = React.useCallback(async (keyword: string): Promise<void> => {
+    const requestId = ++projectDevicesRequestRef.current;
+    setProjectDevicesState("loading");
+    setProjectDevicesError(undefined);
+    const correlationId = `${operationKeyRef.current || `ticket-${options.ticketId}`}:device-search-${requestId}`;
+    const startedAt = Date.now();
+    rmaPerformanceInfo("RMA_CREATE_DEVICE_SEARCH_STARTED", {
+      correlationId,
+      ticketId: options.ticketId,
+      requestId,
+      keywordLength: keyword.length,
+    });
+    try {
+      const result = await options.service.searchCreateDevices(options.ticketId, options.actor, keyword, 20);
+      if (requestId !== projectDevicesRequestRef.current) return;
+      setPrepared((current) => {
+        if (!current) return current;
+        const preserved = current.deviceOptions.filter((option) =>
+          option.isTicketDevice || selectedDeviceIdsRef.current.indexOf(option.device.id) >= 0,
+        );
+        const optionsById = new Map(preserved.map((option) => [option.device.id, option]));
+        result.forEach((option) => optionsById.set(option.device.id, option));
+        const deviceOptions = Array.from(optionsById.values());
+        const devices = deviceOptions.filter((option) => option.eligible).map((option) => option.device);
+        return {
+          ...current,
+          eligible: devices.length > 0,
+          disabledReason: devices.length > 0 ? undefined : current.disabledReason,
+          devices,
+          deviceOptions,
+        };
+      });
+      setProjectDevicesState("ready");
+      rmaPerformanceInfo("RMA_CREATE_DEVICE_SEARCH_COMPLETED", {
+        correlationId,
+        ticketId: options.ticketId,
+        requestId,
+        durationMs: Date.now() - startedAt,
+        eligibleDeviceCount: result.filter((option) => option.eligible).length,
+        deviceOptionCount: result.length,
+      });
+    } catch (caught) {
+      if (requestId !== projectDevicesRequestRef.current) return;
+      setProjectDevicesError(toMessage(caught));
+      setProjectDevicesState("error");
+      rmaPerformanceInfo("RMA_CREATE_DEVICE_SEARCH_FAILED", {
+        correlationId,
+        ticketId: options.ticketId,
+        requestId,
+        durationMs: Date.now() - startedAt,
+        errorType: caught instanceof Error ? caught.name : typeof caught,
+        errorCode: caught instanceof RmaDomainError ? caught.code : "RMA_OPERATION_FAILED",
+      });
+    }
+  }, [options.actor, options.service, options.ticketId]);
+
+  React.useEffect(() => {
+    const keyword = deviceSearch.trim();
+    if (!options.isOpen || keyword.length < 2) {
+      projectDevicesRequestRef.current += 1;
+      setProjectDevicesState("idle");
+      setProjectDevicesError(undefined);
+      return;
+    }
+    projectDevicesRequestRef.current += 1;
+    setProjectDevicesState("idle");
+    setProjectDevicesError(undefined);
+    const timer = setTimeout(() => { void searchProjectDevices(keyword); }, 300);
+    return () => clearTimeout(timer);
+  }, [deviceSearch, options.isOpen, searchProjectDevices]);
 
   const setField = React.useCallback(<K extends keyof IRmaCreateDraft>(field: K, value: IRmaCreateDraft[K]): void => {
     setDraft((current) => ({ ...current, [field]: value }));
@@ -244,29 +358,31 @@ export const useRmaCreateVM = (options: IRmaCreateVMOptions) => {
     });
   }, [options.createOperationKey, prepared]);
 
+  const setBulkItemField = React.useCallback((
+    deviceId: number,
+    field: keyof IRmaBulkItemDraft,
+    value: string,
+  ): void => {
+    setBulkItemDrafts((current) => ({
+      ...current,
+      [deviceId]: {
+        vendorSrNumber: current[deviceId]?.vendorSrNumber || "",
+        vendorRmaNumber: current[deviceId]?.vendorRmaNumber || "",
+        [field]: value,
+      },
+    }));
+  }, []);
+
   const filteredDeviceOptions = React.useMemo(() => {
     const keyword = deviceSearch.trim().toLocaleLowerCase("vi-VN");
+    if (keyword.length < 2) return [];
     return (prepared?.deviceOptions || []).filter((item) => {
-      if (!includeUnavailable && !item.eligible) return false;
-      if (!keyword) return true;
+      if (!item.eligible) return false;
       const device = item.device;
       return [device.code, device.serialNumber, device.name || ""]
         .some((value) => value.toLocaleLowerCase("vi-VN").indexOf(keyword) >= 0);
     });
-  }, [deviceSearch, includeUnavailable, prepared]);
-
-  const selectAllFiltered = React.useCallback((): void => {
-    const eligibleIds = filteredDeviceOptions.filter((item) => item.eligible).map((item) => item.device.id);
-    setSelectedDeviceIds((current) => {
-      const next = Array.from(new Set([...current, ...eligibleIds])).slice(0, RMA_BULK_CREATE_LIMIT);
-      next.forEach((deviceId) => {
-        if (!operationKeysRef.current.has(deviceId)) {
-          operationKeysRef.current.set(deviceId, (options.createOperationKey || operationKey)());
-        }
-      });
-      return next;
-    });
-  }, [filteredDeviceOptions, options.createOperationKey]);
+  }, [deviceSearch, prepared]);
 
   const validate = React.useCallback((): Readonly<Record<string, string>> => {
     const errors: Record<string, string> = {};
@@ -415,6 +531,8 @@ export const useRmaCreateVM = (options: IRmaCreateVMOptions) => {
           oldDeviceId: item.device.id,
           vendorId: item.device.vendorId as number,
           openOperationKey: operationKeysRef.current.get(item.device.id) as string,
+          vendorSrNumber: bulkItemDrafts[item.device.id]?.vendorSrNumber.trim() || undefined,
+          vendorRmaNumber: bulkItemDrafts[item.device.id]?.vendorRmaNumber.trim() || undefined,
         })),
       }, (value) => setProgress({ completed: value.completed, total: value.total }));
       setBulkResults((current) => {
@@ -426,7 +544,7 @@ export const useRmaCreateVM = (options: IRmaCreateVMOptions) => {
       setError(toMessage(caught));
       setState("ready");
     }
-  }, [draft, options.actor, options.bulkService, options.ticketId, prepared, state]);
+  }, [bulkItemDrafts, draft, options.actor, options.bulkService, options.ticketId, prepared, state]);
 
   const confirmSubmit = React.useCallback(async (): Promise<void> => {
     if (confirmation?.mode === "single") {
@@ -460,20 +578,23 @@ export const useRmaCreateVM = (options: IRmaCreateVMOptions) => {
     successId,
     mode,
     selectedDeviceIds,
+    bulkItemDrafts,
     deviceSearch,
-    includeUnavailable,
     filteredDeviceOptions,
     confirmation,
     discardSelectionConfirmation,
     progress,
     bulkResults,
     resultState,
+    projectDevicesState,
+    projectDevicesError,
     isDirty: Boolean(
       draft.vendorSrNumber || draft.vendorRmaNumber || draft.notes || draft.backfillReason
       || draft.targetStatus !== "Draft" || draft.submittedToVendorAt || draft.vendorProcessingAt
       || draft.goodDeviceReceivedAt || draft.newSerialCandidate || draft.customerInstalledAt
       || draft.defectiveDeviceReceivedAt || draft.defectiveDeviceReturnedAt
       || draft.outcomeType !== "Pending"
+      || Object.values(bulkItemDrafts).some((item) => item.vendorSrNumber || item.vendorRmaNumber)
       || draft.oldDeviceId !== prepared?.defaults.oldDeviceId
       || draft.ownerId !== prepared?.defaults.ownerId
       || draft.vendorId !== prepared?.defaults.vendorId,
@@ -485,10 +606,8 @@ export const useRmaCreateVM = (options: IRmaCreateVMOptions) => {
     selectDevice,
     setMode,
     toggleDevice,
+    setBulkItemField,
     setDeviceSearch,
-    setIncludeUnavailable,
-    selectAllFiltered,
-    clearSelectedDevices: () => setSelectedDeviceIds([]),
     cancelConfirmation: () => setConfirmation(undefined),
     cancelDiscardSelections: () => setDiscardSelectionConfirmation(false),
     confirmDiscardSelections,

@@ -7,6 +7,8 @@ const item = (oldDeviceId: number) => ({
   oldDeviceId,
   vendorId: 7,
   openOperationKey: `device-${oldDeviceId}-operation`,
+  vendorSrNumber: `SR-${oldDeviceId}`,
+  vendorRmaNumber: `RMA-HANG-${oldDeviceId}`,
 });
 const command = {
   actor,
@@ -63,6 +65,11 @@ describe("RmaBulkCreateService", () => {
     ]);
     expect(result).toMatchObject({ createdCount: 2, failedCount: 1 });
     expect(progress.mock.calls.map(([value]) => value.completed)).toEqual([1, 2, 3]);
+    expect(caseService.createWithResult).toHaveBeenNthCalledWith(1, expect.objectContaining({
+      oldDeviceId: 501,
+      vendorSrNumber: "SR-501",
+      vendorRmaNumber: "RMA-HANG-501",
+    }));
   });
 
   test("treats an idempotently reconciled Case as success", async () => {

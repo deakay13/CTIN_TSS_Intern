@@ -1,4 +1,4 @@
-const { parseWorkbook, readSnapshot, reconcileProjectData, validateSite } = require("../../../scripts/sharepoint/reconcile-project-data-console.js");
+const { parseWorkbook, readSnapshot, reconcileProjectData, resolveTargetSite, validateSite } = require("../../../scripts/sharepoint/reconcile-project-data-console.js");
 import * as fs from "fs";
 import * as path from "path";
 import * as vm from "vm";
@@ -139,6 +139,12 @@ describe("reconcileProjectData", () => {
       .toBe("https://ctinhn.sharepoint.com/sites/ho-tro-ky-thuat");
     expect(() => validateSite("https://example.test/sites/ho-tro-ky-thuat"))
       .toThrow("Sai site SharePoint");
+  });
+
+  it("targets production when no site override is supplied", () => {
+    expect(resolveTargetSite()).toBe("https://ctinhn.sharepoint.com/sites/ho-tro-ky-thuat");
+    expect(resolveTargetSite({ siteUrl: "https://ctinhn.sharepoint.com/sites/TestSite" }))
+      .toBe("https://ctinhn.sharepoint.com/sites/TestSite");
   });
 
   it("reads the four SharePoint lists using GET requests only", async () => {

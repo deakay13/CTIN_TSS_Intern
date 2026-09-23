@@ -9,6 +9,7 @@ export interface ISearchBoxProps {
   placeholder?: string;
   className?: string;
   collapsible?: boolean;
+  loading?: boolean;
 }
 
 export const SearchBox: React.FC<ISearchBoxProps> = ({
@@ -17,6 +18,7 @@ export const SearchBox: React.FC<ISearchBoxProps> = ({
   placeholder = "Tìm kiếm...",
   className,
   collapsible = false,
+  loading = false,
 }) => {
   const [isOpen, setIsOpen] = React.useState(false);
   const inputRef = React.useRef<HTMLInputElement>(null);
@@ -64,7 +66,9 @@ export const SearchBox: React.FC<ISearchBoxProps> = ({
 
   return (
     <div className={wrapperClassName}>
-      <Icon iconName="Search" className={styles.searchIcon} />
+      {loading
+        ? <span aria-hidden="true" className={styles.searchLoadingIcon} />
+        : <Icon iconName="Search" className={styles.searchIcon} />}
       <input
         ref={inputRef}
         type="text"

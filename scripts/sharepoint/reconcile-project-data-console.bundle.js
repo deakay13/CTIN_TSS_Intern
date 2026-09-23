@@ -238,6 +238,10 @@ https://github.com/nodeca/pako/blob/main/LICENSE
     return url.origin + match[0].replace(/\/$/, "");
   }
 
+  function resolveTargetSite(options) {
+    return validateSite(options && options.siteUrl || "https://ctinhn.sharepoint.com/sites/ho-tro-ky-thuat");
+  }
+
   async function getAll(siteUrl, relativeUrl, fetchImpl) {
     var url = siteUrl + relativeUrl, rows = [];
     while (url) {
@@ -306,7 +310,7 @@ https://github.com/nodeca/pako/blob/main/LICENSE
   async function reconcileProjectDataFromExcel(options) {
     options = options || {};
     var documentObject = options.document || root.document;
-    var siteUrl = validateSite(options.siteUrl || root._spPageContextInfo && root._spPageContextInfo.webAbsoluteUrl || root.location.href);
+    var siteUrl = resolveTargetSite(options);
     var fetchImpl = options.fetchImpl || root.fetch.bind(root);
     var file = options.file || await chooseFile(documentObject);
     console.log("Đang đọc " + file.name + " và đối soát với " + siteUrl + "...");
@@ -324,6 +328,7 @@ https://github.com/nodeca/pako/blob/main/LICENSE
   root.reconcileProjectDataFromExcel = reconcileProjectDataFromExcel;
   if (typeof module !== "undefined" && module.exports) module.exports = {
     reconcileProjectData: reconcileProjectData,
+    resolveTargetSite: resolveTargetSite,
     validateSite: validateSite,
     parseWorkbook: parseWorkbook,
     readSnapshot: readSnapshot

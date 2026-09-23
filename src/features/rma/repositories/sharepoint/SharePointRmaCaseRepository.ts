@@ -17,6 +17,7 @@ import type {
 import { RMA_CASE_EXPAND, RMA_CASE_SELECT } from "./RmaSharePointFields";
 import { mapRmaCase } from "./RmaSharePointMapper";
 import { serializeRmaCaseCreate, serializeRmaCasePatch } from "./RmaSharePointSerializer";
+import { rmaPerformanceInfo } from "../../services/rmaDiagnostics";
 
 class SharePointRmaWriteError extends Error {
   public constructor(public readonly status: number, public readonly responseText: string) {
@@ -67,9 +68,19 @@ export class SharePointRmaCaseRepository extends ListRepository implements IRmaC
 
   public async getActiveByDeviceIds(deviceIds: readonly number[]): Promise<readonly IRmaCase[]> {
     const uniqueIds = Array.from(new Set(deviceIds.filter((id) => Number.isInteger(id) && id > 0)));
+    const batchCount = Math.ceil(uniqueIds.length / ACTIVE_DEVICE_QUERY_BATCH_SIZE);
+    const correlationId = `active-cases-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`;
+    const startedAt = Date.now();
+    rmaPerformanceInfo("RMA_CREATE_ACTIVE_CASE_BATCHES_STARTED", {
+      correlationId,
+      deviceCount: uniqueIds.length,
+      batchCount,
+      batchSize: ACTIVE_DEVICE_QUERY_BATCH_SIZE,
+    });
     const activeCases: IRmaCase[] = [];
     for (let offset = 0; offset < uniqueIds.length; offset += ACTIVE_DEVICE_QUERY_BATCH_SIZE) {
       const batch = uniqueIds.slice(offset, offset + ACTIVE_DEVICE_QUERY_BATCH_SIZE);
+      const batchStartedAt = Date.now();
       const result = await this.getItems<Record<string, unknown>>(this.listTitle(), {
         select: RMA_CASE_SELECT.slice(),
         expand: RMA_CASE_EXPAND.slice(),
@@ -77,6 +88,14 @@ export class SharePointRmaCaseRepository extends ListRepository implements IRmaC
         top: Math.min(batch.length * 2, 200),
       });
       activeCases.push(...result.items.map(mapRmaCase));
+      rmaPerformanceInfo("RMA_CREATE_ACTIVE_CASE_BATCH_COMPLETED", {
+        correlationId,
+        batchIndex: Math.floor(offset / ACTIVE_DEVICE_QUERY_BATCH_SIZE) + 1,
+        batchCount,
+        deviceCount: batch.length,
+        resultCount: result.items.length,
+        durationMs: Date.now() - batchStartedAt,
+      });
     }
     const seen = new Set<string>();
     activeCases.forEach((item) => {
@@ -84,6 +103,14 @@ export class SharePointRmaCaseRepository extends ListRepository implements IRmaC
         throw new RmaDomainError("RMA_OPERATION_FAILED", "Phát hiện trùng khóa thiết bị RMA đang hoạt động.");
       }
       seen.add(item.activeDeviceKey);
+    });
+    rmaPerformanceInfo("RMA_CREATE_ACTIVE_CASE_BATCHES_COMPLETED", {
+      correlationId,
+      deviceCount: uniqueIds.length,
+      batchCount,
+      requestCount: batchCount,
+      activeCaseCount: activeCases.length,
+      durationMs: Date.now() - startedAt,
     });
     return activeCases;
   }

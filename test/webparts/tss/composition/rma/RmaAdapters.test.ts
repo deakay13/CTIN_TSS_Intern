@@ -183,6 +183,39 @@ describe("RMA composition adapters", () => {
     expect(result.value.deviceIds).toEqual([501, 502, 777]);
   });
 
+  test("searches indexed Device fields and keeps only Devices linked to the Project", async () => {
+    const adapter = new RmaMdmAdapter({
+      pageContext: { web: { absoluteUrl: "https://tenant.sharepoint.com/sites/tss" } }, spHttpClient: {},
+    } as any, { resolveDeviceBySerial: jest.fn() });
+    jest.spyOn(adapter, "getItemById").mockResolvedValue({
+      Id: 3, ProjectCode: "PRJ-03", ProjectName: "Project 03",
+      CustomerId: { Id: 2 }, DeviceId: [{ Id: 501 }, { Id: 502 }],
+    } as any);
+    const getItems = jest.spyOn(adapter, "getItems")
+      .mockResolvedValueOnce({ items: [{
+        Id: 501, DeviceCode: "DEV-501", DeviceName: "Router", SerialNumberNormalized: "SN-501",
+        Status: "Operating", VendorId: { Id: 7, VendorName: "Cisco" },
+      }, {
+        Id: 999, DeviceCode: "DEV-999", DeviceName: "Router", SerialNumberNormalized: "SN-999",
+        Status: "Operating", VendorId: { Id: 7, VendorName: "Cisco" },
+      }], nextLink: undefined })
+      .mockResolvedValueOnce({ items: [], nextLink: undefined })
+      .mockResolvedValueOnce({ items: [], nextLink: undefined });
+
+    await expect(adapter.searchProjectDevices(3, "DEV", 20)).resolves.toEqual([
+      expect.objectContaining({ id: 501, code: "DEV-501", projectIds: [3] }),
+    ]);
+    expect(getItems.mock.calls.map(([, query]) => query.filter)).toEqual([
+      "startswith(DeviceCode,'DEV')",
+      "startswith(DeviceName,'DEV')",
+      "startswith(SerialNumberNormalized,'DEV')",
+    ]);
+    getItems.mock.calls.forEach(([, query]) => expect(query).toEqual(expect.objectContaining({
+      expand: ["VendorId"],
+      top: 100,
+    })));
+  });
+
   test("skips active vendor rows missing required catalog fields", async () => {
     const adapter = new RmaMdmAdapter({
       pageContext: { web: { absoluteUrl: "https://tenant.sharepoint.com/sites/tss" } }, spHttpClient: {},

@@ -104,8 +104,9 @@ describe("TSS catalog and Permission Set audits", () => {
     const result = audit.buildPermissionSetAudit(baselinePermissionSets(), baselineMappings());
     expect(result.findings).toEqual([]);
     expect(result.byCode.TKT_SUPPORT_ENGINEER.actionCodes).toEqual(expect.arrayContaining([
-      "mdm.device.manage", "mdm.serial.search", "mdm.serial.replace", "ticket.create", "rma.create",
+      "mdm.project.manage", "mdm.device.manage", "mdm.serial.search", "mdm.serial.replace", "ticket.create", "rma.create",
     ]));
+    expect(result.byCode.TKT_TEAM_LEAD.actionCodes).toContain("mdm.project.manage");
     expect(result.byCode.MDM_Support_Engineer.actionCodes).toEqual(expect.arrayContaining([
       "mdm.import.execute", "intake.read", "rma.read",
     ]));
