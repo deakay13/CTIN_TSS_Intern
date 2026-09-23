@@ -2,7 +2,7 @@
 import * as fs from "fs";
 import * as path from "path";
 import * as React from "react";
-import { create } from "react-test-renderer";
+import { act, create } from "react-test-renderer";
 
 import { RmaCreatePanel } from "@features/rma/components/RmaCreatePanel";
 import { useRmaCreateVM } from "@features/rma/viewmodels/useRmaCreateVM";
@@ -96,11 +96,12 @@ const vm = {
   draft: { oldDeviceId: 501, ownerId: 17, vendorId: 7, rmaCreatedAt: "2026-08-28", outcomeType: "Pending", vendorSrNumber: "", vendorRmaNumber: "", notes: "", backfillReason: "" },
   selectedDevice: { serialNumber: "OLD-1" }, fieldErrors: {}, validationSummary: [],
   isDirty: false, isSubmitting: false, canBackfill: false,
-  mode: "single", selectedDeviceIds: [501], deviceSearch: "", includeUnavailable: false,
+  mode: "single", selectedDeviceIds: [501], bulkItemDrafts: {}, deviceSearch: "", includeUnavailable: false,
   filteredDeviceOptions: [], bulkResults: [], resultState: "none", confirmation: undefined, progress: undefined,
+  projectDevicesState: "idle", projectDevicesError: undefined,
   discardSelectionConfirmation: false,
   setField: jest.fn(), selectDevice: jest.fn(), submit: jest.fn(), retry: jest.fn(), setMode: jest.fn(),
-  toggleDevice: jest.fn(), setDeviceSearch: jest.fn(), setIncludeUnavailable: jest.fn(),
+  toggleDevice: jest.fn(), setBulkItemField: jest.fn(), setDeviceSearch: jest.fn(), setIncludeUnavailable: jest.fn(),
   selectAllFiltered: jest.fn(), clearSelectedDevices: jest.fn(), cancelConfirmation: jest.fn(),
   confirmSubmit: jest.fn(), retryFailed: jest.fn(),
   cancelDiscardSelections: jest.fn(), confirmDiscardSelections: jest.fn(),
@@ -188,6 +189,21 @@ describe("RmaCreatePanel", () => {
     expect(renderer.root.findByProps({ "data-text": "Chọn thiết bị khác trong dự án" })).toBeDefined();
     expect(renderer.root.findAllByProps({ "data-label": "Chọn thiết bị khác" })).toHaveLength(0);
     expect(renderer.root.findByProps({ "data-text": "Tạo RMA cho OLD-1" })).toBeDefined();
+  });
+
+  test("opens an empty Device search without loading every Project Device", () => {
+    const setDeviceSearch = jest.fn();
+    (useRmaCreateVM as jest.Mock).mockReturnValueOnce({ ...vm, setDeviceSearch });
+    const renderer = create(<RmaCreatePanel
+      isOpen ticketId={42} actor={{ email: "user@ctin.vn", displayName: "A" }}
+      service={{} as any} onDismiss={jest.fn()}
+    />);
+
+    act(() => {
+      renderer.root.findByProps({ "data-text": "Chọn thiết bị khác trong dự án" }).props.onClick();
+    });
+    expect(setDeviceSearch).not.toHaveBeenCalled();
+    expect(JSON.stringify(renderer.toJSON())).toContain("Nhập ít nhất 2 ký tự");
   });
 
   test("renders bulk progress and partial result actions", () => {

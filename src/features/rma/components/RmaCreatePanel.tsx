@@ -4,6 +4,7 @@ import { ConfirmDialog, CustomTextField, DropdownField } from "@core/ui/fields";
 import { InlineAlert } from "@core/ui/InlineAlert";
 import { SidePanel } from "@core/ui/SidePanel";
 import { Spinner } from "@core/ui/Spinner";
+import SearchBox from "@core/ui/SearchBox/SearchBox";
 
 import type { IRmaActor } from "../domain/RmaCommands";
 import type { RmaOutcome } from "../domain/RmaTypes";
@@ -18,7 +19,7 @@ export interface IRmaCreatePanelProps {
   readonly isOpen: boolean;
   readonly ticketId: number;
   readonly actor: IRmaActor;
-  readonly service: Pick<RmaCaseService, "prepareCreate" | "create">;
+  readonly service: Pick<RmaCaseService, "prepareCreate" | "searchCreateDevices" | "create">;
   readonly bulkService?: Pick<RmaBulkCreateService, "createMany">;
   readonly workflow?: Pick<RmaWorkflowService, "backfill">;
   readonly canCorrect?: boolean;
@@ -104,14 +105,17 @@ export const RmaCreatePanel: React.FC<IRmaCreatePanelProps> = (props) => {
     ? disabledMessages[vm.disabledReason] || vm.disabledReason
     : undefined;
 
-  const deviceOptions = (vm.prepared?.devices || []).map((item) => ({
-    value: String(item.id),
-    label: item.code + " · " + item.serialNumber,
-  }));
+  const deviceOptions = (vm.prepared?.deviceOptions || [])
+    .filter((item) => item.eligible && !item.isTicketDevice)
+    .map((item) => ({
+      value: String(item.device.id),
+      label: item.device.code,
+    }));
 
   const ownerOptions = (vm.prepared?.owners || []).map((item) => ({
     value: String(item.id),
-    label: item.displayName + " · " + item.email,
+    label: item.displayName,
+    subtitle: item.email,
   }));
 
   const vendorOptions = (vm.prepared?.vendors || []).map((item) => ({
@@ -274,6 +278,15 @@ export const RmaCreatePanel: React.FC<IRmaCreatePanelProps> = (props) => {
                 <label><input checked={vm.mode === "single"} name="rma-create-mode" onChange={() => vm.setMode("single")} type="radio" /> Một thiết bị</label>
                 <label><input checked={vm.mode === "multiple"} name="rma-create-mode" onChange={() => vm.setMode("multiple")} type="radio" /> Nhiều thiết bị</label>
               </div>
+              {vm.projectDevicesState === "loading" && (
+                <div aria-live="polite" className={styles.infoBox} role="status">Đang tìm thiết bị trong dự án...</div>
+              )}
+              {vm.projectDevicesState === "error" && (
+                <div style={{ display: "flex", flexDirection: "column", gap: 8, alignItems: "flex-start" }}>
+                  <InlineAlert message={vm.projectDevicesError || "Không thể tìm thiết bị trong dự án."} type="error" />
+                  <span>Thay đổi từ khóa để thử lại.</span>
+                </div>
+              )}
             </section>
 
             {vm.prepared?.existingTicketRmas.length > 0 && (
@@ -296,17 +309,16 @@ export const RmaCreatePanel: React.FC<IRmaCreatePanelProps> = (props) => {
                   <RmaDeviceMultiSelect
                     deviceOptions={vm.prepared?.deviceOptions || []}
                     filteredOptions={vm.filteredDeviceOptions}
-                    includeUnavailable={vm.includeUnavailable}
-                    onClear={vm.clearSelectedDevices}
-                    onIncludeUnavailableChange={vm.setIncludeUnavailable}
                     onOpenExistingRma={props.onOpenDetail}
                     onSearchChange={vm.setDeviceSearch}
-                    onSelectAll={vm.selectAllFiltered}
                     onToggle={vm.toggleDevice}
                     search={vm.deviceSearch}
+                    searchLoading={vm.projectDevicesState === "loading"}
                     selectedDeviceIds={vm.selectedDeviceIds}
+                    bulkItemDrafts={vm.bulkItemDrafts}
+                    onBulkItemFieldChange={vm.setBulkItemField}
                   />
-                  <div className={styles.formGrid}>
+                  <div className={styles.formGrid} style={{ marginTop: 16 }}>
                     <DropdownField error={vm.fieldErrors.ownerId} label="Người phụ trách" onChange={(value) => vm.setField("ownerId", value ? Number(value) : undefined)} options={ownerOptions} placeholder="Chọn người phụ trách" required searchable value={vm.draft.ownerId ? String(vm.draft.ownerId) : ""} />
                   </div>
                 </React.Fragment>
@@ -325,19 +337,42 @@ export const RmaCreatePanel: React.FC<IRmaCreatePanelProps> = (props) => {
                   value={vm.selectedDevice?.serialNumber || ""}
                 />
                 <div className={styles.fullWidth}>
-                  <ActionButton iconName="Devices3" label="Chọn thiết bị khác trong dự án" onClick={() => setShowAlternativeDevicePicker(true)} size="small" variant="ghost" />
+                  <ActionButton
+                    iconName="Devices3"
+                    label="Chọn thiết bị khác trong dự án"
+                    onClick={() => setShowAlternativeDevicePicker(true)}
+                    size="small"
+                    variant="ghost"
+                  />
                 </div>
                 {showDevicePicker && <div className={styles.fullWidth}>
-                  <DropdownField
-                    error={vm.fieldErrors.oldDeviceId}
-                    label="Chọn thiết bị khác"
-                    onChange={(value) => vm.selectDevice(value ? Number(value) : undefined)}
-                    options={deviceOptions}
-                    placeholder="Chọn thiết bị trong dự án"
-                    required
-                    searchable
-                    value={vm.draft.oldDeviceId ? String(vm.draft.oldDeviceId) : ""}
+                  <SearchBox
+                    loading={vm.projectDevicesState === "loading"}
+                    onChange={vm.setDeviceSearch}
+                    placeholder="Nhập mã, serial hoặc tên thiết bị"
+                    value={vm.deviceSearch}
                   />
+                  {vm.deviceSearch.trim().length < 2 && (
+                    <div aria-live="polite" className={styles.deviceEmpty} role="status">
+                      Nhập ít nhất 2 ký tự để tìm thiết bị trong dự án.
+                    </div>
+                  )}
+                  {vm.deviceSearch.trim().length >= 2 && vm.projectDevicesState === "ready" && deviceOptions.length === 0 && (
+                    <div aria-live="polite" className={styles.deviceEmpty} role="status">
+                      Không tìm thấy thiết bị đủ điều kiện.
+                    </div>
+                  )}
+                  {vm.deviceSearch.trim().length >= 2 && deviceOptions.length > 0 && (
+                    <DropdownField
+                      error={vm.fieldErrors.oldDeviceId}
+                      label="Chọn thiết bị khác"
+                      onChange={(value) => vm.selectDevice(value ? Number(value) : undefined)}
+                      options={deviceOptions}
+                      placeholder="Chọn thiết bị trong kết quả tìm kiếm"
+                      required
+                      value={vm.draft.oldDeviceId ? String(vm.draft.oldDeviceId) : ""}
+                    />
+                  )}
                 </div>}
                 <DropdownField
                   error={vm.fieldErrors.ownerId}

@@ -69,6 +69,46 @@ export class RmaMdmAdapter extends RmaMdmWriteRepository implements IRmaMdmPort 
       .map((row) => this.mapDevice(row, [project.id]));
   }
 
+  public async searchProjectDevices(
+    projectId: number,
+    keyword: string,
+    limit: number,
+  ): Promise<readonly IRmaDeviceSnapshot[]> {
+    const project = await this.getProjectById(projectId);
+    const term = keyword.trim();
+    if (!project || term.length < 2 || project.deviceIds.length === 0) return [];
+
+    const safeTerm = this.escape(term);
+    const safeLimit = Math.min(Math.max(Math.floor(limit), 1), 50);
+    const queryLimit = Math.min(safeLimit * 5, 100);
+    const select = [
+      "Id", "DeviceCode", "DeviceName", "SerialNumberNormalized", "Status",
+      "PartNumber", "InstallationLocation", "VendorId/Id", "VendorId/VendorName",
+    ];
+    const pages = await Promise.all([
+      ["DeviceCode", safeTerm],
+      ["DeviceName", safeTerm],
+      ["SerialNumberNormalized", this.normalizeSerial(safeTerm)],
+    ].map(([field, value]) => this.getItems<Row>(this.deviceList(), {
+      select,
+      expand: ["VendorId"],
+      filter: `startswith(${field},'${value}')`,
+      top: queryLimit,
+      orderBy: [{ field: "DeviceCode", ascending: true }],
+    })));
+
+    const projectDeviceIds = new Set(project.deviceIds);
+    const rowsById = new Map<number, Row>();
+    pages.forEach((page) => page.items.forEach((row) => {
+      const id = this.optionalId(row.Id);
+      if (id && projectDeviceIds.has(id) && this.text(row.SerialNumberNormalized)) rowsById.set(id, row);
+    }));
+    return Array.from(rowsById.values())
+      .sort((left, right) => (this.text(left.DeviceCode) || "").localeCompare(this.text(right.DeviceCode) || ""))
+      .slice(0, safeLimit)
+      .map((row) => this.mapDevice(row, [project.id]));
+  }
+
   public async listVendors(): Promise<readonly IRmaVendorOption[]> {
     const items = await this.getAllItems<Row>("TSS_Vendor", {
       select: ["Id", "VendorID", "VendorName", "IsActive"],

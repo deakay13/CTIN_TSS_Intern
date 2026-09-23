@@ -38,7 +38,7 @@ describe("RMA eligible device inspector", () => {
       consoleImpl: { table: jest.fn(), log: jest.fn(), warn: jest.fn() },
     });
 
-    expect(report.siteUrl).toBe("https://ctinhn.sharepoint.com/sites/TestSite");
+    expect(report.siteUrl).toBe("https://ctinhn.sharepoint.com/sites/ho-tro-ky-thuat");
     expect(report.eligible).toEqual([expect.objectContaining({
       ticketCode: "TKT-OK",
       deviceCode: "DEV-OK",

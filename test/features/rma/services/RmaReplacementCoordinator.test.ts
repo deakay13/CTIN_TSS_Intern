@@ -53,6 +53,7 @@ class Mdm implements IRmaMdmPort {
   }
   public async getProjectById(): Promise<IRmaProjectSnapshot> { this.touch("getProject"); return this.project; }
   public async listEligibleDevices(): Promise<readonly IRmaDeviceSnapshot[]> { return []; }
+  public async searchProjectDevices(): Promise<readonly IRmaDeviceSnapshot[]> { return []; }
   public async listVendors(): Promise<any[]> { return []; }
   public normalizeSerial(value: string): string { this.calls.push("normalizeSerial"); return value.trim().toUpperCase(); }
   public async findByNormalizedSerial(value: string): Promise<IRmaDeviceSnapshot | undefined> {

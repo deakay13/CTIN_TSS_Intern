@@ -269,6 +269,7 @@ describe("SharePoint Gateways Unit Test Suite", () => {
             Status: "Operating",
           },
         ])
+        .mockResolvedValueOnce([])
         .mockResolvedValueOnce([
           {
             Id: 101,
@@ -301,9 +302,64 @@ describe("SharePoint Gateways Unit Test Suite", () => {
       expect(getAllItems.mock.calls[0][1]?.filter).toMatch(/^SerialNumberNormalized eq /);
       expect(getAllItems.mock.calls[0][1]?.filter).not.toContain("Status eq");
       expect(getAllItems.mock.calls[1][1]).toEqual(expect.objectContaining({
+        filter: "DeviceId/Id eq 901",
+      }));
+      expect(getAllItems.mock.calls[2][1]).toEqual(expect.objectContaining({
         filter: expect.stringContaining("ServiceStartDate le datetime'"),
       }));
-      expect(getAllItems.mock.calls[1][1]?.filter).not.toContain("DeviceIdId eq");
+      expect(getAllItems.mock.calls[2][1]?.filter).not.toContain("DeviceIdId eq");
+    });
+
+    it("resolves a serial through an active Project-PO-Device relation when Project service dates are blank", async () => {
+      const catalog = new SharePointTicketCatalogGateway(dummyContext);
+      const getAllItems = jest.spyOn(catalog, "getAllItems")
+        .mockResolvedValueOnce([{
+          Id: 901,
+          DeviceCode: "CQKSYL4",
+          DeviceName: "Thiết bị Nhà Bè",
+          SerialNumberNormalized: "CQKSYL4",
+          Status: "Operating",
+        }])
+        .mockResolvedValueOnce([{
+          Id: 4692,
+          ProjectId: { Id: 147 },
+          DeviceId: { Id: 901 },
+          IsActive: true,
+        }])
+        .mockResolvedValueOnce([{
+          Id: 147,
+          ProjectCode: "5HD26016",
+          ProjectName: "Nhà Bè",
+          CustomerId: { Id: 52 },
+          ServiceStartDate: null,
+          ServiceEndDate: null,
+          IsActive: true,
+        }]);
+
+      await expect(catalog.resolveDeviceBySerial("CQKSYL4")).resolves.toEqual({
+        id: 901,
+        projectId: 147,
+        customerId: 52,
+        code: "CQKSYL4",
+        name: "Thiết bị Nhà Bè",
+        serialNumber: "CQKSYL4",
+        projects: [{
+          id: 147,
+          customerId: 52,
+          code: "5HD26016",
+          name: "Nhà Bè",
+          serviceStartDate: undefined,
+          serviceEndDate: undefined,
+          isActive: true,
+        }],
+      });
+      expect(getAllItems.mock.calls[1][1]).toEqual(expect.objectContaining({
+        filter: "DeviceId/Id eq 901",
+        expand: ["ProjectId", "DeviceId"],
+      }));
+      expect(getAllItems.mock.calls[2][1]).toEqual(expect.objectContaining({
+        filter: "(Id eq 147)",
+      }));
     });
 
     it("selects the project with the latest service start when a serial belongs to multiple eligible projects", async () => {
@@ -320,6 +376,7 @@ describe("SharePoint Gateways Unit Test Suite", () => {
             Status: "Operating",
           },
         ])
+        .mockResolvedValueOnce([])
         .mockResolvedValueOnce([
           {
             Id: 101,

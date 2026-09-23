@@ -62,6 +62,20 @@ describe("project PO device schema migration", () => {
     expect(migration.buildProjectPoDeviceSchemaPlan(schema)).toEqual([]);
   });
 
+  it("indexes the junction DeviceId lookup used by Ticket serial resolution", () => {
+    const schema = migration.expectedSchema();
+    schema.TSS_ProjectPODevices = schema.TSS_ProjectPODevices.map((item: Record<string, unknown>) =>
+      item.InternalName === "DeviceId" ? { ...item, Indexed: false } : item,
+    );
+
+    expect(migration.buildProjectPoDeviceSchemaPlan(schema)).toContainEqual(expect.objectContaining({
+      action: "ensureFieldSettings",
+      list: "TSS_ProjectPODevices",
+      internalName: "DeviceId",
+      indexed: true,
+    }));
+  });
+
   it("rejects an incompatible existing field instead of changing its type", () => {
     const schema = migration.expectedSchema();
     schema.TSS_ProjectPOs = schema.TSS_ProjectPOs.map((item: Record<string, unknown>) =>

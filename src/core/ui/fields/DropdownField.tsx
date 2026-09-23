@@ -56,7 +56,8 @@ const DropdownField: React.FC<IDropdownFieldProps> = ({
     if (!searchable || !searchText.trim()) return options;
     const search = searchText.toLowerCase();
     return options.filter((option) =>
-      option.label.toLowerCase().includes(search),
+      option.label.toLowerCase().includes(search)
+      || option.subtitle?.toLowerCase().includes(search),
     );
   }, [options, searchText, searchable]);
 

@@ -42,6 +42,7 @@ describe("SharePointRmaCaseRepository", () => {
   });
 
   test("keeps active-device lookup batches small enough for SharePoint query-string limits", async () => {
+    const info = jest.spyOn(console, "info").mockImplementation(() => undefined);
     const repository = new SharePointRmaCaseRepository(fakeContext());
     const getItems = jest.spyOn(repository, "getItems").mockResolvedValue({ items: [], nextLink: undefined });
 
@@ -55,6 +56,29 @@ describe("SharePointRmaCaseRepository", () => {
       expect(keyCount).toBeLessThanOrEqual(10);
       expect(filter.length).toBeLessThan(500);
     });
+    const logs = info.mock.calls.map(([value]) => JSON.parse(String(value)));
+    expect(logs).toEqual(expect.arrayContaining([
+      expect.objectContaining({
+        event: "RMA_CREATE_ACTIVE_CASE_BATCHES_STARTED",
+        deviceCount: 25,
+        batchCount: 3,
+        batchSize: 10,
+      }),
+      expect.objectContaining({
+        event: "RMA_CREATE_ACTIVE_CASE_BATCH_COMPLETED",
+        batchIndex: 3,
+        batchCount: 3,
+        deviceCount: 5,
+        durationMs: expect.any(Number),
+      }),
+      expect.objectContaining({
+        event: "RMA_CREATE_ACTIVE_CASE_BATCHES_COMPLETED",
+        deviceCount: 25,
+        batchCount: 3,
+        requestCount: 3,
+        durationMs: expect.any(Number),
+      }),
+    ]));
   });
 
   test("maps HTTP 412 to the stable concurrency error without exposing the response body", async () => {

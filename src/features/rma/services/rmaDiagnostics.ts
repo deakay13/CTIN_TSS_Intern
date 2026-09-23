@@ -24,3 +24,8 @@ export const rmaDiagnosticWarn = (event: string, context: DiagnosticContext, err
 export const rmaDiagnosticInfo = (event: string, context: DiagnosticContext): void => {
   if (diagnosticsEnabled()) console.info(`[${event}]`, context);
 };
+
+/** Always-on, single-line JSON for production timing diagnostics. Keep context free of PII. */
+export const rmaPerformanceInfo = (event: string, context: DiagnosticContext): void => {
+  console.info(JSON.stringify({ ...context, event, timestamp: new Date().toISOString() }));
+};

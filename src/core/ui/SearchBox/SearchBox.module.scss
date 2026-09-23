@@ -71,6 +71,25 @@
   z-index: 1;
 }
 
+.searchLoadingIcon {
+  position: absolute;
+  left: 14px;
+  top: 50%;
+  width: 14px;
+  height: 14px;
+  margin-top: -7px;
+  border: 2px solid #cbd5e1;
+  border-top-color: #0078d4;
+  border-radius: 50%;
+  pointer-events: none;
+  z-index: 1;
+  animation: searchLoadingSpin 0.8s linear infinite;
+}
+
+@keyframes searchLoadingSpin {
+  to { transform: rotate(360deg); }
+}
+
 .searchClear {
   position: absolute;
   right: 10px;

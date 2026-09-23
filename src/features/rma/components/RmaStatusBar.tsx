@@ -6,8 +6,9 @@ import styles from "../styles/Rma.module.scss";
 
 export interface IRmaStatusBarProps { readonly source: IRmaStatusBarSource; }
 
-const classFor = (step: IRmaStatusBarStep): string => [
+const classFor = (step: IRmaStatusBarStep, isLast: boolean): string => [
   styles.statusStep,
+  isLast ? styles.statusStepLast : "",
   step.state === "completed" ? styles.statusStepCompleted : "",
   step.state === "current" ? styles.statusStepCurrent : "",
   step.state === "terminal" ? styles.statusStepTerminal : "",
@@ -16,19 +17,19 @@ const classFor = (step: IRmaStatusBarStep): string => [
 const Step: React.FC<{ step: IRmaStatusBarStep; isLast: boolean }> = ({ step, isLast }) => (
   <div
     role="listitem"
-    className={classFor(step)}
+    className={classFor(step, isLast)}
     aria-current={step.state === "current" || step.state === "terminal" ? "step" : undefined}
   >
-    <div className={styles.stepVisual}>
+    <div className={styles.stepContent}>
       <span className={styles.statusIcon} aria-hidden="true">
         <Icon iconName={step.state === "completed" ? "CheckMark" : step.iconName} />
       </span>
-      {!isLast && <div className={styles.stepConnector} aria-hidden="true" />}
+      <div className={styles.statusText}>
+        <span className={styles.statusLabel}>{step.label}</span>
+        {step.date && <time className={styles.statusDate} dateTime={step.date}>{step.date.slice(0, 10)}</time>}
+      </div>
     </div>
-    <div className={styles.statusText}>
-      <span className={styles.statusLabel}>{step.label}</span>
-      {step.date && <time className={styles.statusDate} dateTime={step.date}>{step.date.slice(0, 10)}</time>}
-    </div>
+    {!isLast && <div className={styles.stepConnector} aria-hidden="true" />}
   </div>
 );
 

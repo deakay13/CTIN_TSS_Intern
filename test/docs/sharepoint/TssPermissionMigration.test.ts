@@ -165,8 +165,16 @@ describe("TSS permission migration manifest", () => {
       )
     ).toBe(true);
     expect(migration.MANIFEST.permissionSets.reduce((total: number, set: any) => total + set.actions.length, 0)).toBe(
-      290
+      306
     );
+  });
+
+  test("grants project management to ticket team leads and support engineers", () => {
+    const actionsOf = (permissionSetCode: string): string[] =>
+      migration.MANIFEST.permissionSets.find((set: any) => set.code === permissionSetCode)?.actions || [];
+
+    expect(actionsOf("TKT_TEAM_LEAD")).toContain("mdm.project.manage");
+    expect(actionsOf("TKT_SUPPORT_ENGINEER")).toContain("mdm.project.manage");
   });
 
   test("grants the approved RMA actions to the exact permission sets", () => {
@@ -279,7 +287,7 @@ describe("TSS permission migration planner", () => {
 
     expect(plan.summary.actionsToCreate).toBe(0);
     expect(plan.summary.setsToCreate).toBe(0);
-    expect(plan.summary.mappingsToCreate).toBe(290);
+    expect(plan.summary.mappingsToCreate).toBe(306);
   });
 
   test("plans zero writes for a current state that matches the manifest", () => {
@@ -293,6 +301,20 @@ describe("TSS permission migration planner", () => {
     expect(plan.summary.setsToUpdate).toBe(0);
     expect(plan.summary.mappingsToCreate).toBe(0);
     expect(plan.summary.extraMappings).toBe(0);
+  });
+
+  test("preserves existing action titles while still planning metadata updates", () => {
+    const state = makeCurrentStateFromManifest();
+    state.actions[0].title = "Tiêu đề đã chuẩn hóa";
+    state.actions[0].description = "Mô tả cũ";
+
+    const plan = migration.buildMigrationPlan(migration.MANIFEST, state);
+
+    expect(plan.actionsToUpdate).toHaveLength(1);
+    expect(plan.actionsToUpdate[0].changes).toEqual({
+      Description: migration.MANIFEST.actions[0].description,
+    });
+    expect(plan.actionsToUpdate[0].changes).not.toHaveProperty("Title");
   });
 
   test("plans only a missing mapping when one canonical mapping is absent", () => {

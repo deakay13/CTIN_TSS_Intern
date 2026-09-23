@@ -286,12 +286,24 @@
   }
 }
 
+.headerDivider {
+  width: 1px;
+  height: 24px;
+  background-color: #e2e8f0;
+  margin: 0 4px;
+
+  @media (max-width: 1024px) {
+    display: none;
+  }
+}
+
 .primaryActionBtn {
   background-color: #0078d4 !important;
   border-color: #0078d4 !important;
   color: #ffffff !important;
   font-weight: 600 !important;
-  box-shadow: 0 1px 2px rgba(0, 120, 212, 0.25) !important;
+  border-radius: 6px !important;
+  box-shadow: 0 1px 3px rgba(0, 120, 212, 0.25) !important;
 
   :global(.ms-Button-icon) {
     color: #ffffff !important;
@@ -300,7 +312,7 @@
   &:hover:not(:disabled) {
     background-color: #106ebe !important;
     border-color: #106ebe !important;
-    box-shadow: 0 2px 5px rgba(0, 120, 212, 0.35) !important;
+    box-shadow: 0 2px 6px rgba(0, 120, 212, 0.35) !important;
   }
 }
 
@@ -309,6 +321,7 @@
   border: 1px solid #d1d5db !important;
   color: #374151 !important;
   font-weight: 500 !important;
+  border-radius: 6px !important;
   box-shadow: 0 1px 2px rgba(0, 0, 0, 0.04) !important;
 
   :global(.ms-Button-icon) {
@@ -324,22 +337,23 @@
 
 .dangerActionBtn {
   background-color: #ffffff !important;
-  border: 1px solid #fca5a5 !important;
-  color: #a4262c !important;
+  border: 1px solid #f87171 !important;
+  color: #b91c1c !important;
   font-weight: 500 !important;
-  box-shadow: 0 1px 2px rgba(239, 68, 68, 0.05) !important;
+  border-radius: 6px !important;
+  box-shadow: 0 1px 2px rgba(239, 68, 68, 0.08) !important;
 
   :global(.ms-Button-icon) {
-    color: #a4262c !important;
+    color: #b91c1c !important;
   }
 
   &:hover:not(:disabled) {
-    background-color: #fdf2f2 !important;
+    background-color: #fef2f2 !important;
     border-color: #ef4444 !important;
-    color: #7f1d1d !important;
+    color: #991b1b !important;
 
     :global(.ms-Button-icon) {
-      color: #7f1d1d !important;
+      color: #991b1b !important;
     }
   }
 }
@@ -390,29 +404,31 @@
 
 .statusBar {
   display: flex;
-  align-items: flex-start;
+  align-items: center;
   overflow-x: auto;
-  padding: 4px 0 6px;
+  padding: 8px 0 6px;
   scrollbar-width: thin;
   width: 100%;
 }
 
 .statusStep {
-  position: relative;
-  display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  flex: 1 1 0;
-  min-width: 140px;
-  color: #64748b;
-  padding-right: 8px;
-}
-
-.stepVisual {
   display: flex;
   align-items: center;
+  flex: 1 1 0;
+  min-width: 0;
   position: relative;
-  width: 100%;
+  color: #64748b;
+}
+
+.statusStepLast {
+  flex: 0 0 auto;
+}
+
+.stepContent {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex: 0 0 auto;
 }
 
 .statusIcon {
@@ -433,20 +449,16 @@
 }
 
 .stepConnector {
-  position: absolute;
-  top: 50%;
-  left: 28px;
-  right: 0;
+  flex: 1 1 0;
   height: 2px;
-  transform: translateY(-50%);
   background: #e2e8f0;
-  z-index: 1;
+  margin: 0 16px;
+  min-width: 20px;
 }
 
 .statusText {
   display: flex;
   flex-direction: column;
-  margin-top: 8px;
   min-width: 0;
 }
 
@@ -463,7 +475,7 @@
   font-size: 11px;
   font-weight: 400;
   color: #94a3b8;
-  margin-top: 2px;
+  margin-top: 1px;
 }
 
 /* Completed Step */
@@ -834,6 +846,10 @@
   .milestoneGrid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .desktopTable { overflow-x: auto; }
   .detailActions { width: 100%; }
+  .stepConnector {
+    margin: 0 10px;
+    min-width: 12px;
+  }
 }
 
 @media (max-width: 768px) {
@@ -892,38 +908,57 @@
   .surface { padding: 14px; }
   .statusBar {
     flex-direction: column;
+    align-items: stretch;
     gap: 0;
     overflow: visible;
     padding: 4px 2px 0;
   }
   .statusStep {
-    flex-direction: row;
+    flex-direction: column;
+    align-items: flex-start;
+    flex: 0 0 auto;
+    width: 100%;
+    padding: 0 0 16px;
+    min-height: 42px;
+    position: relative;
+
+    &:last-child {
+      padding-bottom: 0;
+    }
+  }
+  .statusStepLast {
+    flex: 0 0 auto;
+  }
+  .stepContent {
+    display: flex;
     align-items: flex-start;
     gap: 12px;
-    min-width: 0;
-    max-width: none;
     width: 100%;
-    padding: 0 0 14px;
-    min-height: 42px;
-  }
-  .stepVisual {
-    width: auto;
-    flex-direction: column;
-    align-items: center;
-    flex: 0 0 28px;
   }
   .stepConnector {
     position: absolute;
     top: 28px;
     left: 13px;
     right: auto;
-    bottom: -14px;
+    bottom: -16px;
     width: 2px;
     height: auto;
+    margin: 0;
     transform: none;
   }
-  .statusStep:last-child { padding-bottom: 0; }
-  .statusText { padding-top: 2px; margin-top: 0; }
+  .statusText {
+    align-items: flex-start;
+    text-align: left;
+    padding: 0;
+    margin-top: 2px;
+  }
+  .statusLabel {
+    text-align: left;
+    white-space: normal;
+  }
+  .statusDate {
+    text-align: left;
+  }
   .detailActions { justify-content: stretch; }
   .detailActions > * { flex: 1 1 150px; min-height: 44px; }
 }

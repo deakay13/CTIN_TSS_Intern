@@ -48,6 +48,11 @@ class MdmPort implements IRmaMdmPort {
   public async getDeviceById(id: number): Promise<IRmaDeviceSnapshot | undefined> { return devices.find((item) => item.id === id); }
   public async getProjectById(): Promise<IRmaProjectSnapshot | undefined> { return project; }
   public async listEligibleDevices(): Promise<readonly IRmaDeviceSnapshot[]> { return devices; }
+  public async searchProjectDevices(_projectId: number, keyword: string, limit: number): Promise<readonly IRmaDeviceSnapshot[]> {
+    const term = keyword.toLowerCase();
+    return devices.filter((device) => [device.code, device.name || "", device.serialNumber]
+      .some((value) => value.toLowerCase().startsWith(term))).slice(0, limit);
+  }
   public async listVendors(): Promise<readonly IRmaVendorOption[]> { return vendors; }
   public normalizeSerial(value: string): string { return value.trim().toUpperCase(); }
   public async findByNormalizedSerial(): Promise<IRmaDeviceSnapshot | undefined> { return undefined; }
@@ -199,6 +204,69 @@ describe("RmaCaseService", () => {
       blockedDeviceCount: 2,
     });
     log.mockRestore();
+  });
+
+  test("prepares only the Ticket Device without loading every Project Device", async () => {
+    const fixture = createFixture();
+    const mdm = (fixture.service as any).mdm;
+    const getDeviceById = jest.spyOn(mdm, "getDeviceById");
+    const listEligibleDevices = jest.spyOn(mdm, "listEligibleDevices");
+
+    const result = await fixture.service.prepareCreate(42, command.actor, "ticket");
+
+    expect(getDeviceById).toHaveBeenCalledWith(501);
+    expect(listEligibleDevices).not.toHaveBeenCalled();
+    expect(result.deviceOptions).toEqual([
+      expect.objectContaining({
+        device: expect.objectContaining({ id: 501 }),
+        isTicketDevice: true,
+        eligible: true,
+      }),
+    ]);
+  });
+
+  test("searches only matching Project Devices and evaluates active RMA for those results", async () => {
+    const fixture = createFixture();
+    const mdm = (fixture.service as any).mdm;
+    mdm.searchProjectDevices = jest.fn().mockResolvedValue([devices[0], devices[1]]);
+    await fixture.cases.create({
+      code: "RMA-OLD", ticketId: 40, customerId: 2, projectId: 3, oldDeviceId: 502,
+      oldSerialSnapshot: "OLD-02", ownerId: 17, vendorId: 8, rmaCreatedAt: "2026-08-20",
+      outcomeType: "Pending", status: "Draft", activeDeviceKey: "DEVICE:502",
+      openOperationKey: "search-existing-operation", consistencyState: "Consistent",
+    });
+
+    const result = await fixture.service.searchCreateDevices(42, command.actor, "DEV-5");
+
+    expect(mdm.searchProjectDevices).toHaveBeenCalledWith(3, "DEV-5", 20);
+    expect(result).toEqual([
+      expect.objectContaining({ device: expect.objectContaining({ id: 501 }), eligible: true }),
+      expect.objectContaining({
+        device: expect.objectContaining({ id: 502 }),
+        eligible: false,
+        disabledReason: "ACTIVE_RMA_EXISTS",
+      }),
+    ]);
+  });
+
+  test("does not query Project Devices before the search has two characters", async () => {
+    const fixture = createFixture();
+    const mdm = (fixture.service as any).mdm;
+    mdm.searchProjectDevices = jest.fn();
+
+    await expect(fixture.service.searchCreateDevices(42, command.actor, "D")).resolves.toEqual([]);
+    expect(mdm.searchProjectDevices).not.toHaveBeenCalled();
+  });
+
+  test("does not let Device search bypass Ticket eligibility", async () => {
+    const fixture = createFixture();
+    const mdm = (fixture.service as any).mdm;
+    mdm.searchProjectDevices = jest.fn();
+    jest.spyOn((fixture.service as any).tickets, "getById").mockResolvedValue({ ...ticket, status: "Closed" });
+
+    await expect(fixture.service.searchCreateDevices(42, command.actor, "DEV"))
+      .rejects.toMatchObject({ code: "RMA_TICKET_TERMINAL" });
+    expect(mdm.searchProjectDevices).not.toHaveBeenCalled();
   });
 
   test("prepares every Project Device with one deterministic eligibility reason and Ticket history", async () => {

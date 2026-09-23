@@ -28,6 +28,8 @@ export interface IRmaBulkCreateItem {
   readonly oldDeviceId: number;
   readonly vendorId: number;
   readonly openOperationKey: string;
+  readonly vendorSrNumber?: string;
+  readonly vendorRmaNumber?: string;
 }
 
 export interface IRmaBulkCreateCommand {

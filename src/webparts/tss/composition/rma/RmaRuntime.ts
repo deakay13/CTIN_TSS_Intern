@@ -197,6 +197,12 @@ class MockRmaMdmPort implements IRmaMdmPort {
   public async getDeviceById(id: number): Promise<IRmaDeviceSnapshot | undefined> { return this.devices.find((item) => item.id === id); }
   public async getProjectById(id: number): Promise<IRmaProjectSnapshot | undefined> { return id === 1 ? { ...this.project } : undefined; }
   public async listEligibleDevices(projectId: number): Promise<readonly IRmaDeviceSnapshot[]> { return this.devices.filter((d) => d.projectIds.indexOf(projectId) >= 0); }
+  public async searchProjectDevices(projectId: number, keyword: string, limit: number): Promise<readonly IRmaDeviceSnapshot[]> {
+    const normalized = keyword.trim().toLowerCase();
+    return this.devices.filter((device) => device.projectIds.indexOf(projectId) >= 0
+      && [device.code, device.name || "", device.serialNumber].some((value) => value.toLowerCase().startsWith(normalized)))
+      .slice(0, limit);
+  }
   public async listVendors(): Promise<readonly IRmaVendorOption[]> { return [{ id: 1, code: "VENDOR-MOCK", name: "Vendor mẫu", active: true }]; }
   public normalizeSerial(value: string): string { return value.trim().toUpperCase(); }
   public async findByNormalizedSerial(value: string): Promise<IRmaDeviceSnapshot | undefined> {

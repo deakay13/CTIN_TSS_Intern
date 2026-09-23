@@ -68,6 +68,8 @@ export type RmaCreateDeviceBlockReason =
   | "ACTIVE_RMA_EXISTS"
   | "DEVICE_PROJECT_MISMATCH";
 
+export type RmaCreatePreparationScope = "ticket" | "project";
+
 export interface IRmaCreateDeviceOption {
   readonly device: IRmaDeviceSnapshot;
   readonly isTicketDevice: boolean;
@@ -90,10 +92,16 @@ export class RmaCaseService {
     private readonly now: () => Date = () => new Date(),
   ) {}
 
-  public async prepareCreate(ticketId: number, actor: IRmaActor): Promise<IRmaPrepareCreateResult> {
+  public async prepareCreate(
+    ticketId: number,
+    actor: IRmaActor,
+    scope: RmaCreatePreparationScope = "project",
+  ): Promise<IRmaPrepareCreateResult> {
     const ticket = await this.tickets.getById(ticketId);
     if (!ticket) return this.disabled("RMA_TICKET_TERMINAL");
-    if (!ticketTypeAllowsRma(ticket.ticketType)) return this.disabled("RMA_TICKET_TYPE_NOT_SUPPORTED");
+    if (!ticketTypeAllowsRma(ticket.ticketType)) {
+      return this.disabled("RMA_TICKET_TYPE_NOT_SUPPORTED", { source: this.sourceFromTicket(ticket) });
+    }
 
     const basicEligibility = evaluateRmaEligibility({
       ticketStatus: ticket.status,
@@ -103,27 +111,39 @@ export class RmaCaseService {
       selectedDeviceProjectIds: ticket.projectId ? [ticket.projectId] : [],
       selectedDeviceSerial: ticket.serialNumber || "pending-device-selection",
     });
-    if (basicEligibility.eligible === false) return this.disabled(basicEligibility.disabledReason);
+    if (basicEligibility.eligible === false) {
+      return this.disabled(basicEligibility.disabledReason, { source: this.sourceFromTicket(ticket) });
+    }
 
     const resource = this.resourceFromTicket(ticket);
     if (!await this.authorization.evaluate(actor.email, RMA_PERMISSION_ACTION_CODES.create, resource)) {
-      return this.disabled("RMA_PERMISSION_DENIED");
+      return this.disabled("RMA_PERMISSION_DENIED", { source: this.sourceFromTicket(ticket) });
     }
 
-    const project = await this.mdm.getProjectById(ticket.projectId);
+    const candidatesPromise: Promise<readonly IRmaDeviceSnapshot[]> = scope === "ticket"
+      ? ticket.deviceId
+        ? this.mdm.getDeviceById(ticket.deviceId).then((device) => device ? [device] : [])
+        : Promise.resolve([])
+      : this.mdm.listEligibleDevices(ticket.projectId);
+    const [project, candidates] = await Promise.all([
+      this.mdm.getProjectById(ticket.projectId),
+      candidatesPromise,
+    ]);
     if (!project || project.customerId !== ticket.customerId) {
-      return this.disabled("RMA_TICKET_SCOPE_INCOMPLETE");
+      return this.disabled("RMA_TICKET_SCOPE_INCOMPLETE", { source: this.sourceFromTicket(ticket) });
     }
 
-    const candidates = await this.mdm.listEligibleDevices(ticket.projectId);
     const activeCandidates = candidates.filter((device) => this.isOperatingDevice(device));
-    const activeCases = this.cases.getActiveByDeviceIds
-      ? await this.cases.getActiveByDeviceIds(activeCandidates.map((device) => device.id))
-      : (await Promise.all(activeCandidates.map((device) => this.cases.getActiveByDeviceId(device.id))))
-          .filter((item): item is IRmaCase => Boolean(item));
+    const [activeCases, owners, vendors, existingTicketRmas] = await Promise.all([
+      this.cases.getActiveByDeviceIds
+        ? this.cases.getActiveByDeviceIds(activeCandidates.map((device) => device.id))
+        : Promise.all(activeCandidates.map((device) => this.cases.getActiveByDeviceId(device.id)))
+            .then((items) => items.filter((item): item is IRmaCase => Boolean(item))),
+      this.employees.listActive().then((items) => items.filter((owner) => owner.active)),
+      this.mdm.listVendors().then((items) => items.filter((vendor) => vendor.active)),
+      this.listAllTicketRmas(ticket.id),
+    ]);
     const activeCasesByDeviceId = new Map(activeCases.map((item) => [item.oldDeviceId, item]));
-    const owners = (await this.employees.listActive()).filter((owner) => owner.active);
-    const vendors = (await this.mdm.listVendors()).filter((vendor) => vendor.active);
     const activeVendorIds = new Set(vendors.map((vendor) => vendor.id));
     const deviceOptions = candidates.map((device): IRmaCreateDeviceOption => {
       const common = { device, isTicketDevice: device.id === ticket.deviceId };
@@ -151,19 +171,6 @@ export class RmaCaseService {
       return { ...common, eligible: true };
     });
     const devices = deviceOptions.filter((item) => item.eligible).map((item) => item.device);
-    const existingTicketRmas: Array<Pick<IRmaCase, "id" | "code" | "oldDeviceId" | "oldSerialSnapshot" | "status">> = [];
-    let nextLink: string | undefined;
-    do {
-      const page = await this.cases.listPage({ ticketId: ticket.id, nextLink, pageSize: 200 });
-      existingTicketRmas.push(...page.items.map((item) => ({
-        id: item.id,
-        code: item.code,
-        oldDeviceId: item.oldDeviceId,
-        oldSerialSnapshot: item.oldSerialSnapshot,
-        status: item.status,
-      })));
-      nextLink = page.nextLink;
-    } while (nextLink);
     console.log("[RMA_ELIGIBLE_DEVICE_SCOPE]", JSON.stringify({
       ticketId: ticket.id,
       ticketProjectId: ticket.projectId,
@@ -176,32 +183,28 @@ export class RmaCaseService {
       blockedDeviceCount: deviceOptions.length - devices.length,
     }));
 
-    const ticketDevice = deviceOptions.find((item) => item.isTicketDevice && item.eligible)?.device;
+    const eligibleTicketDevice = deviceOptions.find((item) => item.isTicketDevice && item.eligible)?.device;
     if (devices.length === 0) {
       const allActiveCandidatesOccupied = activeCandidates.length > 0
         && activeCandidates.every((device) => activeCasesByDeviceId.has(device.id));
       return this.disabled(
         allActiveCandidatesOccupied ? "RMA_ACTIVE_CASE_EXISTS" : "RMA_DEVICE_PROJECT_MISMATCH",
-        { devices, owners, vendors, ticketDeviceId: ticket.deviceId, deviceOptions, existingTicketRmas },
+        {
+          source: this.sourceFromTicket(ticket),
+          devices, owners, vendors, ticketDeviceId: ticket.deviceId, deviceOptions, existingTicketRmas,
+        },
       );
     }
 
-    const assignee = ticket.primaryAssigneeEmail
-      ? await this.employees.findByEmail(ticket.primaryAssigneeEmail)
-      : undefined;
-    const actorEmployee = await this.employees.findByEmail(actor.email);
+    const [assignee, actorEmployee] = await Promise.all([
+      ticket.primaryAssigneeEmail ? this.employees.findByEmail(ticket.primaryAssigneeEmail) : Promise.resolve(undefined),
+      this.employees.findByEmail(actor.email),
+    ]);
     const selectedOwner = assignee?.active ? assignee : actorEmployee?.active ? actorEmployee : owners[0];
 
     return {
       eligible: true,
-      source: {
-        ticketId: ticket.id,
-        ticketCode: ticket.code,
-        customerId: ticket.customerId,
-        customerCode: ticket.customerCode,
-        projectId: ticket.projectId,
-        projectCode: ticket.projectCode,
-      },
+      source: this.sourceFromTicket(ticket),
       devices,
       ticketDeviceId: ticket.deviceId,
       deviceOptions,
@@ -209,11 +212,105 @@ export class RmaCaseService {
       owners,
       vendors,
       defaults: {
-        oldDeviceId: ticketDevice?.id,
+        oldDeviceId: eligibleTicketDevice?.id,
         ownerId: selectedOwner?.id,
-        vendorId: ticketDevice?.vendorId,
+        vendorId: eligibleTicketDevice?.vendorId,
       },
     };
+  }
+
+  private async listAllTicketRmas(
+    ticketId: number,
+  ): Promise<Array<Pick<IRmaCase, "id" | "code" | "oldDeviceId" | "oldSerialSnapshot" | "status">>> {
+    const items: Array<Pick<IRmaCase, "id" | "code" | "oldDeviceId" | "oldSerialSnapshot" | "status">> = [];
+    let nextLink: string | undefined;
+    do {
+      const page = await this.cases.listPage({ ticketId, nextLink, pageSize: 200 });
+      items.push(...page.items.map((item) => ({
+        id: item.id,
+        code: item.code,
+        oldDeviceId: item.oldDeviceId,
+        oldSerialSnapshot: item.oldSerialSnapshot,
+        status: item.status,
+      })));
+      nextLink = page.nextLink;
+    } while (nextLink);
+    return items;
+  }
+
+  public async searchCreateDevices(
+    ticketId: number,
+    actor: IRmaActor,
+    keyword: string,
+    limit: number = 20,
+  ): Promise<readonly IRmaCreateDeviceOption[]> {
+    const term = keyword.trim();
+    if (term.length < 2) return [];
+
+    const ticket = await this.tickets.getById(ticketId);
+    if (!ticket) {
+      throw new RmaDomainError("RMA_TICKET_TERMINAL", "Ticket không còn đủ điều kiện tạo RMA.");
+    }
+    if (!ticketTypeAllowsRma(ticket.ticketType)) {
+      throw new RmaDomainError("RMA_TICKET_TYPE_NOT_SUPPORTED", "Loại Ticket không hỗ trợ tạo RMA.");
+    }
+    const basicEligibility = evaluateRmaEligibility({
+      ticketStatus: ticket.status,
+      ticketCustomerId: ticket.customerId,
+      ticketProjectId: ticket.projectId,
+      selectedDeviceId: ticket.deviceId || 1,
+      selectedDeviceProjectIds: ticket.projectId ? [ticket.projectId] : [],
+      selectedDeviceSerial: ticket.serialNumber || "pending-device-selection",
+    });
+    if (basicEligibility.eligible === false) {
+      throw new RmaDomainError(basicEligibility.disabledReason, "Ticket không còn đủ điều kiện tạo RMA.");
+    }
+    const resource = this.resourceFromTicket(ticket);
+    if (!await this.authorization.evaluate(actor.email, RMA_PERMISSION_ACTION_CODES.create, resource)) {
+      throw new RmaDomainError("RMA_PERMISSION_DENIED", "Bạn không có quyền tạo RMA.");
+    }
+    const project = await this.mdm.getProjectById(ticket.projectId);
+    if (!project || project.customerId !== ticket.customerId) {
+      throw new RmaDomainError("RMA_TICKET_SCOPE_INCOMPLETE", "Ticket chưa đủ thông tin Khách hàng/Dự án.");
+    }
+
+    const safeLimit = Math.min(Math.max(Math.floor(limit), 1), 50);
+    const candidates = await this.mdm.searchProjectDevices(project.id, term, safeLimit);
+    const operatingCandidates = candidates.filter((device) => this.isOperatingDevice(device));
+    const activeCases = this.cases.getActiveByDeviceIds
+      ? await this.cases.getActiveByDeviceIds(operatingCandidates.map((device) => device.id))
+      : (await Promise.all(operatingCandidates.map((device) => this.cases.getActiveByDeviceId(device.id))))
+          .filter((item): item is IRmaCase => Boolean(item));
+    const activeCasesByDeviceId = new Map(activeCases.map((item) => [item.oldDeviceId, item]));
+    const activeVendorIds = new Set((await this.mdm.listVendors())
+      .filter((vendor) => vendor.active)
+      .map((vendor) => vendor.id));
+
+    return candidates.map((device): IRmaCreateDeviceOption => {
+      const common = { device, isTicketDevice: device.id === ticket.deviceId };
+      if (device.projectIds.indexOf(ticket.projectId) < 0) {
+        return { ...common, eligible: false, disabledReason: "DEVICE_PROJECT_MISMATCH" };
+      }
+      if (!this.isOperatingDevice(device)) {
+        return { ...common, eligible: false, disabledReason: "DEVICE_NOT_OPERATING" };
+      }
+      if (!device.serialNumber.trim()) {
+        return { ...common, eligible: false, disabledReason: "DEVICE_SERIAL_MISSING" };
+      }
+      if (!device.vendorId || !activeVendorIds.has(device.vendorId)) {
+        return { ...common, eligible: false, disabledReason: "DEVICE_VENDOR_MISSING" };
+      }
+      const activeCase = activeCasesByDeviceId.get(device.id);
+      if (activeCase) {
+        return {
+          ...common,
+          eligible: false,
+          disabledReason: "ACTIVE_RMA_EXISTS",
+          existingRmaCaseId: activeCase.id,
+        };
+      }
+      return { ...common, eligible: true };
+    });
   }
 
   public async create(command: IRmaCreateCommand): Promise<IRmaCase> {
@@ -233,13 +330,17 @@ export class RmaCaseService {
       return { rmaCase: await this.reconcileCreatedCase(existing, command.actor, true), alreadyCreated: true };
     }
 
-    const device = await this.mdm.getDeviceById(command.oldDeviceId);
-    const project = await this.mdm.getProjectById(ticket.projectId);
+    const resource = this.resourceFromTicket(ticket);
+    await this.assertAllowed(command.actor.email, RMA_PERMISSION_ACTION_CODES.create, resource);
+
+    const [device, project, owner] = await Promise.all([
+      this.mdm.getDeviceById(command.oldDeviceId),
+      this.mdm.getProjectById(ticket.projectId),
+      this.employees.getById(command.ownerId),
+    ]);
     if (!device || !project) {
       throw new RmaDomainError("RMA_DEVICE_PROJECT_MISMATCH", "Không tìm thấy thiết bị hoặc dự án để tạo RMA.");
     }
-    const resource = this.resourceFromTicket(ticket);
-    await this.assertAllowed(command.actor.email, RMA_PERMISSION_ACTION_CODES.create, resource);
     const active = await this.cases.getActiveByDeviceId(device.id);
     const eligibility = evaluateRmaEligibility({
       ticketStatus: ticket.status,
@@ -260,7 +361,6 @@ export class RmaCaseService {
     if (project.customerId !== ticket.customerId || project.id !== ticket.projectId) {
       throw new RmaDomainError("RMA_DEVICE_PROJECT_MISMATCH", "Thiết bị không thuộc đúng dự án của Ticket.");
     }
-    const owner = await this.employees.getById(command.ownerId);
     if (!owner?.active) {
       throw new RmaDomainError("RMA_REQUIRED_FIELD_MISSING", "Người phụ trách RMA không hợp lệ.");
     }
@@ -606,15 +706,27 @@ export class RmaCaseService {
     }
   }
 
+  private sourceFromTicket(ticket: IRmaTicketSnapshot): IRmaPrepareCreateResult["source"] {
+    return {
+      ticketId: ticket.id,
+      ticketCode: ticket.code,
+      customerId: ticket.customerId,
+      customerCode: ticket.customerCode,
+      projectId: ticket.projectId,
+      projectCode: ticket.projectCode,
+    };
+  }
+
   private disabled(
     reason: RmaErrorCode,
     options: Partial<Pick<IRmaPrepareCreateResult,
-      "devices" | "owners" | "vendors" | "ticketDeviceId" | "deviceOptions" | "existingTicketRmas"
+      "source" | "devices" | "owners" | "vendors" | "ticketDeviceId" | "deviceOptions" | "existingTicketRmas"
     >> = {},
   ): IRmaPrepareCreateResult {
     return {
       eligible: false,
       disabledReason: reason,
+      source: options.source,
       devices: options.devices || [],
       ticketDeviceId: options.ticketDeviceId,
       deviceOptions: options.deviceOptions || [],

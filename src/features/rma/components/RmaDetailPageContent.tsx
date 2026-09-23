@@ -192,49 +192,52 @@ export const RmaDetailPageContent: React.FC<IRmaDetailPageContentProps> = ({ rma
               <Icon iconName="Repair" aria-hidden="true" />
               {rmaStatusLabel(item.status)}
             </span>
-            {!isMobile && orderedActions.length > 0 ? (
-              <div className={styles.detailActions} aria-label="Thao tác RMA">
-                {orderedActions.map((action) => {
-                  if (action.key === "cancel" || action.key === "reject") {
+            {!isMobile && orderedActions.length > 0 && (
+              <>
+                <div className={styles.headerDivider} aria-hidden="true" />
+                <div className={styles.detailActions} aria-label="Thao tác RMA">
+                  {orderedActions.map((action) => {
+                    if (action.key === "cancel" || action.key === "reject") {
+                      return (
+                        <DefaultButton
+                          key={action.key}
+                          text={action.label}
+                          iconProps={{ iconName: action.iconName }}
+                          className={styles.dangerActionBtn}
+                          onClick={() => setSelectedAction(action)}
+                          disabled={Boolean(vm.mutationKey || action.disabledReason)}
+                          title={action.disabledReason}
+                        />
+                      );
+                    }
+                    if (action.key === "correct") {
+                      return (
+                        <DefaultButton
+                          key={action.key}
+                          text={action.label}
+                          iconProps={{ iconName: action.iconName }}
+                          className={styles.secondaryActionBtn}
+                          onClick={() => setSelectedAction(action)}
+                          disabled={Boolean(vm.mutationKey || action.disabledReason)}
+                          title={action.disabledReason}
+                        />
+                      );
+                    }
                     return (
-                      <DefaultButton
+                      <PrimaryButton
                         key={action.key}
                         text={action.label}
                         iconProps={{ iconName: action.iconName }}
-                        className={styles.dangerActionBtn}
+                        className={styles.primaryActionBtn}
                         onClick={() => setSelectedAction(action)}
                         disabled={Boolean(vm.mutationKey || action.disabledReason)}
                         title={action.disabledReason}
                       />
                     );
-                  }
-                  if (action.key === "correct") {
-                    return (
-                      <DefaultButton
-                        key={action.key}
-                        text={action.label}
-                        iconProps={{ iconName: action.iconName }}
-                        className={styles.secondaryActionBtn}
-                        onClick={() => setSelectedAction(action)}
-                        disabled={Boolean(vm.mutationKey || action.disabledReason)}
-                        title={action.disabledReason}
-                      />
-                    );
-                  }
-                  return (
-                    <PrimaryButton
-                      key={action.key}
-                      text={action.label}
-                      iconProps={{ iconName: action.iconName }}
-                      className={styles.primaryActionBtn}
-                      onClick={() => setSelectedAction(action)}
-                      disabled={Boolean(vm.mutationKey || action.disabledReason)}
-                      title={action.disabledReason}
-                    />
-                  );
-                })}
-              </div>
-            ) : undefined}
+                  })}
+                </div>
+              </>
+            )}
           </div>
         }
       >
