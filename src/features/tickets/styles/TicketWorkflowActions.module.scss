@@ -1,24 +1,18 @@
 .actions {
-  border-top: 1px solid #edebe9;
   display: flex;
   flex-direction: column;
-  gap: 12px;
-  margin-top: 20px;
-  padding-top: 16px;
-}
-
-.actions h3 {
-  color: #12384c;
-  font-size: 15px;
-  font-weight: 700;
-  margin: 0;
+  gap: 8px;
 }
 
 .buttonGroup {
   align-items: center;
   display: flex;
   flex-wrap: wrap;
-  gap: 10px;
+  gap: 8px;
+}
+
+.extensionHost {
+  display: none;
 }
 .actions fieldset { background: #fff; border: 1px solid #e1dfdd; border-radius: 12px; display: grid; gap: 16px; margin: 0; min-width: 0; padding: 20px; }
 .actions legend { color: #242424; font-size: 17px; font-weight: 700; padding: 0 6px; }

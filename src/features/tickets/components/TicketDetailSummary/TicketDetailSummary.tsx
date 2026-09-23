@@ -88,7 +88,6 @@ interface ISlaMilestoneRow {
 
 export const TicketDetailSummary: React.FC<ITicketDetailSummaryProps> = ({ ticket, actions, onBack }) => {
   const descriptionText = formatSupportText(ticket.description);
-  const summaryText = formatSupportText(ticket.summary);
   const collaboratorEmails = (ticket.participants || [])
     .filter((participant) => participant.isActive && participant.role === "Collaborator")
     .map((participant) => participant.email);
@@ -97,20 +96,25 @@ export const TicketDetailSummary: React.FC<ITicketDetailSummaryProps> = ({ ticke
 
   return (
     <section className={styles.summary} aria-label="Tóm tắt phiếu yêu cầu">
-      {onBack && (
+      {(onBack || actions) && (
         <div className={styles.navigationRow}>
-          <button
-            type="button"
-            className={styles.backButton}
-            onClick={onBack}
-            aria-label="Quay lại danh sách"
-            title="Quay lại danh sách"
-          >
-            <span className={styles.iconBadge}>
-              <Icon aria-hidden="true" iconName="Back" />
-            </span>
-            <span>Quay lại danh sách</span>
-          </button>
+          {onBack ? (
+            <button
+              type="button"
+              className={styles.backButton}
+              onClick={onBack}
+              aria-label="Quay lại danh sách"
+              title="Quay lại danh sách"
+            >
+              <span className={styles.iconBadge}>
+                <Icon aria-hidden="true" iconName="Back" />
+              </span>
+              <span>Quay lại danh sách</span>
+            </button>
+          ) : (
+            <div />
+          )}
+          {actions && <div className={styles.navigationActions}>{actions}</div>}
         </div>
       )}
       <header className={styles.header}>
@@ -122,7 +126,6 @@ export const TicketDetailSummary: React.FC<ITicketDetailSummaryProps> = ({ ticke
             </span>
             <h2 className={styles.ticketNumber}>{ticket.ticketNumber}</h2>
           </div>
-          {summaryText && <p className={styles.subject}>{summaryText}</p>}
         </div>
         <div className={styles.headerActions}>
           <span className={styles.status} data-tone={statusInfo.tone}>
@@ -235,7 +238,6 @@ export const TicketDetailSummary: React.FC<ITicketDetailSummaryProps> = ({ ticke
       )}
 
       <SlaMilestoneSummary ticket={ticket} />
-      {actions}
     </section>
   );
 };

@@ -39,6 +39,14 @@ const renderHeaderStatus = (status: string): string => {
 describe("TicketDetailSummary", () => {
   afterEach(() => jest.restoreAllMocks());
 
+  it("does not render the ticket summary under the ticket number", () => {
+    const renderer = create(
+      <TicketDetailSummary ticket={{ ...createTicket(), summary: "SUMMARY-REMOVED" }} />,
+    );
+
+    expect(JSON.stringify(renderer.toJSON())).not.toContain("SUMMARY-REMOVED");
+  });
+
   it("hiển thị tên và số sê-ri từ snapshot của phiếu", () => {
     const renderer = create(<TicketDetailSummary ticket={{
       ...createTicket(),

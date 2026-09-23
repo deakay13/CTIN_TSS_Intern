@@ -5,6 +5,10 @@ jest.mock("@core/ui/buttons", () => {
   const ReactRenderer = require("react");
   return { ActionButton: (props: any) => ReactRenderer.createElement("button", props, props.label) };
 });
+jest.mock("@fluentui/react/lib/Button", () => {
+  const ReactRenderer = require("react");
+  return { DefaultButton: (props: any) => ReactRenderer.createElement("default-button", props, props.text) };
+});
 jest.mock("@core/ui/fields", () => {
   const ReactRenderer = require("react");
   return {
@@ -38,7 +42,41 @@ const ticket: ITicket = {
   requesterEmail: "requester@ctin.vn",
 };
 
+const getMenuItems = (renderer: any): any[] => {
+  const button = renderer.root.findAllByType("default-button")[0];
+  return button?.props.menuProps.items || [];
+};
+
+const getMenuItem = (renderer: any, key: string): any => getMenuItems(renderer).find((item) => item.key === key);
+
 describe("TicketWorkflowActions", () => {
+  it("keeps secondary operations in the dropdown and places cancel at the bottom", () => {
+    const renderer = create(React.createElement(TicketWorkflowActions, {
+      ticket,
+      availableStatuses: [],
+      capabilities: {
+        canAssign: true,
+        canUpdateResolutionContent: true,
+        canMilestone: true,
+        canCancel: true,
+      },
+      onSubmitAssignment: jest.fn(),
+      onUpdateResolutionContent: jest.fn(),
+      onMilestone: jest.fn(),
+      onCancel: jest.fn(),
+    }));
+    const items = getMenuItems(renderer);
+
+    expect(items.map((item) => item.key)).toEqual([
+      "assign",
+      "resolutionContent",
+      "milestone",
+      "cancel-divider",
+      "cancel",
+    ]);
+    expect(renderer.root.findAllByType("button").some((button) => button.props.label === "Cập nhật phân bổ")).toBe(false);
+  });
+
   it("loads active support teams for assignment through the injected catalog adapter", async () => {
     const activeTeams = [{ value: "12", label: "Network Support Bắc (T001)" }];
     const catalogAdapter = {
@@ -59,9 +97,9 @@ describe("TicketWorkflowActions", () => {
       onSubmitAssignment: jest.fn(),
     }));
 
-    const assignButton = renderer.root.findAllByType("button").find((button) => button.props.iconName === "Contact");
+    const assignAction = getMenuItem(renderer, "assign");
     await act(async () => {
-      assignButton?.props.onClick();
+      assignAction?.onClick();
       await Promise.resolve();
       await Promise.resolve();
     });
@@ -98,11 +136,11 @@ describe("TicketWorkflowActions", () => {
       onTriage: jest.fn(),
     }));
 
-    const triageButton = renderer.root.findAllByType("button").find((button) => button.props.iconName === "Tag");
-    expect(triageButton).toBeDefined();
-    expect(triageButton?.props.label).toBe("Điều chỉnh phân loại");
+    const triageAction = getMenuItem(renderer, "triage");
+    expect(triageAction).toBeDefined();
+    expect(triageAction?.text).toBe("Điều chỉnh phân loại");
     await act(async () => {
-      triageButton?.props.onClick();
+      triageAction?.onClick();
     });
     expect(renderer.root.findAll((node) => String(node.type) === "dropdown-field").length).toBeGreaterThan(0);
   });
@@ -119,6 +157,7 @@ describe("TicketWorkflowActions", () => {
     }));
 
     const statusButton = renderer.root.findAllByType("button").find((button) => button.props.iconName === "Sync");
+    expect(getMenuItem(renderer, "cancel")).toBeDefined();
     await act(async () => statusButton?.props.onClick());
 
     const statusDropdowns = renderer.root.findAll((node) => String(node.type) === "dropdown-field");
@@ -197,7 +236,7 @@ describe("TicketWorkflowActions", () => {
       capabilities: { canCorrectScope: true },
       onCorrectScope,
     }));
-    expect(inScope.root.findAllByType("button").some((button) => button.props.label === "Hiệu chỉnh phạm vi")).toBe(false);
+    expect(getMenuItem(inScope, "correctScope")).toBeUndefined();
 
     const outOfScope = create(React.createElement(TicketWorkflowActions, {
       ticket: { ...ticket, scopeStatus: "OutOfScope", scopeResolutionState: "OutOfScope", version: '"3"' },
@@ -205,7 +244,7 @@ describe("TicketWorkflowActions", () => {
       capabilities: { canCorrectScope: true },
       onCorrectScope,
     }));
-    expect(outOfScope.root.findAllByType("button").some((button) => button.props.label === "Hiệu chỉnh phạm vi")).toBe(true);
+    expect(getMenuItem(outOfScope, "correctScope")).toBeDefined();
   });
 
   it("exposes 'Chỉnh sửa thông tin phiếu' button for unassigned New tickets and hides standalone scope correction", async () => {
@@ -229,16 +268,15 @@ describe("TicketWorkflowActions", () => {
       capabilities: { canCorrectScope: true },
     }));
 
-    const editMetadataButton = renderer.root.findAllByType("button").find((b) => b.props.label === "Chỉnh sửa thông tin phiếu");
-    expect(editMetadataButton).toBeDefined();
+    const editMetadataAction = getMenuItem(renderer, "editMetadata");
+    expect(editMetadataAction).toBeDefined();
 
     // Standalone "Hiệu chỉnh phạm vi" must be hidden at New
-    const correctScopeButton = renderer.root.findAllByType("button").find((b) => b.props.label === "Hiệu chỉnh phạm vi");
-    expect(correctScopeButton).toBeUndefined();
+    expect(getMenuItem(renderer, "correctScope")).toBeUndefined();
 
     // Click to open panel
     await act(async () => {
-      editMetadataButton?.props.onClick();
+      editMetadataAction?.onClick();
       await Promise.resolve();
     });
 
@@ -262,7 +300,7 @@ describe("TicketWorkflowActions", () => {
       onUpdateMetadata,
     }));
 
-    expect(renderer.root.findAllByType("button").some((b) => b.props.label === "Chỉnh sửa thông tin phiếu")).toBe(false);
+    expect(getMenuItem(renderer, "editMetadata")).toBeUndefined();
 
     const triageTicket: ITicket = {
       ...ticket,
@@ -273,7 +311,7 @@ describe("TicketWorkflowActions", () => {
       availableStatuses: [],
       onUpdateMetadata,
     }));
-    expect(triageRenderer.root.findAllByType("button").some((b) => b.props.label === "Chỉnh sửa thông tin phiếu")).toBe(true);
+    expect(getMenuItem(triageRenderer, "editMetadata")).toBeDefined();
 
     const assignedTicket: ITicket = {
       ...ticket,
@@ -285,7 +323,7 @@ describe("TicketWorkflowActions", () => {
       availableStatuses: [],
       onUpdateMetadata,
     }));
-    expect(assignedRenderer.root.findAllByType("button").some((b) => b.props.label === "Chỉnh sửa thông tin phiếu")).toBe(true);
+    expect(getMenuItem(assignedRenderer, "editMetadata")).toBeDefined();
   });
 
   it("renders null and hides 'Thao tác nhanh' when no actions are available and no panel is open", () => {

@@ -34,7 +34,16 @@
 .navigationRow {
   align-items: center;
   display: flex;
-  margin-bottom: 35px;
+  flex-wrap: wrap;
+  gap: 12px;
+  justify-content: space-between;
+  margin-bottom: 24px;
+}
+
+.navigationActions {
+  align-items: center;
+  display: flex;
+  margin-left: auto;
 }
 
 .backButton {
@@ -112,15 +121,6 @@
   font-weight: 700;
   letter-spacing: -0.01em;
   margin: 0;
-}
-
-.subject {
-  color: #334155;
-  font-size: 15px;
-  font-weight: 600;
-  line-height: 1.45;
-  margin: 2px 0 0;
-  word-break: break-word;
 }
 
 .headerActions {
@@ -623,6 +623,18 @@
 }
 
 // Responsive Breakpoints
+@media (min-width: 1025px) {
+  .navigationActions {
+    flex-shrink: 0;
+  }
+}
+
+@media (min-width: 769px) and (max-width: 1024px) {
+  .navigationActions {
+    max-width: calc(100% - 180px);
+  }
+}
+
 @media (max-width: 1024px) {
   .groupGrid,
   .resolutionGrid {
@@ -647,6 +659,17 @@
 
   .headerActions {
     align-self: flex-start;
+  }
+
+  .navigationRow {
+    align-items: stretch;
+    flex-direction: column;
+  }
+
+  .navigationActions {
+    margin-left: 0;
+    max-width: 100%;
+    width: 100%;
   }
 
   .groupGrid,

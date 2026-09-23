@@ -90,7 +90,7 @@ describe("DetailPage & TicketDetailSummary - BackButton in White Card Header", (
     expect(() => renderer.root.findByProps({ "aria-label": "Quay lại danh sách" })).toThrow();
   });
 
-  it("renders standalone TicketDetailSummary with BackButton in headerTopLine", () => {
+  it("renders standalone TicketDetailSummary with BackButton in navigationRow", () => {
     const handleBack = jest.fn();
     const renderer = create(
       <TicketDetailSummary
@@ -107,6 +107,21 @@ describe("DetailPage & TicketDetailSummary - BackButton in White Card Header", (
     });
 
     expect(handleBack).toHaveBeenCalledTimes(1);
+  });
+
+  it("renders workflow actions in the navigation row beside the back button", () => {
+    const renderer = create(
+      <TicketDetailSummary
+        actions={<button data-testid="workflow-actions">Thêm thao tác</button>}
+        onBack={jest.fn()}
+        ticket={ticket}
+      />,
+    );
+
+    const backButton = renderer.root.findByProps({ "aria-label": "Quay lại danh sách" });
+    const actionButton = renderer.root.findByProps({ "data-testid": "workflow-actions" });
+
+    expect(actionButton.parent?.parent).toBe(backButton.parent);
   });
 });
 
