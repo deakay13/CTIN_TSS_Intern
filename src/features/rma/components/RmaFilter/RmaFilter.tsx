@@ -22,6 +22,9 @@ export interface IRmaFilterProps {
   readonly outcomeOptions: IDropdownOption[];
   readonly advancedFilterCount: number;
   readonly onOpenAdvancedFilter: () => void;
+  readonly selectedCount?: number;
+  readonly bulkSubmitDisabled?: boolean;
+  readonly onBulkSubmit?: () => void;
   readonly hasActiveFilters: boolean;
   readonly onResetFilters: () => void;
   readonly totalItems: number;
@@ -40,6 +43,9 @@ export const RmaFilter: React.FC<IRmaFilterProps> = ({
   outcomeOptions,
   advancedFilterCount,
   onOpenAdvancedFilter,
+  selectedCount = 0,
+  bulkSubmitDisabled = true,
+  onBulkSubmit,
   hasActiveFilters,
   onResetFilters,
   totalItems,
@@ -82,6 +88,17 @@ export const RmaFilter: React.FC<IRmaFilterProps> = ({
           {/* Advanced filter action button (hidden on mobile; handled via floating action button) */}
           {!isMobile && (
             <div className={styles.actionCol}>
+              <button
+                type="button"
+                className={styles.bulkSubmitBtn}
+                disabled={bulkSubmitDisabled}
+                onClick={onBulkSubmit}
+                aria-label={selectedCount > 0 ? `Gửi hãng ${selectedCount} hồ sơ RMA đã chọn` : "Gửi hãng các hồ sơ RMA đã chọn"}
+                title={selectedCount > 0 ? `Gửi hãng ${selectedCount} hồ sơ đã chọn` : "Chọn hồ sơ ở trạng thái Đang tạo và đã có SR hoặc RMA hãng"}
+              >
+                <Icon iconName="Send" />
+                <span>Gửi hãng{selectedCount > 0 ? ` (${selectedCount})` : ""}</span>
+              </button>
               <button
                 type="button"
                 className={`${styles.advancedFilterBtn} ${advancedFilterCount > 0 ? styles.hasFilter : ""}`}

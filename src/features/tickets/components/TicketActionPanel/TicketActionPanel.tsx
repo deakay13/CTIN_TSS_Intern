@@ -61,7 +61,8 @@ const ASSIGNMENT_SUCCESS_CLOSE_DELAY_MS = 1500;
 const EMPTY_TEAM_MEMBERS: readonly ITeamMemberWorkload[] = [];
 
 export type TicketActionType = "menu" | "triage" | "assign" | "status" | "resolve" | "resolutionContent" | "correctScope" | "editMetadata" | "close" | "approve" | "reject" | "reopen" | "cancel" | "escalate" | "worklog" | "milestone";
-export interface ITicketAssignmentSubmissionResult { readonly warning?: string; }
+export interface ITicketMutationResult { readonly warning?: string; readonly version?: string; }
+export interface ITicketAssignmentSubmissionResult extends ITicketMutationResult {}
 
 export interface ITicketActionPanelProps {
   isOpen: boolean;
@@ -110,7 +111,7 @@ export interface ITicketActionPanelProps {
   onEscalate?(ticketId: number | string, reason: string, expectedVersion?: string, formResponseId?: number): Promise<void> | void;
   onWorklog?(ticketId: number | string, input: ITicketWorklogInput, expectedVersion?: string): Promise<string | void> | string | void;
   onMilestone?(ticketId: number | string, milestone: TicketManualMilestone, expectedVersion?: string): Promise<void> | void;
-  onCorrectScope?(ticketId: number | string, values: ITicketScopeCorrectionValues, expectedVersion?: string): Promise<void> | void;
+  onCorrectScope?(ticketId: number | string, values: ITicketScopeCorrectionValues, expectedVersion?: string): Promise<ITicketMutationResult | void> | ITicketMutationResult | void;
   onUpdateMetadata?(ticketId: number | string, values: IUpdateTicketMetadataValues, expectedVersion?: string): Promise<void> | void;
   closureFormGateway?: ITicketWorkflowFormGateway;
 }
@@ -168,7 +169,33 @@ export const TicketActionPanel: React.FC<ITicketActionPanelProps> = ({
   const [isStatusSubmitting, setIsStatusSubmitting] = React.useState(false);
   const [triageRoutingContext, setTriageRoutingContext] = React.useState<Pick<ITicketRoutingContext, "severity" | "slaKey">>();
   const statusSubmissionRef = React.useRef(false);
-  const effectiveCapabilities = capabilities || ticket?.workflowCapabilities;
+  const [isCombinedSubmitting, setIsCombinedSubmitting] = React.useState(false);
+  const [isCombinedScopeReady, setIsCombinedScopeReady] = React.useState(false);
+  const [isCombinedAssignmentReady, setIsCombinedAssignmentReady] = React.useState(false);
+  const combinedScopeValuesRef = React.useRef<ITicketScopeCorrectionValues>();
+  const combinedAssignmentValuesRef = React.useRef<IAssignmentFormValues>();
+  const combinedScopeVersionRef = React.useRef<string>();
+  const combinedScopeSavedRef = React.useRef(false);
+  const combinedSubmittingRef = React.useRef(false);
+  const handleCombinedScopeChange = React.useCallback((values: ITicketScopeCorrectionValues, isReady: boolean): void => {
+    combinedScopeValuesRef.current = values;
+    setIsCombinedScopeReady(isReady);
+  }, []);
+  const handleCombinedAssignmentChange = React.useCallback((values: IAssignmentFormValues, isReady: boolean): void => {
+    combinedAssignmentValuesRef.current = values;
+    setIsCombinedAssignmentReady(isReady);
+  }, []);
+  const resetCombinedState = React.useCallback((): void => {
+    setIsCombinedSubmitting(false);
+    setIsCombinedScopeReady(false);
+    setIsCombinedAssignmentReady(false);
+    combinedScopeValuesRef.current = undefined;
+    combinedAssignmentValuesRef.current = undefined;
+    combinedScopeVersionRef.current = undefined;
+    combinedScopeSavedRef.current = false;
+    combinedSubmittingRef.current = false;
+  }, []);
+  const effectiveCapabilities = ticket?.workflowCapabilities || capabilities;
   const isOutOfScope = Boolean(ticket && (ticket.scopeResolutionState === "OutOfScope" || ticket.scopeStatus === "OutOfScope"));
   const hasCapability = React.useCallback(
     (action: TicketActionType): boolean => hasTicketActionCapability(action, ticket, effectiveCapabilities),
@@ -260,7 +287,12 @@ export const TicketActionPanel: React.FC<ITicketActionPanelProps> = ({
     setIsStatusSubmitting(false);
     setTriageRoutingContext(undefined);
     statusSubmissionRef.current = false;
-  }, [initialAction, isOpen, ticket?.id]);
+    resetCombinedState();
+  }, [initialAction, isOpen, resetCombinedState, ticket?.id]);
+
+  React.useEffect(() => {
+    resetCombinedState();
+  }, [activeAction, resetCombinedState]);
 
   React.useEffect(() => {
     if (activeAction !== "menu" && !hasCapability(activeAction)) setActiveAction("menu");
@@ -307,6 +339,14 @@ export const TicketActionPanel: React.FC<ITicketActionPanelProps> = ({
     canResolve: effectiveCanResolve, canClose: effectiveCanClose, canWorklog: effectiveCanWorklog,
     canUpdateResolutionContent: effectiveCanUpdateResolutionContent, canMilestone: effectiveCanMilestone } = availability;
   const allows = (capability: string): boolean => effectiveCapabilities?.[capability] === true;
+  const canCombineAssignmentAndScope = Boolean(
+    effectiveCanAssign
+    && ticket.status !== "New"
+    && isOutOfScope
+    && Boolean(onCorrectScope)
+    && allows("canCorrectScope"),
+  );
+  const isCombinedUpdateInformation = activeAction === "assign" && canCombineAssignmentAndScope;
   const hasPrimaryAssignee = Boolean(ticket.assigneeEmail?.trim());
   const hasAssignedTeam = Boolean(ticket.assignedTeamId);
   const statusAction = getTicketStatusAction(
@@ -314,8 +354,9 @@ export const TicketActionPanel: React.FC<ITicketActionPanelProps> = ({
     effectiveCapabilities,
     Boolean(onChangeStatus || onStatusChange),
   );
-  const panelTitle =
-    activeAction === "triage" || activeAction === "assign"
+  const panelTitle = isCombinedUpdateInformation
+    ? `Cập nhật thông tin ${ticket.ticketNumber || `#${ticket.id}`}`
+    : activeAction === "triage" || activeAction === "assign"
       ? `Phân loại & Phân bổ nhân sự ${ticket.ticketNumber || `#${ticket.id}`}`
       : `Thao tác Ticket ${ticket.ticketNumber || `#${ticket.id}`}`;
 
@@ -367,6 +408,54 @@ export const TicketActionPanel: React.FC<ITicketActionPanelProps> = ({
     } catch (err) {
       setError(toTicketUserMessage(err, "Không thể phân bổ nhân sự."));
       throw err;
+    }
+  };
+
+  const handleCombinedUpdate = async (): Promise<void> => {
+    if (combinedSubmittingRef.current) return;
+    const scopeValues = combinedScopeValuesRef.current;
+    const assignmentValues = combinedAssignmentValuesRef.current;
+    if (!scopeValues || !isCombinedScopeReady || !assignmentValues || !isCombinedAssignmentReady) {
+      setError("Vui lòng hoàn tất các trường bắt buộc trước khi cập nhật.");
+      return;
+    }
+    if (!onCorrectScope || (!onSubmitAssignment && !onAssign)) return;
+
+    combinedSubmittingRef.current = true;
+    setIsCombinedSubmitting(true);
+    setError(undefined);
+    setWarningMessage(undefined);
+    try {
+      let assignmentVersion = combinedScopeVersionRef.current;
+      if (!combinedScopeSavedRef.current) {
+        const scopeResult = await onCorrectScope(ticket.id, scopeValues, ticket.version);
+        assignmentVersion = scopeResult && scopeResult.version;
+        if (!assignmentVersion) {
+          throw new Error("Không nhận được phiên bản Ticket mới sau khi cập nhật phạm vi.");
+        }
+        combinedScopeVersionRef.current = assignmentVersion;
+        combinedScopeSavedRef.current = true;
+      }
+
+      let warning: string | undefined;
+      if (onSubmitAssignment) {
+        const result = await onSubmitAssignment(ticket.id, assignmentValues, assignmentVersion);
+        warning = typeof result === "string"
+          ? result
+          : result && typeof result === "object"
+            ? result.warning
+            : undefined;
+      } else if (onAssign) {
+        await onAssign(ticket.id, String(assignmentValues.primaryAssigneeId));
+      }
+      setSuccessMessage("Đã cập nhật thông tin Ticket thành công.");
+      setWarningMessage(warning);
+      setCloseAfterSuccess(true);
+    } catch (err) {
+      setError(toTicketUserMessage(err, "Không thể cập nhật thông tin Ticket."));
+    } finally {
+      combinedSubmittingRef.current = false;
+      setIsCombinedSubmitting(false);
     }
   };
 
@@ -482,7 +571,7 @@ export const TicketActionPanel: React.FC<ITicketActionPanelProps> = ({
       {warningMessage && <InlineAlert type="warning" message={warningMessage} />}
 
       {/* Stepper điều hướng Phân loại → Phân bổ nhân sự */}
-      {(activeAction === "triage" || activeAction === "assign") && (
+      {(activeAction === "triage" || (activeAction === "assign" && !isCombinedUpdateInformation)) && (
         <TicketStepperHeader
           currentStep={currentWizardStep}
           canNavigateToStep1={effectiveCanTriage}
@@ -501,6 +590,7 @@ export const TicketActionPanel: React.FC<ITicketActionPanelProps> = ({
           isAssigned={isAssigned}
           canTriage={effectiveCanTriage}
           canAssign={effectiveCanAssign}
+          canCombineAssignmentAndScope={canCombineAssignmentAndScope}
           statusAction={statusAction}
           isStatusSubmitting={isStatusSubmitting}
           canResolve={effectiveCanResolve}
@@ -516,6 +606,7 @@ export const TicketActionPanel: React.FC<ITicketActionPanelProps> = ({
           canCorrectScope={Boolean(onCorrectScope) && allows("canCorrectScope")}
           canEditMetadata={Boolean(onUpdateMetadata) && (ticket.status === "New" || (ticket.status as string) === "Triage" || ticket.status === "Triaged" || ticket.status === "Assigned")}
           onSelectAction={(action) => {
+            resetCombinedState();
             if (action === "triage") setCurrentWizardStep(1);
             if (action === "assign") setCurrentWizardStep(2);
             setActiveAction(action);
@@ -532,6 +623,7 @@ export const TicketActionPanel: React.FC<ITicketActionPanelProps> = ({
           catalogAdapter={catalogAdapter}
           onClose={onClose}
           onContinueToAssign={() => {
+            resetCombinedState();
             setCurrentWizardStep(2);
             setActiveAction("assign");
           }}
@@ -554,23 +646,57 @@ export const TicketActionPanel: React.FC<ITicketActionPanelProps> = ({
 
       {/* Bước 2: Phân bổ nhân sự */}
       {isOpen && activeAction === "assign" && !catalog.isLoading && !catalog.error && (
-        <TicketAssignmentStep
-          key={assignmentLoadKey}
-          canBackToTriage={effectiveCanTriage}
-          onInitialLoadComplete={handleInitialAssignmentLoad}
-          availableTeams={effectiveAvailableTeams}
-          catalogAdapter={catalogAdapter}
-          routingAdapter={routingAdapter}
-          routingContext={assignmentRoutingContext}
-          isRoutingContextReady={isRoutingContextReady}
-          onBackToTriage={() => {
-            setCurrentWizardStep(1);
-            setActiveAction("triage");
-          }}
-          onSubmitAssignment={handleAssignmentSubmit}
-          teamMembers={effectiveTeamMembers}
-          ticket={ticket}
-        />
+        <>
+          {isCombinedUpdateInformation && onCorrectScope && (
+            <TicketScopeCorrectionForm
+              catalogAdapter={catalogAdapter}
+              embedded
+              onBack={handleBack}
+              onError={setError}
+              onSubmit={async (values, expectedVersion) => {
+                await onCorrectScope(ticket.id, values, expectedVersion);
+              }}
+              onValuesChange={handleCombinedScopeChange}
+              onSuccess={() => undefined}
+              ticket={ticket}
+            />
+          )}
+          <TicketAssignmentStep
+            key={assignmentLoadKey}
+            canBackToTriage={isCombinedUpdateInformation ? false : effectiveCanTriage}
+            embedded={isCombinedUpdateInformation}
+            onInitialLoadComplete={handleInitialAssignmentLoad}
+            availableTeams={effectiveAvailableTeams}
+            catalogAdapter={catalogAdapter}
+            routingAdapter={routingAdapter}
+            routingContext={assignmentRoutingContext}
+            isRoutingContextReady={isRoutingContextReady}
+            onBackToTriage={() => {
+              setCurrentWizardStep(1);
+              setActiveAction("triage");
+            }}
+            onAssignmentChange={isCombinedUpdateInformation ? handleCombinedAssignmentChange : undefined}
+            onSubmitAssignment={handleAssignmentSubmit}
+            teamMembers={effectiveTeamMembers}
+            ticket={ticket}
+          />
+          {isCombinedUpdateInformation && (
+            <div className={`${styles.stickyFooter} ${styles.assignmentFooter}`}>
+              <div className={styles.assignmentFooterContent}>
+                <div className={styles.assignmentFooterActions}>
+                  <ActionButton
+                    disabled={!isCombinedScopeReady || !isCombinedAssignmentReady || isCombinedSubmitting}
+                    iconName="Save"
+                    label={isCombinedSubmitting ? "Đang cập nhật..." : "Cập nhật thông tin"}
+                    loading={isCombinedSubmitting}
+                    onClick={() => void handleCombinedUpdate()}
+                    variant="full"
+                  />
+                </div>
+              </div>
+            </div>
+          )}
+        </>
       )}
 
 
@@ -613,7 +739,9 @@ export const TicketActionPanel: React.FC<ITicketActionPanelProps> = ({
           catalogAdapter={catalogAdapter}
           onBack={handleBack}
           onError={setError}
-          onSubmit={(values, expectedVersion) => onCorrectScope(ticket.id, values, expectedVersion)}
+          onSubmit={async (values, expectedVersion) => {
+            await onCorrectScope(ticket.id, values, expectedVersion);
+          }}
           onSuccess={(message) => { setSuccessMessage(message); onClose(); }}
           ticket={ticket}
         />

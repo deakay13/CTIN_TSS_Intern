@@ -52,6 +52,29 @@
   margin-left: auto;
   display: flex;
   align-items: center;
+  gap: 8px;
+}
+
+.bulkSubmitBtn {
+  height: 42px;
+  min-height: 42px;
+  padding: 0 16px;
+  border: 1px solid #0078d4;
+  border-radius: 8px;
+  background: #0078d4;
+  color: #fff;
+  font-size: 13.5px;
+  font-weight: 600;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  cursor: pointer;
+  white-space: nowrap;
+
+  &:hover:not(:disabled) { background: #106ebe; border-color: #106ebe; }
+  &:focus-visible { outline: 2px solid #005a9e; outline-offset: 2px; }
+  &:disabled { background: #f3f2f1; border-color: #d2d0ce; color: #a19f9d; cursor: not-allowed; }
 }
 
 .advancedFilterBtn {
@@ -257,7 +280,8 @@
     margin-left: 0;
   }
 
-  .advancedFilterBtn {
+  .advancedFilterBtn,
+  .bulkSubmitBtn {
     width: 100%;
     height: 38px;
     min-height: 38px;
@@ -316,7 +340,8 @@
     margin-left: 0;
   }
 
-  .advancedFilterBtn {
+  .advancedFilterBtn,
+  .bulkSubmitBtn {
     width: 100%;
     justify-content: center;
   }
@@ -343,7 +368,8 @@
     margin-left: 0;
   }
 
-  .advancedFilterBtn {
+  .advancedFilterBtn,
+  .bulkSubmitBtn {
     width: 100%;
     justify-content: center;
   }

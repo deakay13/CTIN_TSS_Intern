@@ -302,7 +302,7 @@ describe("SharePointAuthorizedTicketQueryGateway", () => {
 
     const first = await gateway.getReadableQueueCounts(actor);
     const second = await gateway.getReadableQueueCounts(actor);
-    expect(first).toEqual(expect.objectContaining({ all: 3, teamQueue: 2, myTickets: 2, slaRisk: 2, atRisk: 1, breached: 1 }));
+    expect(first).toEqual(expect.objectContaining({ all: 3, teamQueue: 2, myTickets: 2, slaRisk: 2, waiting: 0, resolved: 0, cancelled: 0, closed: 1, atRisk: 1, breached: 1 }));
     expect(second).toEqual(first);
     expect(getItems).toHaveBeenCalledTimes(1);
     expect(getAllItems).toHaveBeenCalledTimes(1);

@@ -3,8 +3,6 @@ import type { WebPartContext } from "@microsoft/sp-webpart-base";
 import {
   ENV_TSS_TARGET_SITE_URL,
   ENV_TSS_TICKETS_LIST_TITLE,
-  ENV_TSS_PROJECTS_LIST_TITLE,
-  ENV_TSS_CUSTOMERS_LIST_TITLE,
 } from "@config/EnvConfig";
 import ListRepository from "@core/repositories/ListRepository";
 import { fetchWithRetryAndTimeout } from "@core/helper/httpHelper";
@@ -29,16 +27,13 @@ type ISlaTicketListItem = Record<
   string | number | ILookupValue | undefined
 >;
 
-type RegionLookupResult = { region?: string; failed?: boolean };
-type RegionLookupCache = Map<string, Promise<RegionLookupResult>>;
-
 export interface ISlaTicketRecord {
   id: number;
   ticketCode: string;
   projectId: number;
   projectCode?: string;
   projectName?: string;
-  /** Region of the ticket's project/customer, independent of its assigned team. */
+  /** Persisted AssigneeRegion on the ticket. */
   region?: string;
   severity: TicketSeverity;
   status: string;
@@ -84,6 +79,7 @@ const FIELDS = {
   scopeResolutionState: "ScopeResolutionState",
   project: "ProjectId",
   customer: "CustomerId",
+  assigneeRegion: "AssigneeRegion",
   severity: "SeverityId",
   status: "Status",
   assignedTeam: "AssignedTeamId",
@@ -137,15 +133,9 @@ implements ISlaTicketReader {
       });
     const items = result.items;
     const mapped: ISlaTicketRecord[] = [];
-    const regionCache: RegionLookupCache = new Map();
-    // Batch the page's catalog reads instead of issuing one request per ticket.
-    await Promise.all([
-      this.primeRegionCache(ENV_TSS_PROJECTS_LIST_TITLE, items.map((item) => this.optionalLookup(item, FIELDS.project)?.Id), regionCache),
-      this.primeRegionCache(ENV_TSS_CUSTOMERS_LIST_TITLE, items.map((item) => this.optionalLookup(item, FIELDS.customer)?.Id), regionCache),
-    ]);
     for (const item of items) {
       try {
-        const mappedTicket = await this.map(item, regionCache);
+        const mappedTicket = await this.map(item);
         if (mappedTicket) mapped.push(mappedTicket);
       } catch (caught) {
         // A legacy/orphaned lookup must not hide every valid Ticket SLA row.
@@ -219,7 +209,6 @@ implements ISlaTicketReader {
 
   private async map(
     item: ISlaTicketListItem,
-    regionCache: RegionLookupCache = new Map(),
   ): Promise<ISlaTicketRecord | undefined> {
     // Out-of-scope Tickets intentionally do not carry Customer/Project/Device
     // lookups.  They still have a valid global SLA and must be readable by the
@@ -250,7 +239,7 @@ implements ISlaTicketReader {
       // TSS_Tickets.ProjectId points to TSS_Projects.ProjectCode; the lookup
       // does not expose ProjectName in the live SharePoint schema.
       projectName: project?.ProjectName || project?.ProjectCode,
-      region: await this.ticketRegion(item, project?.Id, regionCache),
+      region: this.optionalText(item[FIELDS.assigneeRegion]),
       severity: severityLevel,
       status: this.requiredString(item, FIELDS.status),
       assignedTeamId: assignedTeam?.Id,
@@ -275,6 +264,7 @@ implements ISlaTicketReader {
       `${FIELDS.project}/Id`,
       `${FIELDS.customer}/Id`,
       `${FIELDS.project}/ProjectCode`,
+      FIELDS.assigneeRegion,
       `${FIELDS.severity}/Id`,
       `${FIELDS.severity}/SeverityCode`,
       `${FIELDS.severity}/Level`,
@@ -294,77 +284,6 @@ implements ISlaTicketReader {
       FIELDS.closed,
       FIELDS.created,
     ];
-  }
-
-  private async ticketRegion(
-    item: ISlaTicketListItem,
-    projectId: number | undefined,
-    cache: RegionLookupCache,
-  ): Promise<string | undefined> {
-    // Current ticket snapshots contain id/code/name only. Use the ticket's
-    // actual catalog records for legacy snapshots, never the assigned team.
-    try {
-      const projectRegion = this.snapshotRegion(item[FIELDS.projectSnapshot])
-        || await this.catalogRegion(ENV_TSS_PROJECTS_LIST_TITLE, projectId, cache);
-      if (projectRegion) return projectRegion;
-      return this.snapshotRegion(item[FIELDS.customerSnapshot])
-        || await this.catalogRegion(ENV_TSS_CUSTOMERS_LIST_TITLE, this.optionalLookup(item, FIELDS.customer)?.Id, cache);
-    } catch {
-      // An unavailable project is not proof it has no region. Do not fall
-      // through to a broader customer scope when the project read failed.
-      return undefined;
-    }
-  }
-
-  private async catalogRegion(
-    listTitle: string,
-    id: number | undefined,
-    cache: RegionLookupCache,
-  ): Promise<string | undefined> {
-    if (!listTitle || !id || !Number.isInteger(id) || id < 1) return undefined;
-    const key = `${listTitle}:${id}`;
-    if (!cache.has(key)) {
-      cache.set(key, this.getItemById<Record<string, unknown>>(listTitle, id, { select: ["Id", "Region"] })
-        .then((row): RegionLookupResult => row
-          ? { region: typeof row.Region === "string" ? row.Region.trim() || undefined : undefined }
-          : { failed: true })
-        .catch((): RegionLookupResult => ({ failed: true })));
-    }
-    const result = await cache.get(key)!;
-    if (result.failed) throw new Error('Cannot verify ticket region.');
-    return result.region;
-  }
-
-  private async primeRegionCache(listTitle: string, rawIds: readonly (number | undefined)[], cache: RegionLookupCache): Promise<void> {
-    const ids = Array.from(new Set(rawIds.filter((id): id is number => Boolean(id && Number.isInteger(id) && id > 0))));
-    if (!listTitle || ids.length === 0) return;
-    // Also bound continuation pages supplied by callers, not only our default page size.
-    for (let offset = 0; offset < ids.length; offset += 100) {
-      const batch = ids.slice(offset, offset + 100);
-      try {
-        const rows = await this.getAllItems<Record<string, unknown>>(listTitle, {
-          select: ['Id', 'Region'], filter: batch.map((id) => `Id eq ${id}`).join(' or '), top: 100,
-        });
-        batch.forEach((id) => {
-          const row = rows.find((candidate) => candidate.Id === id);
-          cache.set(`${listTitle}:${id}`, Promise.resolve(row
-            ? { region: typeof row.Region === 'string' ? row.Region.trim() || undefined : undefined }
-            : { failed: true }));
-        });
-      } catch {
-        batch.forEach((id) => cache.set(`${listTitle}:${id}`, Promise.resolve({ failed: true })));
-      }
-    }
-  }
-
-  private snapshotRegion(value: ISlaTicketListItem[string]): string | undefined {
-    if (typeof value !== "string" || !value.trim()) return undefined;
-    try {
-      const parsed = this.parseJsonNote(value) as { region?: unknown } | null;
-      return parsed && typeof parsed.region === "string" ? parsed.region.trim() || undefined : undefined;
-    } catch {
-      return undefined;
-    }
   }
 
   /** Malformed SLA snapshots do not hide otherwise valid ticket rows. */
@@ -488,6 +407,10 @@ implements ISlaTicketReader {
       throw new Error(`Ticket field '${field}' is required.`);
     }
     return value;
+  }
+
+  private optionalText(value: unknown): string | undefined {
+    return typeof value === "string" && value.trim() ? value.trim() : undefined;
   }
 
   private date(value: ISlaTicketListItem[string], field: string): Date {

@@ -34,7 +34,7 @@ import {
   expandBusinessCalendarDateRange,
 } from "@features/supportSla/policies/BusinessCalendarDateRangePolicy";
 
-interface ILookup { Id?: number; }
+interface ILookup { Id?: number; Level?: unknown; }
 interface ISlaMappingRow {
   Id: number;
   ProjectId?: ILookup;
@@ -105,6 +105,7 @@ interface ITicketCreatedRow { Id: number; Created?: unknown; }
 
 export interface ITicketSlaConfigurationPreview {
   readonly severityId?: number;
+  readonly severityLevel?: string;
   readonly state?: "OnTrack" | "NotConfigured";
   readonly policyCode?: string;
   readonly policyRevisionLabel?: string;
@@ -184,7 +185,7 @@ export class SharePointTicketSlaGateway extends ListRepository implements ITicke
    * Resolves the published Out-of-scope definition by SlaCode. No Project
    * lookup or synthetic Project id is involved in this path.
    */
-  public async resolveOutOfScope(input: { slaCode: string; occurredAt?: Date }): Promise<{ severityId: number; snapshot: ITicketSlaSnapshot }> {
+  public async resolveOutOfScope(input: { slaCode: string; occurredAt?: Date }): Promise<{ severityId: number; severityLevel?: string; snapshot: ITicketSlaSnapshot }> {
     const slaCode = this.requiredText(input.slaCode, "SlaCode");
     const occurredAt = input.occurredAt || new Date();
     const definitionList = this.requiredList(ENV_TSS_SLA_DEFINITIONS_LIST_TITLE, "TSS_SLA_DEFINITIONS_LIST_TITLE");
@@ -203,6 +204,7 @@ export class SharePointTicketSlaGateway extends ListRepository implements ITicke
     this.validateDefinitionMetadata(definition);
     const severityId = this.lookupId(definition.SeverityId, definition.SeverityIdId);
     if (!severityId) throw new Error(`SLA '${slaCode}' chưa cấu hình mức độ nghiêm trọng.`);
+    const severityLevel = this.optionalText(definition.SeverityId?.Level);
     const calendarId = this.requiredLookupId(definition.CalendarId, definition.CalendarIdId, "SLADefinition.CalendarId");
     const calendar = await this.getCalendar(calendarId);
     const onsiteMinutes = this.resolveDurationMinutes(definition.OnsiteHours, definition.OnsiteMinutes, 60);
@@ -211,6 +213,7 @@ export class SharePointTicketSlaGateway extends ListRepository implements ITicke
     const policyRevisionLabel = this.definitionRevisionLabel(definition);
     return {
       severityId,
+      ...(severityLevel ? { severityLevel } : {}),
       snapshot: {
         policyCode: this.requiredText(definition.SlaCode, "SLADefinition.SlaCode"),
         policyRevisionLabel,
@@ -315,6 +318,7 @@ export class SharePointTicketSlaGateway extends ListRepository implements ITicke
 
     return {
       severityId: this.lookupId(definition.SeverityId, definition.SeverityIdId),
+      severityLevel: this.optionalText(definition.SeverityId?.Level),
       policyCode: this.requiredText(definition.SlaCode, "SLADefinition.SlaCode"),
       policyRevisionLabel: this.definitionRevisionLabel(definition),
       policyVersion: this.compatibilityVersion(
@@ -868,6 +872,7 @@ export class SharePointTicketSlaGateway extends ListRepository implements ITicke
     return [
       "Id",
       "SeverityId/Id",
+      "SeverityId/Level",
       "SlaCode",
       "OData__UIVersionString",
       "Status",
@@ -1009,6 +1014,11 @@ export class SharePointTicketSlaGateway extends ListRepository implements ITicke
 
   private requiredText(value: unknown, field: string): string {
     if (typeof value !== "string" || !value.trim()) throw new Error(`${field} is missing.`);
+    return value.trim();
+  }
+
+  private optionalText(value: unknown): string | undefined {
+    if (typeof value !== "string" || !value.trim()) return undefined;
     return value.trim();
   }
 }

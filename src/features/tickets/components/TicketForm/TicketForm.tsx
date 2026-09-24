@@ -8,6 +8,11 @@ import type { TicketRoutingAdapter } from "../../adapters/TicketRoutingAdapter";
 import type { ITicketRoutingContext } from "../../contracts/ITicketDependencyGateways";
 import type { ITicketChannelOption } from "../../contracts/ITicketDependencyGateways";
 import { TicketAttachmentField } from "./TicketAttachmentField";
+import { TicketAssignmentStep } from "../TicketActionPanel/TicketAssignmentStep";
+import type { IAssignmentFormValues } from "../../viewmodels/useTicketAssignmentVM";
+import type { IAssignmentRecommendationSummary } from "../../viewmodels/useTicketAssignmentSelectionVM";
+import { buildTicketRoutingContext, resolveTicketRoutingRegion } from "../../services/policies/TicketRoutingContextPolicy";
+import type { ITicket } from "../../models/ITicket";
 import {
   TicketClassificationFields,
   type ITicketPriorityOption,
@@ -28,7 +33,6 @@ import { TicketSystemResolutionCard } from "./TicketSystemResolutionCard";
 import { useTicketFormVM, type ITicketFormValues } from "../../viewmodels/useTicketFormVM";
 import { useTicketFormCatalog } from "../../viewmodels/useTicketFormCatalog";
 import { toTicketUserMessage } from "../../viewmodels/ticketUserMessage";
-import { OUT_OF_SCOPE_SEVERITY_LABEL } from "../../ticketSeverityPresentation";
 import { TICKET_TYPE_KEYS, ticketTypeAllowsMissingSerial } from "@features/supportCore";
 import styles from "../../styles/TicketForm.module.scss";
 
@@ -58,6 +62,8 @@ const TICKET_FORM_ERROR_LABELS: Readonly<Record<string, string>> = {
   priority: "Mức ưu tiên",
   ticketType: "Loại phiếu",
   overrideReason: "Lý do ngoại lệ",
+  assignedTeamId: "Nhóm phụ trách",
+  primaryAssigneeId: "Người xử lý chính",
 };
 
 export interface ITicketFormProps {
@@ -112,6 +118,7 @@ export const TicketForm: React.FC<ITicketFormProps> = ({
     channelOptions,
     activeCustomerId,
     activeProjectId,
+    includeTeamMembers: true,
   });
 
   const resolveSlaConfiguration = React.useCallback(
@@ -159,6 +166,7 @@ export const TicketForm: React.FC<ITicketFormProps> = ({
     },
     onSubmit,
     onCancel,
+    requireAssignment: Boolean(catalogAdapter?.loadSupportTeams && catalogAdapter.loadTeamMembers),
   });
 
   const isSubmitting = externalIsSubmitting || vm.isSubmitting;
@@ -168,6 +176,16 @@ export const TicketForm: React.FC<ITicketFormProps> = ({
   const isWaitingOnSla = vm.resolution.isResolvingSla;
   const isSubmitDisabled = isFormBusy || isWaitingOnSla;
   const isOutOfScope = vm.values.scopeResolutionState === "OutOfScope" || vm.values.scopeStatus === "OutOfScope";
+  const resolvedOutOfScopeSeverity = catalog.severities.find((severity) => severity.id === vm.values.severityId);
+  const resolvedOutOfScopeSeverityLevel = resolvedOutOfScopeSeverity?.label
+    && resolvedOutOfScopeSeverity.label !== resolvedOutOfScopeSeverity.code
+    ? resolvedOutOfScopeSeverity.label
+    : undefined;
+  const severityDisplayOverride = isOutOfScope
+    ? vm.resolution.severityLevel
+      || resolvedOutOfScopeSeverityLevel
+      || (isWaitingOnSla ? "Đang xác định mức độ nghiêm trọng..." : "Chưa xác định")
+    : undefined;
   const validationSummary = Object.entries(vm.errors)
     .filter(([, message]) => Boolean(message))
     .map(([field, message]) => `${TICKET_FORM_ERROR_LABELS[field] || field}: ${message}`)
@@ -261,6 +279,61 @@ export const TicketForm: React.FC<ITicketFormProps> = ({
     channelId: vm.values.channelId,
   };
   const serialRequired = vm.values.ticketType === TICKET_TYPE_KEYS.incident;
+  const assignmentCustomer = catalog.customers.find((customer) => customer.id === vm.values.customerId);
+  const assignmentProject = catalog.projects.find((project) => project.id === (vm.values.supportProjectId ?? vm.values.projectId));
+  const assignmentSeverity = catalog.severities.find((severity) => severity.id === vm.values.severityId);
+  const assignmentRegion = resolveTicketRoutingRegion(assignmentProject?.region, assignmentCustomer?.region);
+  const assignmentTicket: ITicket = {
+    id: 0,
+    ticketNumber: "Phiếu mới",
+    source: vm.values.source as ITicket["source"],
+    status: "Triaged",
+    summary: vm.values.summary,
+    description: vm.values.description,
+    requesterEmail: vm.values.requesterEmail,
+    requesterName: vm.values.requesterName,
+    customerId: vm.values.customerId,
+    supportProjectId: vm.values.supportProjectId ?? vm.values.projectId,
+    severityId: vm.values.severityId,
+    severityCode: assignmentSeverity?.code,
+    priority: vm.values.priority,
+    ticketType: vm.values.ticketType,
+    serialNumber: vm.values.serial,
+    scopeStatus: vm.values.scopeStatus,
+    scopeResolutionState: vm.values.scopeResolutionState,
+    assignedTeamId: vm.values.assignedTeamId,
+    assigneeEmail: vm.values.primaryAssigneeId,
+    region: assignmentRegion as ITicket["region"],
+    customerSnapshot: assignmentCustomer ? { id: assignmentCustomer.id, code: assignmentCustomer.code, name: assignmentCustomer.label } : undefined,
+    projectSnapshot: assignmentProject ? { id: assignmentProject.id, code: assignmentProject.code, name: assignmentProject.label } : undefined,
+  };
+  const assignmentRoutingContext = buildTicketRoutingContext({
+    customerKey: assignmentCustomer?.code,
+    projectKey: assignmentProject?.code,
+    region: assignmentRegion,
+    slaKey: vm.resolution.slaName,
+    severity: assignmentSeverity?.code,
+  });
+  const [assignmentRecommendation, setAssignmentRecommendation] = React.useState<IAssignmentRecommendationSummary>();
+  const handleAssignmentChange = (
+    assignment: IAssignmentFormValues,
+    isReady: boolean,
+    recommendation?: IAssignmentRecommendationSummary,
+  ): void => {
+    setAssignmentRecommendation(recommendation);
+    vm.updateAssignment({
+      assignedTeamId: assignment.assignedTeamId ? Number(assignment.assignedTeamId) : undefined,
+      primaryAssigneeId: assignment.primaryAssigneeId ? String(assignment.primaryAssigneeId) : undefined,
+      collaboratorIds: assignment.collaboratorIds.map(String),
+      routingRegion: assignment.routingRegion,
+      assigneeRegion: assignment.assigneeRegion,
+      routingProjectKey: assignment.routingProjectKey,
+      routingDomainKey: assignment.routingDomainKey,
+      routingSpecializationKey: assignment.routingSpecializationKey,
+      routingTechnologyKey: assignment.routingTechnologyKey,
+      assignmentReady: isReady,
+    });
+  };
 
   return (
     <form className={styles.form} noValidate onSubmit={(event) => { event.preventDefault(); vm.initiateSubmit(); }}>
@@ -345,14 +418,37 @@ export const TicketForm: React.FC<ITicketFormProps> = ({
         severities={catalog.severities}
         severityLoading={catalog.isLoadingSeverities || vm.serialLookupStatus === "checking"}
         severityConfigurationMessage={catalog.severityConfigurationMessage}
-        severityDisplayOverride={isOutOfScope ? OUT_OF_SCOPE_SEVERITY_LABEL : undefined}
+        severityDisplayOverride={severityDisplayOverride}
         severityRequired={!isOutOfScope}
+        slaLoading={vm.resolution.isResolvingSla}
+        slaName={vm.resolution.slaName}
         ticketTypes={catalog.ticketTypes}
         values={{ severityId: vm.values.severityId, priority: vm.values.priority, ticketType: vm.values.ticketType }}
       />
 
+      <fieldset className={styles.section} disabled={isFormBusy}>
+        <legend>Phân công nhân sự</legend>
+        <TicketAssignmentStep
+          embedded
+          availableTeams={catalog.supportTeams}
+          catalogAdapter={catalogAdapter}
+          routingAdapter={routingAdapter}
+          routingContext={assignmentRoutingContext}
+          isRoutingContextReady={Boolean(assignmentRegion || vm.values.scopeResolutionState === "OutOfScope")}
+          onAssignmentChange={handleAssignmentChange}
+          onBackToTriage={() => undefined}
+          onSubmitAssignment={() => undefined}
+          teamMembers={catalog.teamMembers}
+          ticket={assignmentTicket}
+        />
+      </fieldset>
+
       {/* Nhóm 4: Kết quả hệ thống xác định */}
-      <TicketSystemResolutionCard resolution={vm.resolution} onRetryRouting={vm.retryRouting} />
+      <TicketSystemResolutionCard
+        assignmentRecommendation={assignmentRecommendation}
+        resolution={vm.resolution}
+        onRetryRouting={vm.retryRouting}
+      />
 
       {/* Action bar */}
       <div className={styles.actions}>

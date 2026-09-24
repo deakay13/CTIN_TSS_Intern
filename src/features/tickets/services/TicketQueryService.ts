@@ -31,7 +31,8 @@ export class TicketQueryService implements ITicketQueryService {
   public async getQueueCounts(actor: ITicketActor, input?: ITicketQueryInput, forceRefresh?: boolean): Promise<ITicketQueueCountResult> {
     const empty: ITicketQueueCountResult = {
       myTickets: 0, teamQueue: 0, slaRisk: 0, pendingApproval: 0, all: 0,
-      total: 0, newItems: 0, inProgress: 0, atRisk: 0, breached: 0,
+      total: 0, newItems: 0, inProgress: 0, waiting: 0, resolved: 0, cancelled: 0, closed: 0,
+      atRisk: 0, breached: 0,
     };
     if (this.access?.canPerform && !await this.access.canPerform(actor, undefined, TICKET_PERMISSION_ACTION_CODES.read)) return empty;
     if (this.authorizedQueries?.getReadableQueueCounts) {
@@ -49,6 +50,10 @@ export class TicketQueryService implements ITicketQueryService {
       total: page.items.length,
       newItems: page.items.filter((item) => item.status === "New" || item.status === "Triage").length,
       inProgress: page.items.filter((item) => item.status === "Assigned" || item.status === "InProgress").length,
+      waiting: page.items.filter((item) => item.status === "Waiting").length,
+      resolved: page.items.filter((item) => item.status === "Resolved").length,
+      cancelled: page.items.filter((item) => item.status === "Cancelled").length,
+      closed: page.items.filter((item) => item.status === "Closed").length,
       atRisk: page.items.filter((item) => item.slaSnapshot?.state === "AtRisk").length,
       breached: page.items.filter((item) => item.slaSnapshot?.state === "Breached").length,
     };

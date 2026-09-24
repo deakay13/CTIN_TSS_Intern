@@ -147,6 +147,33 @@ describe("Tickets", () => {
     expect(onServerFiltersChange).toHaveBeenLastCalledWith(expect.objectContaining({ search: "TSS-0012", priority: "P2" }));
   });
 
+  it("renders the requested seven ticket categories", () => {
+    const renderer = create(
+      React.createElement(Tickets, {
+        queue: "all",
+        isLoading: false,
+        items: tickets,
+        onQueueChange: jest.fn(),
+        onOpenTicket: jest.fn(),
+        onCreateTicket: jest.fn(),
+      }),
+    );
+
+    const tabs = [
+      ["all-tickets-tab", "Tất cả"],
+      ["my-tickets-tab", "Phiếu của tôi"],
+      ["in-progress-tab", "Đang xử lý"],
+      ["resolved-tab", "Đã xử lý"],
+      ["waiting-tab", "Đang chờ"],
+      ["cancelled-tab", "Đã huỷ"],
+      ["closed-tab", "Đã đóng"],
+    ];
+    tabs.forEach(([id, label]) => {
+      expect(renderer.root.findByProps({ id }).children[0]).toBe(label);
+    });
+    renderer.unmount();
+  });
+
   it("publishes canonical PendingApproval and Cancelled status filters", async () => {
     const onServerFiltersChange = jest.fn();
     const renderer = create(
@@ -401,12 +428,12 @@ describe("Tickets", () => {
       }),
     );
 
-    const queueDropdown = renderer.root.findByProps({ label: "Hàng đợi" });
+    const queueDropdown = renderer.root.findByProps({ label: "Danh mục" });
     expect(queueDropdown).toBeDefined();
     await act(async () => {
-      queueDropdown.props.onChange("sla_risk");
+      queueDropdown.props.onChange("closed");
     });
-    expect(onQueueChange).toHaveBeenCalledWith("sla_risk");
+    expect(onQueueChange).toHaveBeenCalledWith("closed");
     renderer.unmount();
   });
 

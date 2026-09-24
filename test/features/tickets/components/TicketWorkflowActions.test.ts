@@ -50,19 +50,19 @@ const getMenuItems = (renderer: any): any[] => {
 const getMenuItem = (renderer: any, key: string): any => getMenuItems(renderer).find((item) => item.key === key);
 
 describe("TicketWorkflowActions", () => {
-  it("keeps secondary operations in the dropdown and places cancel at the bottom", () => {
+  beforeEach(() => window.localStorage.clear());
+
+  it("checks the default actions and keeps other operations configurable", () => {
     const renderer = create(React.createElement(TicketWorkflowActions, {
       ticket,
       availableStatuses: [],
       capabilities: {
         canAssign: true,
         canUpdateResolutionContent: true,
-        canMilestone: true,
         canCancel: true,
       },
       onSubmitAssignment: jest.fn(),
       onUpdateResolutionContent: jest.fn(),
-      onMilestone: jest.fn(),
       onCancel: jest.fn(),
     }));
     const items = getMenuItems(renderer);
@@ -70,11 +70,72 @@ describe("TicketWorkflowActions", () => {
     expect(items.map((item) => item.key)).toEqual([
       "assign",
       "resolutionContent",
-      "milestone",
-      "cancel-divider",
       "cancel",
+      "apply-divider",
+      "apply-customization",
     ]);
-    expect(renderer.root.findAllByType("button").some((button) => button.props.label === "Cập nhật phân bổ")).toBe(false);
+    expect(getMenuItem(renderer, "assign")?.checked).toBe(true);
+    expect(getMenuItem(renderer, "cancel")?.checked).toBe(false);
+    expect(getMenuItem(renderer, "apply-customization")?.iconProps).toBeUndefined();
+    expect(getMenuItem(renderer, "apply-customization")?.className).toBe("apply-action-item");
+    expect(renderer.root.findAllByType("button").some((button) => button.props.iconName === "Contact")).toBe(true);
+    expect(renderer.root.findByType("default-button").props.text).toBe("Tùy chỉnh thao tác");
+  });
+
+  it("renders only selected workflow actions as direct buttons", async () => {
+    const renderer = create(React.createElement(TicketWorkflowActions, {
+      ticket: { ...ticket, assigneeEmail: "agent@ctin.vn" },
+      availableStatuses: ["Waiting"],
+      capabilities: {
+        canWait: true,
+        canAssign: true,
+        canResolve: true,
+        canWorklog: true,
+        canUpdateResolutionContent: true,
+        canCancel: true,
+      },
+      onChangeStatus: jest.fn(),
+      onSubmitAssignment: jest.fn(),
+      onResolve: jest.fn(),
+      onWorklog: jest.fn(),
+      onUpdateResolutionContent: jest.fn(),
+      onCancel: jest.fn(),
+    }));
+
+    await act(async () => {
+      await Promise.resolve();
+    });
+
+    const directLabels = renderer.root.findAllByType("button")
+      .filter((button) => button.props.variant === "full")
+      .map((button) => button.props.label);
+    expect(directLabels).toEqual([
+      "Chuyển sang chờ",
+      "Cập nhật phân bổ",
+      "Hoàn tất xử lý",
+    ]);
+
+    act(() => getMenuItem(renderer, "assign")?.onClick());
+    act(() => getMenuItem(renderer, "apply-customization")?.onClick());
+
+    expect(renderer.root.findAllByType("button")
+      .filter((button) => button.props.variant === "full")
+      .map((button) => button.props.label)).toEqual([
+      "Chuyển sang chờ",
+      "Hoàn tất xử lý",
+    ]);
+  });
+
+  it("keeps manual SLA milestone recording as a ticket action", () => {
+    const renderer = create(React.createElement(TicketWorkflowActions, {
+      ticket,
+      availableStatuses: [],
+      capabilities: { canMilestone: true },
+      onMilestone: jest.fn(),
+    }));
+
+    expect(getMenuItem(renderer, "milestone")?.text).toBe("Ghi nhận mốc SLA");
+    expect(renderer.root.findAllByType("button").some((button) => button.props.iconName === "Clock")).toBe(false);
   });
 
   it("loads active support teams for assignment through the injected catalog adapter", async () => {
@@ -97,9 +158,9 @@ describe("TicketWorkflowActions", () => {
       onSubmitAssignment: jest.fn(),
     }));
 
-    const assignAction = getMenuItem(renderer, "assign");
+    const assignButton = renderer.root.findAllByType("button").find((button) => button.props.iconName === "Contact");
     await act(async () => {
-      assignAction?.onClick();
+      assignButton?.props.onClick();
       await Promise.resolve();
       await Promise.resolve();
     });
@@ -120,6 +181,8 @@ describe("TicketWorkflowActions", () => {
       onWorklog,
     }));
 
+    act(() => getMenuItem(renderer, "worklog")?.onClick());
+    act(() => getMenuItem(renderer, "apply-customization")?.onClick());
     const worklogButton = renderer.root.findAllByType("button").find((button) => button.props.iconName === "AddNotes");
     expect(worklogButton).toBeDefined();
     await act(async () => {
@@ -136,11 +199,12 @@ describe("TicketWorkflowActions", () => {
       onTriage: jest.fn(),
     }));
 
-    const triageAction = getMenuItem(renderer, "triage");
-    expect(triageAction).toBeDefined();
-    expect(triageAction?.text).toBe("Điều chỉnh phân loại");
+    expect(getMenuItem(renderer, "triage")?.text).toBe("Điều chỉnh phân loại");
+    act(() => getMenuItem(renderer, "triage")?.onClick());
+    act(() => getMenuItem(renderer, "apply-customization")?.onClick());
+    const triageButton = renderer.root.findAllByType("button").find((button) => button.props.iconName === "Tag");
     await act(async () => {
-      triageAction?.onClick();
+      triageButton?.props.onClick();
     });
     expect(renderer.root.findAll((node) => String(node.type) === "dropdown-field").length).toBeGreaterThan(0);
   });
@@ -156,6 +220,8 @@ describe("TicketWorkflowActions", () => {
       onCancel: jest.fn(),
     }));
 
+    expect(renderer.root.findAllByType("button").some((button) => button.props.iconName === "Sync")).toBe(true);
+    act(() => getMenuItem(renderer, "apply-customization")?.onClick());
     const statusButton = renderer.root.findAllByType("button").find((button) => button.props.iconName === "Sync");
     expect(getMenuItem(renderer, "cancel")).toBeDefined();
     await act(async () => statusButton?.props.onClick());
@@ -189,6 +255,7 @@ describe("TicketWorkflowActions", () => {
       onChangeStatus,
     }));
 
+    act(() => getMenuItem(assigned, "apply-customization")?.onClick());
     const startButton = assigned.root.findAllByType("button").find((button) => button.props.label === "Bắt đầu xử lý");
     expect(startButton).toBeDefined();
     await act(async () => {
@@ -225,7 +292,7 @@ describe("TicketWorkflowActions", () => {
       onChangeStatus: jest.fn(),
     }));
 
-    expect(renderer.root.findAllByType("button").some((button) => button.props.label === "Bắt đầu xử lý")).toBe(false);
+    expect(getMenuItem(renderer, "status")).toBeUndefined();
   });
 
   it("exposes scope correction only for an OutOfScope ticket with the existing update permission", () => {
@@ -245,6 +312,99 @@ describe("TicketWorkflowActions", () => {
       onCorrectScope,
     }));
     expect(getMenuItem(outOfScope, "correctScope")).toBeDefined();
+  });
+
+  it("opens both update-information forms for an OutOfScope ticket", async () => {
+    const onSubmitAssignment = jest.fn();
+    const onCorrectScope = jest.fn();
+    const catalogAdapter = {
+      loadCustomers: jest.fn().mockResolvedValue([{ id: 11, label: "Khách hàng A" }]),
+      loadProjects: jest.fn().mockResolvedValue([{ id: 21, label: "Dự án A", customerId: 11 }]),
+      loadDevices: jest.fn().mockResolvedValue([]),
+      loadSupportTeams: jest.fn().mockResolvedValue([]),
+      loadTeamMembers: jest.fn().mockResolvedValue([]),
+      loadRoutingTaxonomy: jest.fn().mockResolvedValue({ domains: [], specializations: [], technologies: [] }),
+    };
+    const renderer = create(React.createElement(TicketWorkflowActions, {
+      ticket: {
+        ...ticket,
+        status: "Assigned",
+        assigneeEmail: "agent@ctin.vn",
+        scopeStatus: "OutOfScope",
+        scopeResolutionState: "OutOfScope",
+      },
+      availableStatuses: [],
+      capabilities: { canAssign: true, canCorrectScope: true },
+      catalogAdapter: catalogAdapter as any,
+      onSubmitAssignment,
+      onCorrectScope,
+    }));
+
+    expect(getMenuItem(renderer, "assign")?.text).toBe("Cập nhật thông tin");
+    expect(getMenuItem(renderer, "correctScope")).toBeUndefined();
+
+    const groupedButton = renderer.root.findAllByType("button")
+      .find((button) => button.props.label === "Cập nhật thông tin");
+    await act(async () => groupedButton?.props.onClick());
+    await act(async () => {
+      await Promise.resolve();
+      await Promise.resolve();
+    });
+
+    const fieldLabels = renderer.root
+      .findAll((node) => String(node.type) === "dropdown-field")
+      .map((field) => field.props.label);
+    expect(fieldLabels).toEqual(expect.arrayContaining([
+      "Khách hàng",
+      "Dự án",
+      "Lĩnh vực",
+    ]));
+    expect(renderer.root.findAllByType("input").some((field) => field.props.label === "Lý do hiệu chỉnh")).toBe(true);
+    const sidePanel = renderer.root.findByType("side-panel");
+    expect(sidePanel.findAllByType("button").filter((button) => button.props.label === "Cập nhật thông tin")).toHaveLength(1);
+    expect(onSubmitAssignment).not.toHaveBeenCalled();
+    expect(onCorrectScope).not.toHaveBeenCalled();
+  });
+
+  it("keeps only the assignment form for an in-scope ticket", async () => {
+    const catalogAdapter = {
+      loadCustomers: jest.fn().mockResolvedValue([]),
+      loadSupportTeams: jest.fn().mockResolvedValue([]),
+      loadTeamMembers: jest.fn().mockResolvedValue([]),
+      loadRoutingTaxonomy: jest.fn().mockResolvedValue({ domains: [], specializations: [], technologies: [] }),
+    };
+    const renderer = create(React.createElement(TicketWorkflowActions, {
+      ticket: {
+        ...ticket,
+        status: "Assigned",
+        assigneeEmail: "agent@ctin.vn",
+        scopeStatus: "InScope",
+        scopeResolutionState: "Matched",
+      },
+      availableStatuses: [],
+      capabilities: { canAssign: true, canCorrectScope: true },
+      catalogAdapter: catalogAdapter as any,
+      onSubmitAssignment: jest.fn(),
+      onCorrectScope: jest.fn(),
+    }));
+
+    expect(getMenuItem(renderer, "assign")?.text).toBe("Cập nhật phân bổ");
+    expect(getMenuItem(renderer, "correctScope")).toBeUndefined();
+
+    const assignButton = renderer.root.findAllByType("button")
+      .find((button) => button.props.label === "Cập nhật phân bổ");
+    await act(async () => {
+      assignButton?.props.onClick();
+      await Promise.resolve();
+      await Promise.resolve();
+    });
+
+    const fieldLabels = renderer.root
+      .findAll((node) => String(node.type) === "dropdown-field")
+      .map((field) => field.props.label);
+    expect(fieldLabels).toContain("Lĩnh vực");
+    expect(fieldLabels).not.toContain("Khách hàng");
+    expect(renderer.root.findAllByType("input").some((field) => field.props.label === "Lý do hiệu chỉnh")).toBe(false);
   });
 
   it("exposes 'Chỉnh sửa thông tin phiếu' button for unassigned New tickets and hides standalone scope correction", async () => {
@@ -268,15 +428,17 @@ describe("TicketWorkflowActions", () => {
       capabilities: { canCorrectScope: true },
     }));
 
-    const editMetadataAction = getMenuItem(renderer, "editMetadata");
-    expect(editMetadataAction).toBeDefined();
+    expect(getMenuItem(renderer, "editMetadata")).toBeDefined();
 
     // Standalone "Hiệu chỉnh phạm vi" must be hidden at New
     expect(getMenuItem(renderer, "correctScope")).toBeUndefined();
 
     // Click to open panel
+    act(() => getMenuItem(renderer, "editMetadata")?.onClick());
+    act(() => getMenuItem(renderer, "apply-customization")?.onClick());
+    const editMetadataButton = renderer.root.findAllByType("button").find((button) => button.props.iconName === "Edit");
     await act(async () => {
-      editMetadataAction?.onClick();
+      editMetadataButton?.props.onClick();
       await Promise.resolve();
     });
 

@@ -14,6 +14,16 @@
 .extensionHost {
   display: none;
 }
+
+.destructiveAction {
+  background: #dc2626;
+  border-color: #dc2626;
+
+  &:hover:not(:disabled) {
+    background: #b91c1c;
+    border-color: #b91c1c;
+  }
+}
 .actions fieldset { background: #fff; border: 1px solid #e1dfdd; border-radius: 12px; display: grid; gap: 16px; margin: 0; min-width: 0; padding: 20px; }
 .actions legend { color: #242424; font-size: 17px; font-weight: 700; padding: 0 6px; }
 .field { display: grid; gap: 7px; color: #242424; font-weight: 600; }
@@ -23,5 +33,5 @@
 
 @media (max-width: 768px) {
   .actions fieldset { padding: 16px; }
-  .actions :global(button) { width: 100%; }
+  .actions :global(button) { min-height: 44px; width: 100%; }
 }

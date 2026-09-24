@@ -57,6 +57,7 @@ export interface IRmaBulkItemDraft {
 
 const errorMessages: Readonly<Record<string, string>> = {
   RMA_PERMISSION_DENIED: "Bạn không có quyền thực hiện thao tác RMA.",
+  RMA_TICKET_TYPE_NOT_SUPPORTED: "Phiếu này không hỗ trợ tạo RMA. Chỉ phiếu loại Sự cố (Incident) mới được tạo RMA.",
   RMA_TICKET_TERMINAL: "Ticket đã kết thúc nên không thể tạo RMA.",
   RMA_TICKET_NOT_IN_PROGRESS: "Ticket chưa bắt đầu xử lý nên chưa thể tạo RMA.",
   RMA_TICKET_SCOPE_INCOMPLETE: "Ticket chưa đủ thông tin Khách hàng/Dự án.",

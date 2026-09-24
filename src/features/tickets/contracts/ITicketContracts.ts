@@ -154,6 +154,8 @@ export interface IAssignTicketCommand extends ITicketCommandMeta {
   readonly reason?: string;
   /** Transient routing context used to validate a manual assignment override. */
   readonly routingRegion?: string;
+  /** Support region resolved from the selected assignee capability. */
+  readonly assigneeRegion?: string;
   readonly routingProjectKey?: string;
   readonly routingDomainKey?: string;
   readonly routingSpecializationKey?: string;
@@ -325,7 +327,7 @@ export interface ITicketReadModel {
   readonly customerId?: number;
   readonly projectId?: number;
   readonly deviceId?: number;
-  /** Derived from Project.Region, falling back to Customer.Region; never persisted on the Ticket. */
+  /** Persisted from TSS_Tickets.AssigneeRegion; blank until a region is assigned. */
   readonly region?: string;
   readonly severityId?: number;
   readonly severityCode?: string;
@@ -378,6 +380,10 @@ export interface ITicketQueueCountResult {
   readonly total: number;
   readonly newItems: number;
   readonly inProgress: number;
+  readonly waiting: number;
+  readonly resolved: number;
+  readonly cancelled: number;
+  readonly closed: number;
   readonly atRisk: number;
   readonly breached: number;
 }
@@ -394,7 +400,7 @@ export interface ITicketQueryInput {
   readonly search?: string;
   readonly priority?: TicketPriority;
   readonly ticketType?: string;
-  /** Effective Ticket region: Project.Region first, then Customer.Region. */
+  /** Filters the persisted TSS_Tickets.AssigneeRegion choice. */
   readonly region?: string;
   readonly slaState?: string;
   readonly createdFrom?: Date;

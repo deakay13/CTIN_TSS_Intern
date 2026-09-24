@@ -11,6 +11,11 @@ export interface ITicketQueueCountsHeader {
   slaRisk: number;
   pendingApproval: number;
   all: number;
+  processing: number;
+  waiting: number;
+  resolved: number;
+  cancelled: number;
+  closed: number;
 }
 
 export interface ITicketQueueTabsProps {
@@ -45,24 +50,28 @@ export const TicketQueueTabs: React.FC<ITicketQueueTabsProps> = ({
 
   const tabs: IQueueTabItem[] = React.useMemo(
     () => [
-      { id: "all", domId: "all-tickets-tab", label: "Tất cả phiếu", count: counts.all },
+      { id: "all", domId: "all-tickets-tab", label: "Tất cả", count: counts.all },
       { id: "my_tickets", domId: "my-tickets-tab", label: "Phiếu của tôi", count: counts.myTickets },
-      { id: "active", domId: "team-queue-tab", label: "Hàng đợi nhóm", count: counts.teamQueue },
-      { id: "sla_risk", domId: "sla-risk-tab", label: "Rủi ro SLA", count: counts.slaRisk },
-      { id: "pending_approval", domId: "pending-approval-tab", label: "Chờ phê duyệt", count: counts.pendingApproval },
+      { id: "in_progress", domId: "in-progress-tab", label: "Đang xử lý", count: counts.processing },
+      { id: "resolved", domId: "resolved-tab", label: "Đã xử lý", count: counts.resolved },
+      { id: "waiting", domId: "waiting-tab", label: "Đang chờ", count: counts.waiting },
+      { id: "cancelled", domId: "cancelled-tab", label: "Đã huỷ", count: counts.cancelled },
+      { id: "closed", domId: "closed-tab", label: "Đã đóng", count: counts.closed },
     ],
-    [counts.all, counts.myTickets, counts.teamQueue, counts.slaRisk, counts.pendingApproval],
+    [counts.all, counts.myTickets, counts.processing, counts.resolved, counts.waiting, counts.cancelled, counts.closed],
   );
 
   const queueOptions: IDropdownOption[] = React.useMemo(
     () => [
-      { value: "all", label: `Tất cả phiếu (${counts.all})` },
+      { value: "all", label: `Tất cả (${counts.all})` },
       { value: "my_tickets", label: `Phiếu của tôi (${counts.myTickets})` },
-      { value: "active", label: `Hàng đợi nhóm (${counts.teamQueue})` },
-      { value: "sla_risk", label: `Rủi ro SLA (${counts.slaRisk})` },
-      { value: "pending_approval", label: `Chờ phê duyệt (${counts.pendingApproval})` },
+      { value: "in_progress", label: `Đang xử lý (${counts.processing})` },
+      { value: "resolved", label: `Đã xử lý (${counts.resolved})` },
+      { value: "waiting", label: `Đang chờ (${counts.waiting})` },
+      { value: "cancelled", label: `Đã huỷ (${counts.cancelled})` },
+      { value: "closed", label: `Đã đóng (${counts.closed})` },
     ],
-    [counts.all, counts.myTickets, counts.teamQueue, counts.slaRisk, counts.pendingApproval],
+    [counts.all, counts.myTickets, counts.processing, counts.resolved, counts.waiting, counts.cancelled, counts.closed],
   );
 
   // Check whether tabs container can scroll left or right
@@ -214,7 +223,7 @@ export const TicketQueueTabs: React.FC<ITicketQueueTabsProps> = ({
     <div className={styles.queueNavigationWrapper}>
       <div className={styles.mobileQueueSelectWrapper}>
         <DropdownField
-          label="Hàng đợi"
+          label="Danh mục"
           options={queueOptions}
           value={queue}
           onChange={(value) => onQueueChange(value as TicketQueueKind)}
@@ -241,7 +250,7 @@ export const TicketQueueTabs: React.FC<ITicketQueueTabsProps> = ({
           ref={scrollContainerRef}
           className={styles.queueNavigation}
           role="tablist"
-          aria-label="Chọn hàng đợi"
+          aria-label="Chọn danh mục phiếu"
           onMouseDown={handleMouseDown}
           onMouseMove={handleMouseMove}
           onMouseUp={handleMouseUpOrLeave}

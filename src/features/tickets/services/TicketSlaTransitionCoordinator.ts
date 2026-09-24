@@ -119,6 +119,56 @@ const ticketAlreadyHasChanges = (
     ? ticket.primaryAssigneeId?.toLowerCase() === value.toLowerCase()
     : ticketValuesEqual(ticket[key as keyof ITicketReadModel], value));
 
+// SharePoint may acknowledge a MERGE before the following GET sees the new
+// projection. Assignment completion is intentionally strict, so give that
+// read model a short bounded retry window before recording a false failure.
+const ASSIGNMENT_READ_BACK_RETRY_DELAYS_MS = [100, 250] as const;
+
+const waitForAssignmentReadBack = (delayMs: number): Promise<void> =>
+  new Promise((resolve) => setTimeout(resolve, delayMs));
+
+const assignmentParticipantsMatch = (
+  ticket: ITicketReadModel,
+  assignment: NonNullable<ITicketSlaTransitionInput["assignment"]>,
+): boolean => {
+  // Some command-store implementations deliberately omit participant
+  // projection. In that case the participant repository remains the source of
+  // truth and there is nothing to validate on this read model.
+  if (ticket.participants === undefined) return true;
+  const expected = [
+    `${assignment.primaryAssigneeId.toLowerCase()}:Assignee`,
+    ...assignment.collaboratorIds.map((email) => `${email.toLowerCase()}:Collaborator`),
+  ].sort();
+  const actual = ticket.participants
+    .filter((participant) => participant.isActive && (participant.role === "Assignee" || participant.role === "Collaborator"))
+    .map((participant) => `${participant.email.toLowerCase()}:${participant.role}`)
+    .sort();
+  return ticketValuesEqual(actual, expected);
+};
+
+const assignmentReadBackMatches = (
+  ticket: ITicketReadModel | undefined,
+  changes: Record<string, unknown>,
+  assignment: NonNullable<ITicketSlaTransitionInput["assignment"]>,
+): ticket is ITicketReadModel => Boolean(ticket &&
+  ticketAlreadyHasChanges(ticket, changes) && assignmentParticipantsMatch(ticket, assignment));
+
+const readAssignmentBackWithRetry = async (
+  read: () => Promise<ITicketReadModel | undefined>,
+  changes: Record<string, unknown>,
+  assignment: NonNullable<ITicketSlaTransitionInput["assignment"]>,
+): Promise<ITicketReadModel | undefined> => {
+  let latest = await read();
+  if (assignmentReadBackMatches(latest, changes, assignment)) return latest;
+  for (const delayMs of ASSIGNMENT_READ_BACK_RETRY_DELAYS_MS) {
+    await waitForAssignmentReadBack(delayMs);
+    const retried = await read();
+    if (retried) latest = retried;
+    if (assignmentReadBackMatches(latest, changes, assignment)) return latest;
+  }
+  return latest;
+};
+
 export class TicketSlaTransitionCoordinator {
   public constructor(private readonly options: ITicketSlaTransitionCoordinatorOptions) {}
 
@@ -186,6 +236,9 @@ export class TicketSlaTransitionCoordinator {
         await this.options.store.synchronizeAssignmentParticipants(
           input.ticket.id, input.assignment.primaryAssigneeId, input.assignment.collaboratorIds,
         );
+        // Participant synchronization happens before the Ticket row write,
+        // so this read is only a concurrency guard. Do not require the final
+        // assignment fields here; they are written below.
         const afterParticipants = await this.options.store.getById(input.ticket.id);
         if (!afterParticipants || (afterParticipants.version !== expectedWriteVersion && !ticketAlreadyHasChanges(afterParticipants, input.changes))) {
           throw new Error("ConcurrencyConflict: Ticket đã thay đổi trong khi đồng bộ người tham gia.");
@@ -257,7 +310,11 @@ export class TicketSlaTransitionCoordinator {
       // the aggregate before validating participant rows so completion is
       // based on persisted read-back rather than an incomplete update shape.
       const loadedReadBack = input.assignment
-        ? await this.options.store.getById(input.ticket.id)
+        ? await readAssignmentBackWithRetry(
+          () => this.options.store.getById(input.ticket.id),
+          input.changes,
+          input.assignment,
+        )
         : undefined;
       // Some command-store implementations return the updated Ticket row
       // without participant projection (or expose a stale lightweight row).
@@ -276,15 +333,8 @@ export class TicketSlaTransitionCoordinator {
         // command-store implementation may intentionally omit that projection;
         // the synchronizeAssignmentParticipants call remains its persistence
         // contract, so only validate the exact set when it is available.
-        if (readBack.participants) {
-          const expected = [
-            `${input.assignment.primaryAssigneeId.toLowerCase()}:Assignee`,
-            ...input.assignment.collaboratorIds.map((email) => `${email.toLowerCase()}:Collaborator`),
-          ].sort();
-          const actual = readBack.participants
-            .filter((participant) => participant.isActive && (participant.role === "Assignee" || participant.role === "Collaborator"))
-            .map((participant) => `${participant.email.toLowerCase()}:${participant.role}`).sort();
-          if (!ticketValuesEqual(actual, expected)) throw new Error("Assignment participant read-back changed before completion.");
+        if (!assignmentParticipantsMatch(readBack, input.assignment)) {
+          throw new Error("Assignment participant read-back changed before completion.");
         }
       }
       try {

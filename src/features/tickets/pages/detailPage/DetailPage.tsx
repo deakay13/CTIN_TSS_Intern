@@ -70,12 +70,12 @@ export const DetailPage: React.FC<ITicketDetailPageProps> = ({
                 onMilestone={workflowActions.onMilestone && ((milestone: TicketManualMilestone, expectedVersion) => vm.runCommand(async () => { await workflowActions.onMilestone!(milestone, expectedVersion || vm.ticket?.version); }))}
                 onCorrectScope={hasScopeCorrectionHandler ? ((values: ITicketScopeCorrectionValues, expectedVersion?: string) => vm.runCommand(async () => {
                   if (workflowActions.onCorrectScope) {
-                    await workflowActions.onCorrectScope(values, expectedVersion || vm.ticket?.version);
-                    return;
+                    return workflowActions.onCorrectScope(values, expectedVersion || vm.ticket?.version);
                   }
                   if (!dataSource.correctScope) throw new Error("Luồng hiệu chỉnh phạm vi chưa được cấu hình.");
                   const result = await dataSource.correctScope(vm.ticket!.id, values, expectedVersion || vm.ticket?.version);
                   if (!result.ok) throw new Error(result.message || "Không thể hiệu chỉnh phạm vi Ticket.");
+                  return { version: result.value?.version };
                 })) : undefined}
                 onUpdateMetadata={hasUpdateMetadataHandler ? ((values: IUpdateTicketMetadataValues, expectedVersion?: string) => vm.runCommand(async () => {
                   if (workflowActions?.onUpdateMetadata) {

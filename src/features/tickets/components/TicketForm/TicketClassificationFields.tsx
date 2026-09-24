@@ -31,6 +31,9 @@ export interface ITicketClassificationFieldsProps {
   severityRequired?: boolean;
   /** Display-only label for a severity derived from a non-project SLA. */
   severityDisplayOverride?: string;
+  /** Published SLA currently resolved for the selected classification. */
+  slaName?: string;
+  slaLoading?: boolean;
   onChange(field: TicketClassificationField, value: number | string | undefined): void;
 }
 
@@ -46,6 +49,8 @@ export const TicketClassificationFields: React.FC<ITicketClassificationFieldsPro
   severityConfigurationWarning,
   severityRequired = true,
   severityDisplayOverride,
+  slaName,
+  slaLoading = false,
   onChange,
 }) => {
   return (
@@ -99,6 +104,12 @@ export const TicketClassificationFields: React.FC<ITicketClassificationFieldsPro
           searchable
           value={values.ticketType || ""}
         />
+        <div className={styles.readOnlyField}>
+          <span className={styles.fieldLabel}>SLA áp dụng</span>
+          <div className={styles.readOnlyValue} role="status" aria-label="SLA áp dụng">
+            {slaLoading ? "Đang xác định SLA..." : slaName || "Chưa xác định"}
+          </div>
+        </div>
       </div>
       {severityLoading && (
         <InlineAlert type="info" message="Đang tải mức độ nghiêm trọng theo liên kết SLA của dự án..." />

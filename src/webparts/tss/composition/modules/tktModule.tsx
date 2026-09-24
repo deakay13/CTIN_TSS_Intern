@@ -107,8 +107,9 @@ export const useTktPageModule = (
     triage: async (input: Parameters<ITicketCommandService["triage"]>[0]): Promise<void> => {
       assertTicketCommand(await rawTicketCommands.triage(input));
     },
-    assign: async (input: Parameters<ITicketCommandService["assign"]>[0]): Promise<string | undefined> => {
-      return assertTicketCommand(await rawTicketCommands.assign(input));
+    assign: async (input: Parameters<ITicketCommandService["assign"]>[0]): Promise<{ warning?: string; version?: string }> => {
+      const result = await rawTicketCommands.assign(input);
+      return { warning: assertTicketCommand(result), version: result.value?.version };
     },
     changeStatus: async (input: Parameters<ITicketCommandService["changeStatus"]>[0]): Promise<void> => {
       assertTicketCommand(await rawTicketCommands.changeStatus(input));
@@ -143,8 +144,10 @@ export const useTktPageModule = (
     updateResolutionContent: async (input: Parameters<ITicketCommandService["updateResolutionContent"]>[0]): Promise<void> => {
       assertTicketCommand(await rawTicketCommands.updateResolutionContent(input));
     },
-    correctScope: async (input: Parameters<ITicketCommandService["correctScope"]>[0]): Promise<void> => {
-      assertTicketCommand(await rawTicketCommands.correctScope(input));
+    correctScope: async (input: Parameters<ITicketCommandService["correctScope"]>[0]): Promise<{ version?: string }> => {
+      const result = await rawTicketCommands.correctScope(input);
+      assertTicketCommand(result);
+      return { version: result.value?.version };
     },
     updateMetadata: async (input: Parameters<ITicketCommandService["updateMetadata"]>[0]): Promise<void> => {
       assertTicketCommand(await rawTicketCommands.updateMetadata(input));
@@ -226,6 +229,9 @@ export const useTktPageModule = (
             <ListPage
               access={ticketAccess as ITicketRuntimeAccess}
               dataSource={queueDataSource}
+              renderActionExtension={(ticket) => (
+                <TicketRmaExtension ticketId={ticket.id} runtime={rmaRuntime} />
+              )}
               actionPanelProps={{
                 catalogAdapter: platform.ticketCatalogAdapter,
                 routingAdapter: platform.ticketRoutingAdapter,
@@ -248,6 +254,7 @@ export const useTktPageModule = (
                     collaboratorIds: values.collaboratorIds.map(String),
                     reason: values.teamChangeReason || undefined,
                     routingRegion: values.routingRegion,
+                    assigneeRegion: values.assigneeRegion,
                     routingProjectKey: values.routingProjectKey,
                     routingDomainKey: values.routingDomainKey,
                     routingSpecializationKey: values.routingSpecializationKey,
@@ -279,6 +286,11 @@ export const useTktPageModule = (
                     ...content,
                   });
                 },
+                onCorrectScope: async (ticketId, values, expectedVersion) => ticketCommands.correctScope({
+                  ticketId: Number(ticketId),
+                  ...commandMeta(`tkt-scope-correction-${ticketId}-${Date.now()}`, expectedVersion),
+                  ...values,
+                }),
                 onCloseTicket: async (ticketId, closureNote, content, expectedVersion, formResponseId) => {
                   await ticketCommands.close({
                     ticketId: Number(ticketId),
@@ -418,6 +430,7 @@ export const useTktPageModule = (
                 collaboratorIds: values.collaboratorIds.map(String),
                 reason: values.teamChangeReason || undefined,
                 routingRegion: values.routingRegion,
+                assigneeRegion: values.assigneeRegion,
                 routingProjectKey: values.routingProjectKey,
                 routingDomainKey: values.routingDomainKey,
                 routingSpecializationKey: values.routingSpecializationKey,

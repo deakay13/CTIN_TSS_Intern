@@ -14,5 +14,5 @@ export interface IRmaRoutePageProps {
 export const RmaRoutePage: React.FC<IRmaRoutePageProps> = ({ runtime, rmaCaseId, deviceId, onNavigate, onOpenTicket }) => (
   rmaCaseId
     ? <RmaDetailPageContent rmaCaseId={rmaCaseId} runtime={runtime} onOpenTicket={onOpenTicket} />
-    : <RmaListPageContent actor={runtime.actor} service={runtime.caseService} initialDeviceId={deviceId} onOpen={(id) => onNavigate({ rmaCaseId: id, deviceId })} />
+    : <RmaListPageContent actor={runtime.actor} service={runtime.caseService} bulkSubmitService={runtime.bulkSubmitService} initialDeviceId={deviceId} onOpen={(id) => onNavigate({ rmaCaseId: id, deviceId })} />
 );

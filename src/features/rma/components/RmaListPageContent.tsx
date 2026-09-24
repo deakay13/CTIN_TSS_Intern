@@ -17,11 +17,14 @@ import { SidePanel } from "@core/ui/SidePanel";
 import { PaginationControls } from "@core/ui/pagination";
 import formControlStyles from "@core/ui/styles/FormControls.module.scss";
 import { ActionButton } from "@core/ui/buttons";
+import { CustomCheckbox } from "@core/ui/Checkbox/CustomCheckbox";
+import { ConfirmDialog } from "@core/ui/fields";
 import type { IRmaActor } from "../domain/RmaCommands";
 import { buildRmaStatusBarModel } from "../domain/RmaStatusBarModel";
 import type { IRmaCaseListItem, RmaOutcome, RmaStatus } from "../domain/RmaTypes";
 import type { IRmaOperationalSummary } from "../policies/RmaOperationalSummaryPolicy";
 import type { RmaCaseService } from "../services/RmaCaseService";
+import type { RmaBulkSubmitItemResult, RmaBulkSubmitService } from "../services/RmaBulkSubmitService";
 import { useRmaListVM } from "../viewmodels/useRmaListVM";
 import { RmaOverflowActions, type IRmaOverflowAction } from "./RmaOverflowActions";
 import { RmaFilter, type IRmaFilterChip } from "./RmaFilter/RmaFilter";
@@ -31,6 +34,7 @@ import styles from "../styles/Rma.module.scss";
 export interface IRmaListPageContentProps {
   readonly actor: IRmaActor;
   readonly service: Pick<RmaCaseService, "listPage" | "getOperationalSummary">;
+  readonly bulkSubmitService: Pick<RmaBulkSubmitService, "submitMany">;
   readonly initialDeviceId?: number;
   readonly onOpen: (rmaCaseId: number) => void;
 }
@@ -268,10 +272,43 @@ const OutcomeBadge: React.FC<{ value: string }> = ({ value }) => {
   );
 };
 
-const columns = (onOpen: (id: number) => void): Column<IRmaCaseListItem>[] => [
+const canSubmitToVendor = (item: IRmaCaseListItem): boolean =>
+  item.status === "Draft" && Boolean(item.vendorSrNumber || item.vendorRmaNumber);
+
+interface IRmaSelectionColumnOptions {
+  readonly selectedIds: ReadonlySet<number>;
+  readonly allSelected: boolean;
+  readonly indeterminate: boolean;
+  readonly disabled: boolean;
+  readonly toggle: (id: number) => void;
+  readonly toggleAll: () => void;
+}
+
+const columns = (onOpen: (id: number) => void, selection: IRmaSelectionColumnOptions): Column<IRmaCaseListItem>[] => [
+  {
+    id: "selection",
+    title: <CustomCheckbox checked={selection.allSelected} indeterminate={selection.indeterminate} disabled={selection.disabled} onChange={selection.toggleAll} ariaLabel="Chọn tất cả hồ sơ RMA đủ điều kiện trên trang" />,
+    width: "52px",
+    align: "center",
+    pinnable: false,
+    render: (item) => {
+      const eligible = canSubmitToVendor(item);
+      const reason = item.status !== "Draft" ? "Hồ sơ không ở trạng thái Đang tạo" : "Hồ sơ chưa có mã SR hoặc RMA hãng";
+      return (
+        <div style={{ display: "flex", justifyContent: "center" }} title={eligible ? `Chọn hồ sơ ${item.code}` : reason}>
+          <CustomCheckbox
+            checked={selection.selectedIds.has(item.id)}
+            disabled={selection.disabled || !eligible}
+            onChange={() => selection.toggle(item.id)}
+            ariaLabel={eligible ? `Chọn hồ sơ ${item.code}` : `Không thể chọn hồ sơ ${item.code}: ${reason}`}
+          />
+        </div>
+      );
+    },
+  },
   {
     id: "code",
-    title: "Mã RMA",
+    title: "ID",
     width: "145px",
     render: (item) => (
       <div style={{ textAlign: "center" }}>
@@ -286,10 +323,16 @@ const columns = (onOpen: (id: number) => void): Column<IRmaCaseListItem>[] => [
     ),
   },
   {
-    id: "vendorRef",
-    title: "SR / RMA hãng",
-    width: "160px",
-    render: (item) => <div style={{ textAlign: "center" }}>{item.vendorSrNumber || item.vendorRmaNumber || "—"}</div>,
+    id: "vendorRma",
+    title: "RMA",
+    width: "140px",
+    render: (item) => <div style={{ textAlign: "center" }}>{item.vendorRmaNumber || "—"}</div>,
+  },
+  {
+    id: "vendorSr",
+    title: "SR",
+    width: "140px",
+    render: (item) => <div style={{ textAlign: "center" }}>{item.vendorSrNumber || "—"}</div>,
   },
   {
     id: "ticket",
@@ -411,10 +454,56 @@ const columns = (onOpen: (id: number) => void): Column<IRmaCaseListItem>[] => [
   },
 ];
 
-export const RmaListPageContent: React.FC<IRmaListPageContentProps> = ({ actor, service, initialDeviceId, onOpen }) => {
+export const RmaListPageContent: React.FC<IRmaListPageContentProps> = ({ actor, service, bulkSubmitService, initialDeviceId, onOpen }) => {
   const isMobile = useIsMobile(768);
   const vm = useRmaListVM({ actor, service, initialDeviceId, pageSize: 10 });
   const [isPanelOpen, setIsPanelOpen] = React.useState(false);
+  const [selectedIds, setSelectedIds] = React.useState<readonly number[]>([]);
+  const [confirmBulkSubmit, setConfirmBulkSubmit] = React.useState(false);
+  const [bulkProgress, setBulkProgress] = React.useState<{ completed: number; total: number }>();
+  const [bulkResults, setBulkResults] = React.useState<readonly RmaBulkSubmitItemResult[]>([]);
+  const operationKeys = React.useRef<Record<number, string>>({});
+
+  const selectedIdSet = React.useMemo(() => new Set(selectedIds), [selectedIds]);
+  const eligibleItems = React.useMemo(() => vm.items.filter(canSubmitToVendor), [vm.items]);
+  const selectedItems = React.useMemo(() => vm.items.filter((item) => selectedIdSet.has(item.id)), [selectedIdSet, vm.items]);
+  const allSelected = eligibleItems.length > 0 && eligibleItems.every((item) => selectedIdSet.has(item.id));
+  const indeterminate = !allSelected && eligibleItems.some((item) => selectedIdSet.has(item.id));
+  const isBulkSubmitting = Boolean(bulkProgress && bulkProgress.completed < bulkProgress.total);
+
+  const toggleSelection = React.useCallback((id: number): void => {
+    setSelectedIds((current) => current.indexOf(id) >= 0 ? current.filter((value) => value !== id) : current.concat(id));
+  }, []);
+
+  const toggleAllVisible = React.useCallback((): void => {
+    setSelectedIds(allSelected ? [] : eligibleItems.map((item) => item.id));
+  }, [allSelected, eligibleItems]);
+
+  React.useEffect(() => {
+    setSelectedIds([]);
+    setBulkResults([]);
+  }, [vm.currentPage, vm.appliedFilters, vm.pageSize]);
+
+  const runBulkSubmit = React.useCallback(async (items: readonly IRmaCaseListItem[]): Promise<void> => {
+    if (!items.length) return;
+    const keys = operationKeys.current;
+    items.forEach((item) => {
+      if (!keys[item.id]) keys[item.id] = `rma-bulk-submit-${item.id}-${Date.now()}`;
+    });
+    setConfirmBulkSubmit(false);
+    setBulkResults([]);
+    setBulkProgress({ completed: 0, total: items.length });
+    const results = await bulkSubmitService.submitMany(actor, items, keys, new Date().toISOString(), setBulkProgress);
+    setBulkResults(results);
+    setBulkProgress({ completed: items.length, total: items.length });
+    setSelectedIds(results.filter((item) => item.kind === "failed").map((item) => item.rmaCaseId));
+    await Promise.all([vm.retry(), vm.retrySummary()]);
+  }, [actor, bulkSubmitService, vm]);
+
+  const retryFailed = React.useCallback((): void => {
+    const failedIds = new Set(bulkResults.filter((item) => item.kind === "failed").map((item) => item.rmaCaseId));
+    void runBulkSubmit(vm.items.filter((item) => failedIds.has(item.id)));
+  }, [bulkResults, runBulkSubmit, vm.items]);
 
   const selectedStatusKey = vm.filters.statuses.length === 1 ? vm.filters.statuses[0] : "all";
   const selectedOutcomeKey = vm.filters.outcomes.length === 1 ? vm.filters.outcomes[0] : "all";
@@ -555,7 +644,16 @@ export const RmaListPageContent: React.FC<IRmaListPageContentProps> = ({ actor, 
       onInvoke: () => setIsPanelOpen(true),
       ariaLabel: "Mở bộ lọc nâng cao",
     },
-  ], [mobileTotalFilterCount, vm]);
+    {
+      id: "rma:list:bulk-submit",
+      label: selectedIds.length > 0 ? `Gửi hãng (${selectedIds.length})` : "Gửi hãng",
+      iconName: "Send",
+      intent: "primary",
+      onInvoke: () => setConfirmBulkSubmit(true),
+      disabled: selectedIds.length === 0 || isBulkSubmitting,
+      ariaLabel: "Gửi hãng các hồ sơ RMA đã chọn",
+    },
+  ], [isBulkSubmitting, mobileTotalFilterCount, selectedIds.length, vm]);
   useRegisterMobileActions("rma:list", mobileActions);
 
   return (
@@ -642,12 +740,35 @@ export const RmaListPageContent: React.FC<IRmaListPageContentProps> = ({ actor, 
           outcomeOptions={RMA_OUTCOME_CORE_OPTIONS}
           advancedFilterCount={isMobile ? mobileTotalFilterCount : vm.advancedFilterCount}
           onOpenAdvancedFilter={() => setIsPanelOpen(true)}
+          selectedCount={selectedIds.length}
+          bulkSubmitDisabled={selectedIds.length === 0 || isBulkSubmitting}
+          onBulkSubmit={() => setConfirmBulkSubmit(true)}
           hasActiveFilters={hasActiveFilters}
           onResetFilters={vm.reset}
           totalItems={vm.items.length}
           activeChips={activeChips}
           isMobile={isMobile}
         />
+
+        {selectedIds.length > 0 && (
+          <div className={styles.bulkToolbar} role="region" aria-label="Thao tác hàng loạt RMA">
+            <strong>Đã chọn {selectedIds.length} hồ sơ</strong>
+            <div className={styles.bulkToolbarActions}>
+              <DefaultButton text="Bỏ chọn" disabled={isBulkSubmitting} onClick={() => setSelectedIds([])} />
+            </div>
+          </div>
+        )}
+
+        {bulkProgress && (
+          <div className={styles.bulkResult} role="status" aria-live="polite">
+            {isBulkSubmitting
+              ? `Đang gửi ${bulkProgress.completed}/${bulkProgress.total} hồ sơ RMA...`
+              : `Đã gửi thành công ${bulkResults.filter((item) => item.kind === "submitted").length}/${bulkProgress.total} hồ sơ.`}
+            {!isBulkSubmitting && bulkResults.some((item) => item.kind === "failed") && (
+              <DefaultButton text="Thử lại hồ sơ lỗi" onClick={retryFailed} />
+            )}
+          </div>
+        )}
 
         {vm.state === "error" ? (
           <PageState
@@ -660,7 +781,7 @@ export const RmaListPageContent: React.FC<IRmaListPageContentProps> = ({ actor, 
             <div className={styles.desktopTable}>
               <DataTable
                 items={[...vm.items]}
-                columns={columns(onOpen)}
+                columns={columns(onOpen, { selectedIds: selectedIdSet, allSelected, indeterminate, disabled: isBulkSubmitting, toggle: toggleSelection, toggleAll: toggleAllVisible })}
                 loading={vm.state === "loading"}
                 scrollMode="page"
                 emptyTitle="Chưa có hồ sơ RMA"
@@ -671,7 +792,15 @@ export const RmaListPageContent: React.FC<IRmaListPageContentProps> = ({ actor, 
               {vm.items.map((item) => (
                 <article className={styles.mobileCard} key={item.id}>
                   <div className={styles.mobileCardHeader}>
-                    <Link onClick={() => onOpen(item.id)}>{item.code}</Link>
+                    <div className={styles.mobileSelection}>
+                      <CustomCheckbox
+                        checked={selectedIdSet.has(item.id)}
+                        disabled={isBulkSubmitting || !canSubmitToVendor(item)}
+                        onChange={() => toggleSelection(item.id)}
+                        ariaLabel={canSubmitToVendor(item) ? `Chọn hồ sơ ${item.code}` : `Hồ sơ ${item.code} chưa đủ điều kiện gửi hãng`}
+                      />
+                      <Link onClick={() => onOpen(item.id)}>{item.code}</Link>
+                    </div>
                     <div style={{ display: "flex", alignItems: "center", gap: "8px" }}>
                       <StatusBadge value={item.status} />
                       <RmaOverflowActions
@@ -696,6 +825,14 @@ export const RmaListPageContent: React.FC<IRmaListPageContentProps> = ({ actor, 
                     </div>
                   </div>
                   <div className={styles.mobileFields}>
+                    <div className={styles.field}>
+                      <span className={styles.fieldLabel}>RMA</span>
+                      <span>{item.vendorRmaNumber || "—"}</span>
+                    </div>
+                    <div className={styles.field}>
+                      <span className={styles.fieldLabel}>SR</span>
+                      <span>{item.vendorSrNumber || "—"}</span>
+                    </div>
                     <div className={styles.field}>
                       <span className={styles.fieldLabel}>Ticket</span>
                       <span>{item.ticketCode || `#${item.ticketId}`}</span>
@@ -851,6 +988,15 @@ export const RmaListPageContent: React.FC<IRmaListPageContentProps> = ({ actor, 
           </div>
         </div>
       </SidePanel>
+      <ConfirmDialog
+        open={confirmBulkSubmit}
+        title="Xác nhận gửi hãng"
+        subText={`Bạn sắp gửi ${selectedItems.length} hồ sơ RMA sang hãng: ${selectedItems.map((item) => item.code).join(", ")}.`}
+        confirmLabel="Gửi hãng"
+        confirmDisabled={selectedItems.length === 0}
+        onCancel={() => setConfirmBulkSubmit(false)}
+        onConfirm={() => void runBulkSubmit(selectedItems)}
+      />
     </PageLayout>
   );
 };

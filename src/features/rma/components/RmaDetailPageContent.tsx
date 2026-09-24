@@ -14,6 +14,8 @@ import { PageLayout } from "@core/ui/page/PageLayout";
 import { PageState } from "@core/ui/page/PageState";
 import { useRegisterMobileActions } from "@features/layout/dynamicActions";
 import type { IMobileActionItem } from "@features/layout/dynamicActions";
+import { getVendorSupportStatus, getVendorSupportStatusPresentation } from "@features/supportCatalog/helpers/VendorSupportStatus";
+import { CustomerServiceWarningPolicy } from "@features/supportCatalog/policies/CustomerServiceWarningPolicy";
 import type { IRmaRuntime } from "../contracts/IRmaRuntime";
 import type { IRmaCase, IRmaEvent } from "../domain/RmaTypes";
 import { useRmaDetailVM } from "../viewmodels/useRmaDetailVM";
@@ -72,6 +74,32 @@ const RMA_EVENT_LABELS: Readonly<Record<string, string>> = {
 
 const rmaStatusLabel = (status?: string): string => status ? RMA_STATUS_LABELS[status] || status : "—";
 const rmaOutcomeLabel = (outcome?: string): string => outcome ? RMA_OUTCOME_LABELS[outcome] || outcome : "—";
+
+const formatDate = (value?: string): string | undefined => {
+  if (!value) return undefined;
+  const date = new Date(value.length === 10 ? `${value}T00:00:00` : value);
+  return Number.isNaN(date.getTime()) ? value : date.toLocaleDateString("vi-VN");
+};
+
+const formatMilestone = (date?: string, events: readonly IRmaEvent[] = [], eventType?: string): string | undefined => {
+  if (!date) return undefined;
+  const event = events.filter((entry) => entry.eventType === eventType && entry.persistenceState === "Completed")
+    .sort((a, b) => b.occurredAt.localeCompare(a.occurredAt))[0];
+  if (!event || event.occurredAt.slice(0, 10) !== date.slice(0, 10)) return formatDate(date);
+  const occurredAt = new Date(event.occurredAt);
+  return Number.isNaN(occurredAt.getTime()) ? formatDate(date) : occurredAt.toLocaleString("vi-VN", { hour: "2-digit", minute: "2-digit", day: "2-digit", month: "2-digit", year: "numeric" });
+};
+
+const SupportDeadline: React.FC<{ date?: string; source: "customer" | "vendor" }> = ({ date, source }) => {
+  const parsed = date ? new Date(date) : undefined;
+  const end = parsed && !Number.isNaN(parsed.getTime()) ? parsed : undefined;
+  const status = source === "customer" ? CustomerServiceWarningPolicy.calculate(end) : getVendorSupportStatus(end);
+  const presentation = getVendorSupportStatusPresentation(status);
+  return <span style={{ display: "inline-flex", alignItems: "center", flexWrap: "wrap", gap: 8 }}>
+    <span>{formatDate(date) || "—"}</span>
+    <span style={{ display: "inline-block", padding: "2px 8px", borderRadius: 12, fontSize: 11, fontWeight: 600, color: presentation.color, backgroundColor: presentation.backgroundColor, whiteSpace: "nowrap" }}>{presentation.label}</span>
+  </span>;
+};
 
 const TimelineItem: React.FC<{ event: IRmaEvent }> = ({ event }) => (
   <li className={styles.timelineItem}>
@@ -140,6 +168,7 @@ export const RmaDetailPageContent: React.FC<IRmaDetailPageContentProps> = ({ rma
     actor: runtime.actor,
     caseService: runtime.caseService,
     tickets: runtime.tickets,
+    mdm: runtime.mdm,
     events: runtime.events,
     attachments: runtime.attachments,
     authorization: runtime.authorization,
@@ -273,8 +302,17 @@ export const RmaDetailPageContent: React.FC<IRmaDetailPageContentProps> = ({ rma
           <section className={styles.surface} aria-labelledby="rma-vendor-device-heading">
             <h2 id="rma-vendor-device-heading" className={styles.sectionTitle}>
               <Icon iconName="Devices3" className={styles.sectionIcon} aria-hidden="true" />
-              Thông tin Thiết bị & Hãng
+              Thông tin chi tiết
             </h2>
+            <div className={styles.subBlock}>
+              <h3 className={styles.subBlockTitle}>Khách hàng & dự án</h3>
+              <div className={styles.detailGrid}>
+                <Field label="Khách hàng" value={item.customerName || vm.ticket?.customerCode || item.customerCode} />
+                <Field label="Dự án" value={vm.project?.name || item.projectName || item.projectCode} />
+                <Field label="Hạn hỗ trợ khách hàng" value={<SupportDeadline date={vm.project?.serviceEndDate} source="customer" />} />
+                <Field label="Hạn hỗ trợ hãng" value={<SupportDeadline date={vm.device?.supportEndAt} source="vendor" />} />
+              </div>
+            </div>
             <div className={styles.subBlock}>
               <h3 className={styles.subBlockTitle}>Thông tin hãng</h3>
               <div className={styles.detailGrid}>
@@ -287,9 +325,7 @@ export const RmaDetailPageContent: React.FC<IRmaDetailPageContentProps> = ({ rma
             <div className={styles.subBlock}>
               <h3 className={styles.subBlockTitle}>Thiết bị</h3>
               <div className={styles.detailGrid}>
-                <Field label="Thiết bị cũ" value={item.oldDeviceCode || `#${item.oldDeviceId}`} />
                 <Field label="Serial cũ" value={item.oldSerialSnapshot} />
-                <Field label="Thiết bị thay thế" value={item.newDeviceCode || (item.newDeviceId ? `#${item.newDeviceId}` : undefined)} />
                 <Field label="Serial mới" value={item.newSerialCandidate} />
               </div>
             </div>
@@ -301,14 +337,14 @@ export const RmaDetailPageContent: React.FC<IRmaDetailPageContentProps> = ({ rma
               Các mốc nghiệp vụ
             </h2>
             <div className={styles.milestoneGrid}>
-              <Field label="Tạo RMA" value={item.rmaCreatedAt} />
-              <Field label="Gửi hãng" value={item.submittedToVendorAt} />
-              <Field label="Hãng xử lý" value={item.vendorProcessingAt} />
-              <Field label="Nhận thiết bị tốt" value={item.goodDeviceReceivedAt} />
-              <Field label="Lắp đặt/xác minh" value={item.customerInstalledAt} />
-              <Field label="Nhập kho hàng lỗi" value={item.defectiveDeviceReceivedAt} />
-              <Field label="Trả hàng lỗi" value={item.defectiveDeviceReturnedAt} />
-              <Field label="Đóng" value={item.closedAt} />
+              <Field label="Tạo RMA" value={formatMilestone(item.rmaCreatedAt, vm.timeline, "Created")} />
+              <Field label="Gửi hãng" value={formatMilestone(item.submittedToVendorAt, vm.timeline, "SubmittedToVendor")} />
+              <Field label="Hãng xử lý" value={formatMilestone(item.vendorProcessingAt, vm.timeline, "VendorProcessingStarted")} />
+              <Field label="Nhận thiết bị tốt" value={formatMilestone(item.goodDeviceReceivedAt, vm.timeline, "GoodDeviceReceived")} />
+              <Field label="Lắp đặt/xác minh" value={formatMilestone(item.customerInstalledAt, vm.timeline, "InstallationVerified")} />
+              <Field label="Nhập kho hàng lỗi" value={formatMilestone(item.defectiveDeviceReceivedAt, vm.timeline, "DefectiveDeviceReceived")} />
+              <Field label="Trả hàng lỗi" value={formatMilestone(item.defectiveDeviceReturnedAt, vm.timeline, "DefectiveDeviceReturned")} />
+              <Field label="Đóng" value={formatMilestone(item.closedAt, vm.timeline, "Closed")} />
             </div>
           </section>
 

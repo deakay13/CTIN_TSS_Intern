@@ -1,21 +1,22 @@
 
 require("./RmaFilter.module.css");
 const styles = {
-  filterWrapper: 'filterWrapper_208e1dc9',
-  toolbarContainer: 'toolbarContainer_208e1dc9',
-  filterToolbar: 'filterToolbar_208e1dc9',
-  searchCol: 'searchCol_208e1dc9',
-  selectCol: 'selectCol_208e1dc9',
-  actionCol: 'actionCol_208e1dc9',
-  advancedFilterBtn: 'advancedFilterBtn_208e1dc9',
-  hasFilter: 'hasFilter_208e1dc9',
-  filterCountBadge: 'filterCountBadge_208e1dc9',
-  activeChipsRow: 'activeChipsRow_208e1dc9',
-  chipsLabel: 'chipsLabel_208e1dc9',
-  chipTag: 'chipTag_208e1dc9',
-  chipRemove: 'chipRemove_208e1dc9',
-  clearAllChip: 'clearAllChip_208e1dc9',
-  mobile: 'mobile_208e1dc9'
+  filterWrapper: 'filterWrapper_6bcff269',
+  toolbarContainer: 'toolbarContainer_6bcff269',
+  filterToolbar: 'filterToolbar_6bcff269',
+  searchCol: 'searchCol_6bcff269',
+  selectCol: 'selectCol_6bcff269',
+  actionCol: 'actionCol_6bcff269',
+  bulkSubmitBtn: 'bulkSubmitBtn_6bcff269',
+  advancedFilterBtn: 'advancedFilterBtn_6bcff269',
+  hasFilter: 'hasFilter_6bcff269',
+  filterCountBadge: 'filterCountBadge_6bcff269',
+  activeChipsRow: 'activeChipsRow_6bcff269',
+  chipsLabel: 'chipsLabel_6bcff269',
+  chipTag: 'chipTag_6bcff269',
+  chipRemove: 'chipRemove_6bcff269',
+  clearAllChip: 'clearAllChip_6bcff269',
+  mobile: 'mobile_6bcff269'
 };
 
 export default styles;

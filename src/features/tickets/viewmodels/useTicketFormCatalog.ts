@@ -201,14 +201,16 @@ export const useTicketFormCatalog = ({
       }).catch(reportError));
     }
 
-    if (mode === "triage" || mode === "assignment") {
-      requests.push(catalogAdapter.loadSupportTeams().then((loaded) => {
+    if (mode === "create" || mode === "triage" || mode === "assignment") {
+      const loadSupportTeams = (catalogAdapter as Partial<TicketCatalogAdapter>).loadSupportTeams;
+      if (loadSupportTeams) requests.push(loadSupportTeams.call(catalogAdapter).then((loaded: readonly { value: string; label: string }[]) => {
         if (isMounted && loaded.length > 0) setSupportTeams(loaded);
       }).catch(reportError));
     }
 
-    if (mode === "assignment" && includeTeamMembers) {
-      requests.push(catalogAdapter.loadTeamMembers().then((loaded) => {
+    if ((mode === "create" || mode === "assignment") && includeTeamMembers) {
+      const loadTeamMembers = (catalogAdapter as Partial<TicketCatalogAdapter>).loadTeamMembers;
+      if (loadTeamMembers) requests.push(loadTeamMembers.call(catalogAdapter).then((loaded: typeof teamMembers) => {
         if (isMounted) setTeamMembers(loaded);
       }).catch(reportError));
     }

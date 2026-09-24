@@ -65,7 +65,7 @@ export const TicketTechnicalClassificationForm: React.FC<ITicketTechnicalClassif
   const severityDropdownOptions = React.useMemo(() => {
     return severities.map((sev) => ({
       value: String(sev.id),
-      label: formatTicketSeverityDisplay(sev.code) || sev.label || sev.code || "Chưa xác định",
+      label: sev.label || formatTicketSeverityDisplay(sev.code) || sev.code || "Chưa xác định",
     }));
   }, [severities]);
 
@@ -137,7 +137,7 @@ export const TicketTechnicalClassificationForm: React.FC<ITicketTechnicalClassif
           <div className={styles.changeNotice}>
             <span>Giá trị ban đầu: <strong>{formatTicketSeverityDisplay(originalSeverityLabel) || originalSeverityLabel || "Chưa xác định"}</strong></span>
             <span className={styles.arrowIcon}>→</span>
-            <span>Giá trị mới: <strong>{severityDisplayOverride || formatTicketSeverityDisplay(selectedSeverity?.code) || selectedSeverity?.label || selectedSeverity?.code || "Chưa xác định"}</strong></span>
+            <span>Giá trị mới: <strong>{severityDisplayOverride || selectedSeverity?.label || formatTicketSeverityDisplay(selectedSeverity?.code) || selectedSeverity?.code || "Chưa xác định"}</strong></span>
           </div>
         )}
 

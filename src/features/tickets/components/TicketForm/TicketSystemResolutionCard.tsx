@@ -1,12 +1,75 @@
 import * as React from "react";
 import { Icon } from "@fluentui/react";
+import { ActionButton } from "@core/ui/buttons";
+import { InlineAlert } from "@core/ui/InlineAlert";
 import type { ITicketRoutingRecommendation } from "../../contracts/ITicketDependencyGateways";
 import type { TicketScopeResolutionState, TicketScopeStatus } from "../../contracts/ITicketContracts";
 import { TicketRoutingRecommendation } from "./TicketRoutingRecommendation";
+import type { IAssignmentRecommendationSummary } from "../../viewmodels/useTicketAssignmentSelectionVM";
 import type { ITicketRoutingPresentation } from "../../viewmodels/ticketRoutingRecommendationPresentation";
 import { getVendorSupportStatus, getVendorSupportStatusPresentation } from "@features/supportCatalog/helpers/VendorSupportStatus";
 import { CustomerServiceWarningPolicy } from "@features/supportCatalog/policies/CustomerServiceWarningPolicy";
 import styles from "../../styles/TicketForm.module.scss";
+import assignmentStyles from "../../styles/TicketActionPanel.module.scss";
+import routingStyles from "../../styles/TicketRoutingRecommendation.module.scss";
+
+const AssignmentRecommendation: React.FC<{ recommendation: IAssignmentRecommendationSummary }> = ({ recommendation }) => {
+  const reasons = Array.from(new Set(recommendation.matchReasons.filter(Boolean)));
+  const suggestedTeam = recommendation.suggestedTeam;
+
+  return (
+    <div className={routingStyles.container} aria-label="Nhóm hỗ trợ đề xuất (ADM)">
+      <span className={routingStyles.itemLabel}>Nhóm hỗ trợ đề xuất (ADM)</span>
+      <div className={recommendation.prompt ? `${assignmentStyles.admRecommendationBox} ${assignmentStyles.recommendationPlaceholder}` : assignmentStyles.admRecommendationBox} aria-live="polite">
+        {recommendation.isLoading ? <div className={routingStyles.statusLoading} role="status">
+          <Icon iconName="Sync" className={routingStyles.statusLoadingIcon} aria-hidden="true" />
+          <span>{recommendation.title}</span>
+        </div> : recommendation.prompt ? <div className={assignmentStyles.recommendHeader}>
+          <Icon iconName="Info" aria-hidden="true" />
+          <span>{recommendation.prompt}</span>
+        </div> : <div className={assignmentStyles.recommendHeader}>
+          <span>Gợi ý phân bổ:</span>
+          <strong>{recommendation.title}</strong>
+        </div>}
+
+        {!recommendation.isLoading && suggestedTeam && (
+          <>
+            {suggestedTeam.eligibleMemberCount !== undefined && (
+              <div className={assignmentStyles.recommendMeta}>
+                {suggestedTeam.eligibleMemberCount} nhân sự phù hợp
+              </div>
+            )}
+            {reasons.length > 0 && (
+              <details className={assignmentStyles.recommendDetails}>
+                <summary className={assignmentStyles.recommendSummary}>Xem lý do gợi ý</summary>
+                <ul className={assignmentStyles.recommendCriteria}>
+                  {reasons.map((reason) => <li key={reason}>{reason}</li>)}
+                </ul>
+              </details>
+            )}
+            {recommendation.suggestedMember && (
+              <div className={assignmentStyles.recommendedMember}>
+                <span className={assignmentStyles.recommendResultFade}>
+                  Tự điền nhân viên phụ trách: <strong>{recommendation.suggestedMember.userName}</strong>
+                  {recommendation.suggestedMemberIsLeader && " · Trưởng nhóm phù hợp"}
+                </span>
+              </div>
+            )}
+          </>
+        )}
+
+        {!recommendation.isLoading && recommendation.conflictMessage && <InlineAlert type="warning" message={recommendation.conflictMessage} />}
+        {!recommendation.isLoading && recommendation.conflictReason && <InlineAlert type="warning" message={recommendation.conflictReason} />}
+        {recommendation.error && (
+          <div>
+            <InlineAlert type="warning" message={recommendation.error} />
+            {recommendation.retry && <ActionButton iconName="Refresh" label="Thử lại gợi ý" onClick={recommendation.retry} variant="ghost" />}
+          </div>
+        )}
+      </div>
+    </div>
+  );
+};
 
 export interface ITicketSystemResolutionValues {
   scopeStatus?: TicketScopeStatus;
@@ -19,6 +82,7 @@ export interface ITicketSystemResolutionValues {
   vendorSupportEndAt?: string;
   vendorSupportPeriods?: readonly import("../../contracts/ITicketDependencyGateways").ITicketDeviceSupportPeriod[];
   vendorSupportSource?: "relation" | "legacy-device";
+  severityLevel?: string;
   slaName?: string;
   firstResponseTarget?: string;
   resolutionTarget?: string;
@@ -38,11 +102,13 @@ export interface ITicketSystemResolutionValues {
 export interface ITicketSystemResolutionCardProps {
   resolution: ITicketSystemResolutionValues;
   onRetryRouting?(): void;
+  assignmentRecommendation?: IAssignmentRecommendationSummary;
 }
 
 export const TicketSystemResolutionCard: React.FC<ITicketSystemResolutionCardProps> = ({
   resolution,
   onRetryRouting,
+  assignmentRecommendation,
 }) => {
   const scopeState =
     resolution.scopeResolutionState ||
@@ -86,7 +152,11 @@ export const TicketSystemResolutionCard: React.FC<ITicketSystemResolutionCardPro
             </div>
           )}
 
-          {resolution.routingPresentation && (
+          {assignmentRecommendation ? (
+            <div className={styles.noticeMargin}>
+              <AssignmentRecommendation recommendation={assignmentRecommendation} />
+            </div>
+          ) : resolution.routingPresentation && (
             <div className={styles.noticeMargin}>
               <TicketRoutingRecommendation
                 presentation={resolution.routingPresentation}
@@ -288,7 +358,11 @@ export const TicketSystemResolutionCard: React.FC<ITicketSystemResolutionCardPro
               </div>
             </div>
           </div>
-          {resolution.routingPresentation && (
+          {assignmentRecommendation ? (
+            <div className={styles.resolutionItem}>
+              <AssignmentRecommendation recommendation={assignmentRecommendation} />
+            </div>
+          ) : resolution.routingPresentation && (
             <div className={styles.resolutionItem}>
               <TicketRoutingRecommendation
                 presentation={resolution.routingPresentation}

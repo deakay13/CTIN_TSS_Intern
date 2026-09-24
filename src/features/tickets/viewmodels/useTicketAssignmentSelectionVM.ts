@@ -1,5 +1,5 @@
 import * as React from "react";
-import { formatRegionDisplay } from "@features/supportCore";
+import { formatRegionDisplay, normalizeRegionCode } from "@features/supportCore";
 import { useTicketAssignmentCandidatesVM } from "./useTicketAssignmentCandidatesVM";
 import { candidateMatchesIdentity, filterAssignmentCandidates, getAssigneeSupportRegions } from "../services/policies/TicketAssignmentCandidatePolicy";
 import type { TicketCatalogAdapter } from "../adapters/TicketUiAdapters";
@@ -8,6 +8,7 @@ import type {
   ITicketRoutingContext,
   ITicketRoutingSpecializationOption,
   ITicketRoutingTechnologyOption,
+  ITicketRoutingTeamMatch,
 } from "../contracts/ITicketDependencyGateways";
 import type { ITicket } from "../models/ITicket";
 import {
@@ -21,6 +22,7 @@ import { useTicketScopeRecommendationVM } from "../viewmodels/useTicketScopeReco
 import { useTicketRoutingTaxonomyVM } from "../viewmodels/useTicketRoutingTaxonomyVM";
 
 const EMPTY_TEAM_MEMBERS: readonly ITeamMemberWorkload[] = [];
+const EMPTY_RECOMMENDATION_REASONS: readonly string[] = [];
 
 interface IAssignmentRoutingSelection {
   domainKey: string;
@@ -28,7 +30,29 @@ interface IAssignmentRoutingSelection {
   technologyKey: string;
 }
 
+export interface IAssignmentRecommendationSummary {
+  readonly prompt?: string;
+  readonly title: string;
+  readonly suggestedTeam?: ITicketRoutingTeamMatch;
+  readonly suggestedMember?: Pick<ITeamMemberWorkload, "userId" | "userName">;
+  readonly suggestedMemberIsLeader: boolean;
+  readonly matchReasons: readonly string[];
+  readonly isLoading: boolean;
+  readonly error?: string;
+  readonly conflictMessage?: string;
+  readonly conflictReason?: string;
+  retry?(): void;
+}
+
 const normalizeKey = (value: string | undefined): string => value?.trim() || "";
+
+const selectAssigneeRegion = (regions: readonly string[]): string | undefined => {
+  const specificRegions = regions.filter((region) => {
+    const code = normalizeRegionCode(region);
+    return code === "NORTH" || code === "CENTRAL" || code === "SOUTH";
+  });
+  return specificRegions[0] || regions[0];
+};
 
 const sameKey = (left: string | undefined, right: string | undefined): boolean =>
   Boolean(left && right && left.trim().toLocaleLowerCase() === right.trim().toLocaleLowerCase());
@@ -70,6 +94,9 @@ export interface ITicketAssignmentStepProps {
   canBackToTriage?: boolean;
   onBackToTriage(): void;
   onSubmitAssignment(values: IAssignmentFormValues): Promise<void> | void;
+  /** Renders the existing assignment experience inside another form without its own submit footer. */
+  embedded?: boolean;
+  onAssignmentChange?(values: IAssignmentFormValues, isReady: boolean, recommendation?: IAssignmentRecommendationSummary): void;
 }
 
 export const useTicketAssignmentSelectionVM = ({
@@ -304,9 +331,14 @@ export const useTicketAssignmentSelectionVM = ({
       if (!checkAssignmentReadyRef.current()) {
         throw new Error("Chưa đủ điều kiện phân bổ hợp lệ.");
       }
+      const assigneeRegions = getAssigneeSupportRegions(candidatesVM.candidates || [],
+        values.assignedTeamId, values.primaryAssigneeId, {
+          domainKey: resolvedDomainKey, specializationKey: routingSelection.specializationKey,
+        });
       return onSubmitAssignment({
         ...values,
         routingRegion: effectiveRoutingContext.region,
+        assigneeRegion: selectAssigneeRegion(assigneeRegions),
         routingProjectKey: effectiveRoutingContext.projectKey,
         routingDomainKey: effectiveRoutingContext.domainKey,
         routingSpecializationKey: effectiveRoutingContext.specializationKey || "",
@@ -322,7 +354,8 @@ export const useTicketAssignmentSelectionVM = ({
   const handleDomainChange = (value: string): void => {
     setDomainTouched(true);
     if (sameKey(value, routingSelection.domainKey) || (!value && !routingSelection.domainKey)) return;
-    clearAssignmentForRoutingChange();
+    vm.resetAssignmentForRoutingChange();
+    setSelectionNotice(undefined);
     setRoutingSelection((previous) => ({
       ...previous,
       domainKey: value,
@@ -456,6 +489,7 @@ export const useTicketAssignmentSelectionVM = ({
     vm.values.assignedTeamId, vm.values.primaryAssigneeId, {
       domainKey: resolvedDomainKey, specializationKey: routingSelection.specializationKey,
     });
+  const assigneeRegion = selectAssigneeRegion(supportRegions);
   const assigneeSupportRegionLabel = isRoutingContextReady === false || routingTaxonomy.isLoading || candidatesVM.isLoading
     ? "Đang tải khu vực hỗ trợ..."
     : candidatesVM.error ? "Không thể tải khu vực hỗ trợ"
@@ -599,6 +633,23 @@ export const useTicketAssignmentSelectionVM = ({
     : "Chưa có nhóm được gợi ý";
   const recommendationPrompt = !selectedDomain && blockingReason === "Chọn lĩnh vực để tìm nhân sự phù hợp."
     ? "Chọn lĩnh vực để xem nhóm và nhân viên phù hợp." : undefined;
+  const assignmentRecommendation: IAssignmentRecommendationSummary = {
+    prompt: recommendationPrompt,
+    title: recommendationTitle,
+    suggestedTeam: suggested,
+    suggestedMember: !employeeFirst && suggestedAssignee
+      ? { userId: suggestedAssignee.userId, userName: suggestedAssignee.userName }
+      : undefined,
+    suggestedMemberIsLeader: !employeeFirst && Boolean(suggestedAssignee && isPrimaryLeader(suggestedAssignee)),
+    matchReasons: suggested?.matchReasons || EMPTY_RECOMMENDATION_REASONS,
+    isLoading: routingTaxonomy.isLoading || routing.isLoading || (candidateReadBlocking && !candidatesVM.error),
+    error: routing.error,
+    conflictMessage: hasValidRoutingSelection && !routing.isLoading && !routing.error && hasRoutingConflict
+      ? routingConflictMessage : undefined,
+    conflictReason: hasValidRoutingSelection && !routing.isLoading && !routing.error && !hasRoutingConflict
+      ? routing.recommendation?.conflictReason : undefined,
+    retry: routing.retry,
+  };
   const showNoMatchingTeams = hasValidRoutingSelection && !candidatesVM.isLoading && !candidatesVM.error
     && !routing.isLoading && !routing.error && teamOptions.length === 0;
   // Missing user criteria is an idle form, not an initial network request.
@@ -607,6 +658,15 @@ export const useTicketAssignmentSelectionVM = ({
     || Boolean(assignmentRoutingAdapter && isRoutingContextReady !== false && canUseRoutingRecommendation
       && (routing.isLoading || !routing.recommendation))
   );
+  const assignmentValues: IAssignmentFormValues = {
+    ...vm.values,
+    routingRegion: effectiveRoutingContext.region,
+    assigneeRegion,
+    routingProjectKey: effectiveRoutingContext.projectKey,
+    routingDomainKey: effectiveRoutingContext.domainKey,
+    routingSpecializationKey: effectiveRoutingContext.specializationKey || "",
+    routingTechnologyKey: effectiveRoutingContext.technologyKey || "",
+  };
   return {
     isInitialLoading,
     domainError: domainTouched && !selectedDomain ? "Vui lòng chọn lĩnh vực." : undefined,
@@ -615,7 +675,7 @@ export const useTicketAssignmentSelectionVM = ({
     showNoMatchingTeams, specializationError, technologyError,
     waitingForEmployee,
     showAssignmentDetails: !waitingForEmployee,
-    showTeamDetails: !employeeFirst || Boolean(selectedEmployee && vm.values.assignedTeamId),
+    showTeamDetails: !employeeFirst || Boolean(selectedEmployee && vm.values.assignedTeamId), assignmentValues, assignmentRecommendation,
     vm, isOutOfScope, isConfirmOpen, setIsConfirmOpen, routingTaxonomy, routing,
     assignmentRoutingAdapter, hasValidRoutingSelection, routingSelection, effectiveRegionLabel, assigneeSupportRegionLabel,
     routingSpecializationOptions, routingTechnologyOptions,

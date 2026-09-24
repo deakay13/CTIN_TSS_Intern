@@ -662,12 +662,16 @@
 .staticRegionText {
   display: flex;
   align-items: center;
-  min-height: 24px;
-  padding: 4px 0;
-  color: #1e293b;
-  font-size: 13px;
-  font-weight: 500;
-  line-height: 1.5;
+  box-sizing: border-box;
+  min-height: 44px;
+  padding: 10px 14px;
+  color: var(--color-neutral-800, #1f2937);
+  background: var(--color-neutral-100, #f1f5f9);
+  border: 1px solid var(--color-neutral-300, #cbd5e1);
+  border-radius: 8px;
+  font-size: 14px;
+  font-weight: 600;
+  line-height: 1.4;
 }
 
 .routingScopeHint {
@@ -828,10 +832,14 @@
 }
 
 .collaboratorBox {
-  background: #f8fafc;
-  border: 1px solid #cbd5e1;
+  display: flex;
+  align-items: center;
+  box-sizing: border-box;
+  min-height: 44px;
+  background: var(--color-neutral-100, #f1f5f9);
+  border: 1px solid var(--color-neutral-300, #cbd5e1);
   border-radius: 8px;
-  padding: 10px 12px;
+  padding: 6px 10px;
   max-height: 140px;
   overflow-y: auto;
 }
@@ -840,15 +848,17 @@
   display: flex;
   flex-wrap: wrap;
   gap: 8px;
+  width: 100%;
 }
 
 .collaboratorCheckItem {
   display: inline-flex;
   align-items: center;
   gap: 6px;
+  min-height: 32px;
   padding: 5px 10px;
-  background: #fff;
-  border: 1px solid #e2e8f0;
+  background: var(--color-surface-base, #fff);
+  border: 1px solid var(--color-neutral-200, #e2e8f0);
   border-radius: 6px;
   font-size: 12px;
   font-weight: 500;
@@ -858,8 +868,13 @@
   transition: all 0.15s ease;
 
   &:hover {
-    border-color: #93c5fd;
-    background: #eff6ff;
+    border-color: var(--color-primary-300, #7dd3fc);
+    background: var(--color-primary-100, #e0f2fe);
+  }
+
+  &:focus-within {
+    outline: 2px solid rgba(var(--color-primary-600-rgb, 0, 106, 173), 0.35);
+    outline-offset: 1px;
   }
 
   input[type="checkbox"] {
@@ -869,15 +884,15 @@
 }
 
 .collaboratorChecked {
-  background: #eff6ff !important;
-  border-color: #0078d4 !important;
-  color: #0078d4 !important;
+  background: var(--color-primary-100, #e0f2fe) !important;
+  border-color: var(--color-primary-600, #006aad) !important;
+  color: var(--color-primary-800, #004a7a) !important;
   font-weight: 600 !important;
 }
 
 .emptyCollaboratorText {
   font-size: 12px;
-  color: #94a3b8;
+  color: var(--color-neutral-500, #64748b);
   font-style: italic;
 }
 

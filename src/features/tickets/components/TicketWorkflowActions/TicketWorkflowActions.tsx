@@ -29,7 +29,7 @@ import type {
 } from "../../models/ITicketTriage";
 import type { ITriageFormValues } from "../../viewmodels/useTicketTriageVM";
 import type { IAssignmentFormValues } from "../../viewmodels/useTicketAssignmentVM";
-import { TicketActionPanel, type ITicketAssignmentSubmissionResult, type TicketActionType } from "../TicketActionPanel/TicketActionPanel";
+import { TicketActionPanel, type ITicketAssignmentSubmissionResult, type ITicketMutationResult, type TicketActionType } from "../TicketActionPanel/TicketActionPanel";
 import { getTicketStatusAction, getTicketStatusActionLabel, type TicketStatusAction } from "../TicketActionPanel/TicketStatusAction";
 import { toTicketUserMessage } from "../../viewmodels/ticketUserMessage";
 import styles from "../../styles/TicketWorkflowActions.module.scss";
@@ -39,6 +39,8 @@ const contextualMenuStyles: Partial<IContextualMenuStyles> = {
     borderRadius: 8,
     border: "none",
     backgroundColor: "#ffffff",
+    minWidth: 260,
+    maxWidth: "calc(100vw - 32px)",
   },
   list: {
     padding: "4px 0",
@@ -74,6 +76,32 @@ const contextualMenuStyles: Partial<IContextualMenuStyles> = {
           },
           "&.destructive-action-item:hover .ms-ContextualMenu-icon": {
             color: "#dc2626",
+          },
+          "&.apply-action-item": {
+            alignItems: "center",
+            backgroundColor: "#0078d4",
+            border: "1px solid #0078d4",
+            boxSizing: "border-box",
+            color: "#ffffff",
+            display: "flex",
+            fontWeight: 600,
+            justifyContent: "center",
+            margin: "8px 8px 4px auto",
+            minWidth: 76,
+            padding: "0 12px",
+            textAlign: "center",
+            width: "fit-content",
+          },
+          "&.apply-action-item .ms-ContextualMenu-itemText": {
+            color: "#ffffff",
+          },
+          "&.apply-action-item:hover": {
+            backgroundColor: "#106ebe",
+            borderColor: "#106ebe",
+            color: "#ffffff",
+          },
+          "&.apply-action-item:hover .ms-ContextualMenu-itemText": {
+            color: "#ffffff",
           },
         },
       },
@@ -129,6 +157,31 @@ const moreButtonStyles: IButtonStyles = {
   },
 };
 
+const ACTION_PREFERENCES_KEY = "tss:tickets:detail:workflow-actions";
+const DEFAULT_ACTION_KEYS = ["status", "assign", "resolve"];
+
+interface IConfigurableAction {
+  key: string;
+  label: string;
+  iconName: string;
+  disabled: boolean;
+  loading?: boolean;
+  destructive?: boolean;
+  invoke(): void;
+}
+
+const loadSelectedActionKeys = (): string[] => {
+  if (typeof window === "undefined") return DEFAULT_ACTION_KEYS;
+  try {
+    const stored = JSON.parse(window.localStorage.getItem(ACTION_PREFERENCES_KEY) || "null");
+    return Array.isArray(stored) && stored.every((key) => typeof key === "string")
+      ? stored
+      : DEFAULT_ACTION_KEYS;
+  } catch {
+    return DEFAULT_ACTION_KEYS;
+  }
+};
+
 export interface ITicketWorkflowActionsProps {
   ticket: ITicket;
   availableStatuses: readonly TktStatus[];
@@ -156,7 +209,7 @@ export interface ITicketWorkflowActionsProps {
   onCorrectWorklog?(sourceActivityId: number, input: ITicketWorklogInput, reason: string): Promise<string | void> | string | void;
   onRetryWorklogAttachments?(activityId: number, attachments: readonly import("../../contracts/ITicketContracts").IWorklogAttachmentInput[]): Promise<string | void> | string | void;
   onMilestone?(milestone: TicketManualMilestone, expectedVersion?: string): Promise<void> | void;
-  onCorrectScope?(values: ITicketScopeCorrectionValues, expectedVersion?: string): Promise<void> | void;
+  onCorrectScope?(values: ITicketScopeCorrectionValues, expectedVersion?: string): Promise<ITicketMutationResult | void> | ITicketMutationResult | void;
   onUpdateMetadata?(values: IUpdateTicketMetadataValues, expectedVersion?: string): Promise<void> | void;
   closureFormGateway?: ITicketWorkflowFormGateway;
   extraActions?: React.ReactNode;
@@ -195,6 +248,8 @@ export const TicketWorkflowActions: React.FC<ITicketWorkflowActionsProps> = ({
   const [activeAction, setActiveAction] = React.useState<TicketActionType | undefined>();
   const [statusError, setStatusError] = React.useState<string | undefined>();
   const [isRunningStatus, setIsRunningStatus] = React.useState(false);
+  const [selectedActionKeys, setSelectedActionKeys] = React.useState<string[]>(loadSelectedActionKeys);
+  const [draftActionKeys, setDraftActionKeys] = React.useState<string[]>(selectedActionKeys);
   const statusSubmissionRef = React.useRef(false);
   const extraActionsRef = React.useRef<HTMLDivElement>(null);
   const [extraActionInfo, setExtraActionInfo] = React.useState<{ hasAction: boolean; label?: string; disabled: boolean }>({
@@ -207,8 +262,11 @@ export const TicketWorkflowActions: React.FC<ITicketWorkflowActionsProps> = ({
     const check = () => {
       const host = extraActionsRef.current as HTMLDivElement & { querySelector?: (selector: string) => HTMLButtonElement | null };
       const button = host.querySelector?.("button");
+      const label = button?.getAttribute("aria-label")?.trim()
+        || button?.querySelector("span")?.textContent?.trim()
+        || button?.textContent?.trim();
       const nextInfo = button
-        ? { hasAction: true, label: button.textContent?.trim() || "Tạo RMA", disabled: button.disabled }
+        ? { hasAction: true, label: label || "Tạo RMA", disabled: button.disabled }
         : { hasAction: false, label: undefined, disabled: false };
       setExtraActionInfo((current) => (
         current.hasAction === nextInfo.hasAction &&
@@ -245,7 +303,7 @@ export const TicketWorkflowActions: React.FC<ITicketWorkflowActionsProps> = ({
   ], [capabilities, isExecuting, onWorklog, ticket.id]);
   useRegisterMobileActions("tickets:detail:" + ticket.id, mobileActions);
 
-  const runStatusAction = async (action: TicketStatusAction): Promise<void> => {
+  const runStatusAction = React.useCallback(async (action: TicketStatusAction): Promise<void> => {
     if (action === "wait") {
       setStatusError(undefined);
       setActiveAction("status");
@@ -263,148 +321,119 @@ export const TicketWorkflowActions: React.FC<ITicketWorkflowActionsProps> = ({
       statusSubmissionRef.current = false;
       setIsRunningStatus(false);
     }
-  };
+  }, [onChangeStatus, ticket.version]);
 
-  const moreMenuItems = React.useMemo<IContextualMenuItem[]>(() => {
-    const items: IContextualMenuItem[] = [];
+  const isOutOfScopeTicket = ticket.scopeResolutionState === "OutOfScope" || ticket.scopeStatus === "OutOfScope";
+  const hasAssignmentAction = Boolean((onAssign || onSubmitAssignment) && can("canAssign"));
+  const hasScopeCorrectionAction = Boolean(
+    onCorrectScope &&
+    can("canCorrectScope") &&
+    ticket.status !== "New" &&
+    isOutOfScopeTicket,
+  );
 
-    if ((onAssign || onSubmitAssignment) && can("canAssign")) {
+  const configurableActions = React.useMemo<IConfigurableAction[]>(() => {
+    const items: IConfigurableAction[] = [];
+
+    if (statusAction) {
+      items.push({
+        key: "status",
+        label: isRunningStatus ? "Đang xử lý..." : getTicketStatusActionLabel(statusAction),
+        iconName: "Sync",
+        invoke: () => void runStatusAction(statusAction),
+        disabled: Boolean(isExecuting || isRunningStatus),
+        loading: isRunningStatus,
+      });
+    }
+
+    if (hasAssignmentAction) {
+      const combinesScopeCorrection = isOutOfScopeTicket && hasScopeCorrectionAction;
       items.push({
         key: "assign",
-        text: ticket.assigneeEmail ? "Cập nhật phân bổ" : "Phân công và thực hiện",
-        iconProps: { iconName: "Contact", styles: { root: { color: "#64748b", fontSize: 14, marginRight: 8 } } },
-        onClick: () => setActiveAction("assign"),
-        disabled: isExecuting,
+        label: combinesScopeCorrection
+          ? "Cập nhật thông tin"
+          : ticket.assigneeEmail ? "Cập nhật phân bổ" : "Phân công và thực hiện",
+        iconName: combinesScopeCorrection ? "Edit" : "Contact",
+        invoke: () => setActiveAction("assign"),
+        disabled: Boolean(isExecuting),
       });
+    }
+
+    if (onResolve && can("canResolve")) {
+      items.push({ key: "resolve", label: "Hoàn tất xử lý", iconName: "Completed", invoke: () => setActiveAction("resolve"), disabled: Boolean(isExecuting) });
+    }
+
+    if (onWorklog && can("canWorklog")) {
+      items.push({ key: "worklog", label: "Ghi nhật ký xử lý", iconName: "AddNotes", invoke: () => setActiveAction("worklog"), disabled: Boolean(isExecuting) });
     }
 
     if (onUpdateResolutionContent && can("canUpdateResolutionContent")) {
-      items.push({
-        key: "resolutionContent",
-        text: "Cập nhật nội dung xử lý",
-        iconProps: { iconName: "EditNote", styles: { root: { color: "#64748b", fontSize: 14, marginRight: 8 } } },
-        onClick: () => setActiveAction("resolutionContent"),
-        disabled: isExecuting,
-      });
+      items.push({ key: "resolutionContent", label: "Cập nhật nội dung xử lý", iconName: "EditNote", invoke: () => setActiveAction("resolutionContent"), disabled: Boolean(isExecuting) });
     }
 
     if (onMilestone && can("canMilestone")) {
-      items.push({
-        key: "milestone",
-        text: "Ghi nhận mốc SLA",
-        iconProps: { iconName: "Clock", styles: { root: { color: "#64748b", fontSize: 14, marginRight: 8 } } },
-        onClick: () => setActiveAction("milestone"),
-        disabled: isExecuting,
-      });
+      items.push({ key: "milestone", label: "Ghi nhận mốc SLA", iconName: "Clock", invoke: () => setActiveAction("milestone"), disabled: Boolean(isExecuting) });
     }
 
     if (extraActionInfo.hasAction) {
       items.push({
         key: "extraAction",
-        text: extraActionInfo.label || "Tạo RMA",
-        iconProps: { iconName: "Repair", styles: { root: { color: "#64748b", fontSize: 14, marginRight: 8 } } },
-        onClick: () => {
+        label: extraActionInfo.label || "Tạo RMA",
+        iconName: "Repair",
+        invoke: () => {
           const host = extraActionsRef.current as HTMLDivElement & { querySelector?: (selector: string) => HTMLButtonElement | null } | null;
           host?.querySelector?.("button")?.click();
         },
-        disabled: isExecuting || extraActionInfo.disabled,
+        disabled: Boolean(isExecuting || extraActionInfo.disabled),
       });
     }
 
     if (onUpdateMetadata && (ticket.status === "New" || (ticket.status as string) === "Triage" || ticket.status === "Triaged" || ticket.status === "Assigned")) {
-      items.push({
-        key: "editMetadata",
-        text: "Chỉnh sửa thông tin phiếu",
-        iconProps: { iconName: "Edit", styles: { root: { color: "#64748b", fontSize: 14, marginRight: 8 } } },
-        onClick: () => setActiveAction("editMetadata"),
-        disabled: isExecuting,
-      });
+      items.push({ key: "editMetadata", label: "Chỉnh sửa thông tin phiếu", iconName: "Edit", invoke: () => setActiveAction("editMetadata"), disabled: Boolean(isExecuting) });
     }
 
-    if (onCorrectScope && can("canCorrectScope") && ticket.status !== "New" && (ticket.scopeResolutionState === "OutOfScope" || ticket.scopeStatus === "OutOfScope")) {
-      items.push({
-        key: "correctScope",
-        text: "Hiệu chỉnh phạm vi",
-        iconProps: { iconName: "Edit", styles: { root: { color: "#64748b", fontSize: 14, marginRight: 8 } } },
-        onClick: () => setActiveAction("correctScope"),
-        disabled: isExecuting,
-      });
+    if (hasScopeCorrectionAction && !hasAssignmentAction) {
+      items.push({ key: "correctScope", label: "Hiệu chỉnh phạm vi", iconName: "Edit", invoke: () => setActiveAction("correctScope"), disabled: Boolean(isExecuting) });
     }
 
     if ((onTriage || onSubmitTriage) && can("canTriage")) {
       items.push({
         key: "triage",
-        text: ticket.status === "New" ? "Phân loại phiếu" : "Điều chỉnh phân loại",
-        iconProps: { iconName: "Tag", styles: { root: { color: "#64748b", fontSize: 14, marginRight: 8 } } },
-        onClick: () => setActiveAction("triage"),
-        disabled: isExecuting,
+        label: ticket.status === "New" ? "Phân loại phiếu" : "Điều chỉnh phân loại",
+        iconName: "Tag",
+        invoke: () => setActiveAction("triage"),
+        disabled: Boolean(isExecuting),
       });
     }
 
     if (onEscalate && can("canEscalate")) {
-      items.push({
-        key: "escalate",
-        text: "Chuyển cấp",
-        iconProps: { iconName: "ChevronUp", styles: { root: { color: "#64748b", fontSize: 14, marginRight: 8 } } },
-        onClick: () => setActiveAction("escalate"),
-        disabled: isExecuting,
-      });
+      items.push({ key: "escalate", label: "Chuyển cấp", iconName: "ChevronUp", invoke: () => setActiveAction("escalate"), disabled: Boolean(isExecuting) });
     }
 
     if (onClose && can("canClose")) {
-      items.push({
-        key: "close",
-        text: "Đóng phiếu",
-        iconProps: { iconName: "Lock", styles: { root: { color: "#64748b", fontSize: 14, marginRight: 8 } } },
-        onClick: () => setActiveAction("close"),
-        disabled: isExecuting,
-      });
+      items.push({ key: "close", label: "Đóng phiếu", iconName: "Lock", invoke: () => setActiveAction("close"), disabled: Boolean(isExecuting) });
     }
 
     if (onApprove && can("canApprove")) {
-      items.push({
-        key: "approve",
-        text: "Phê duyệt đóng phiếu",
-        iconProps: { iconName: "Completed", styles: { root: { color: "#64748b", fontSize: 14, marginRight: 8 } } },
-        onClick: () => setActiveAction("approve"),
-        disabled: isExecuting,
-      });
+      items.push({ key: "approve", label: "Phê duyệt đóng phiếu", iconName: "Completed", invoke: () => setActiveAction("approve"), disabled: Boolean(isExecuting) });
     }
 
     if (onReject && can("canReject")) {
-      items.push({
-        key: "reject",
-        text: "Từ chối phê duyệt",
-        iconProps: { iconName: "Error", styles: { root: { color: "#64748b", fontSize: 14, marginRight: 8 } } },
-        onClick: () => setActiveAction("reject"),
-        disabled: isExecuting,
-      });
+      items.push({ key: "reject", label: "Từ chối phê duyệt", iconName: "Error", invoke: () => setActiveAction("reject"), disabled: Boolean(isExecuting) });
     }
 
     if (onReopen && can("canReopen")) {
-      items.push({
-        key: "reopen",
-        text: "Mở lại phiếu",
-        iconProps: { iconName: "Revise", styles: { root: { color: "#64748b", fontSize: 14, marginRight: 8 } } },
-        onClick: () => setActiveAction("reopen"),
-        disabled: isExecuting,
-      });
+      items.push({ key: "reopen", label: "Mở lại phiếu", iconName: "Revise", invoke: () => setActiveAction("reopen"), disabled: Boolean(isExecuting) });
     }
 
     if (onCancel && can("canCancel")) {
-      if (items.length > 0) {
-        items.push({
-          key: "cancel-divider",
-          itemType: ContextualMenuItemType.Divider,
-        });
-      }
       items.push({
         key: "cancel",
-        text: "Hủy phiếu",
-        className: "destructive-action-item",
-        iconProps: { iconName: "Delete", styles: { root: { color: "#dc2626", fontSize: 14, marginRight: 8 } } },
-        onClick: () => setActiveAction("cancel"),
-        disabled: isExecuting,
+        label: "Hủy phiếu",
+        iconName: "Delete",
+        destructive: true,
+        invoke: () => setActiveAction("cancel"),
+        disabled: Boolean(isExecuting),
       });
     }
 
@@ -428,10 +457,64 @@ export const TicketWorkflowActions: React.FC<ITicketWorkflowActionsProps> = ({
     onReject,
     onReopen,
     onCancel,
+    onResolve,
+    onWorklog,
+    hasAssignmentAction,
+    hasScopeCorrectionAction,
+    isOutOfScopeTicket,
+    statusAction,
+    isRunningStatus,
+    runStatusAction,
   ]);
 
+  const selectedActions = React.useMemo(
+    () => configurableActions.filter((action) => (
+      selectedActionKeys.indexOf(action.key) >= 0 &&
+      !(isMobile && action.key === "worklog")
+    )),
+    [configurableActions, isMobile, selectedActionKeys],
+  );
+
+  const toggleDraftAction = React.useCallback((key: string) => {
+    setDraftActionKeys((current) => current.indexOf(key) >= 0
+      ? current.filter((item) => item !== key)
+      : [...current, key]);
+  }, []);
+
+  const applyActionPreferences = React.useCallback(() => {
+    setSelectedActionKeys(draftActionKeys);
+    try {
+      window.localStorage.setItem(ACTION_PREFERENCES_KEY, JSON.stringify(draftActionKeys));
+    } catch {
+      // Keep the in-memory preference when browser storage is unavailable.
+    }
+  }, [draftActionKeys]);
+
+  const customizationMenuItems = React.useMemo<IContextualMenuItem[]>(() => [
+    ...configurableActions.map((action) => ({
+      key: action.key,
+      text: action.label,
+      iconProps: { iconName: action.iconName },
+      canCheck: true,
+      checked: draftActionKeys.indexOf(action.key) >= 0,
+      className: action.destructive ? "destructive-action-item" : undefined,
+      onClick: (event?: React.MouseEvent<HTMLElement> | React.KeyboardEvent<HTMLElement>) => {
+        event?.preventDefault();
+        toggleDraftAction(action.key);
+      },
+    })),
+    { key: "apply-divider", itemType: ContextualMenuItemType.Divider },
+    {
+      key: "apply-customization",
+      text: "Áp dụng",
+      className: "apply-action-item",
+      onClick: applyActionPreferences,
+    },
+  ], [applyActionPreferences, configurableActions, draftActionKeys, toggleDraftAction]);
+
   const moreMenuProps = React.useMemo(() => ({
-    items: moreMenuItems,
+    items: customizationMenuItems,
+    ariaLabel: "Tùy chỉnh thao tác",
     gapSpace: 4,
     directionalHint: DirectionalHint.bottomRightEdge,
     isBeakVisible: false,
@@ -440,13 +523,12 @@ export const TicketWorkflowActions: React.FC<ITicketWorkflowActionsProps> = ({
       styles: calloutStyles,
     },
     styles: contextualMenuStyles,
-  }), [moreMenuItems]);
+    onMenuOpened: () => setDraftActionKeys(selectedActionKeys),
+  }), [customizationMenuItems, selectedActionKeys]);
 
   const hasVisibleActionButtons = Boolean(
-    statusAction ||
-    (onResolve && can("canResolve")) ||
-    (onWorklog && can("canWorklog") && !isMobile) ||
-    moreMenuItems.length > 0
+    selectedActions.length > 0 ||
+    configurableActions.length > 0
   );
 
   if (!hasVisibleActionButtons && !statusError && !activeAction && !extraActions) {
@@ -460,46 +542,24 @@ export const TicketWorkflowActions: React.FC<ITicketWorkflowActionsProps> = ({
           {statusError && <InlineAlert type="error" message={statusError} />}
           {hasVisibleActionButtons && (
             <div className={styles.buttonGroup}>
-              {/* Primary Action 1: Status Action */}
-              {statusAction && (
+              {selectedActions.map((action) => (
                 <ActionButton
-                  disabled={isExecuting || isRunningStatus}
-                  iconName="Sync"
-                  label={isRunningStatus ? "Đang xử lý..." : getTicketStatusActionLabel(statusAction)}
-                  loading={isRunningStatus}
-                  onClick={() => void runStatusAction(statusAction)}
+                  className={action.destructive ? styles.destructiveAction : undefined}
+                  disabled={action.disabled}
+                  iconName={action.iconName}
+                  key={action.key}
+                  label={action.label}
+                  loading={action.loading}
+                  onClick={action.invoke}
                   variant="full"
                 />
-              )}
+              ))}
 
-              {/* Primary Action 2: Resolve Action */}
-              {onResolve && can("canResolve") && (
-                <ActionButton
-                  disabled={isExecuting}
-                  iconName="Completed"
-                  label="Hoàn tất xử lý"
-                  onClick={() => setActiveAction("resolve")}
-                  variant="full"
-                />
-              )}
-
-              {/* Primary Action 3: Worklog Action */}
-              {onWorklog && can("canWorklog") && !isMobile && (
-                <ActionButton
-                  disabled={isExecuting}
-                  iconName="AddNotes"
-                  label="Ghi nhật ký xử lý"
-                  onClick={() => setActiveAction("worklog")}
-                  variant="full"
-                />
-              )}
-
-              {/* Secondary actions dropdown button */}
-              {moreMenuItems.length > 0 && (
+              {configurableActions.length > 0 && (
                 <DefaultButton
                   disabled={isExecuting}
-                  iconProps={{ iconName: "Add" }}
-                  text="Thêm thao tác"
+                  iconProps={{ iconName: "Settings" }}
+                  text="Tùy chỉnh thao tác"
                   menuProps={moreMenuProps}
                   styles={moreButtonStyles}
                 />

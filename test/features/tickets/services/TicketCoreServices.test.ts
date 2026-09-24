@@ -407,6 +407,77 @@ describe("Tickets - Core Services Suite", () => {
       })).toBe(false);
     });
 
+    it("retries a transient stale assignment read-back before recording a failure", async () => {
+      const inputTicket = {
+        id: 7,
+        ticketCode: "TSS-7",
+        subject: "Subject",
+        status: "Triage" as const,
+        createdAt: new Date("2026-09-17T07:00:00.000Z"),
+        version: "1",
+      };
+      const changes = {
+        status: "InProgress",
+        assignedTeamId: 12,
+        primaryAssigneeId: "agent@ctin.vn",
+        version: "2",
+      };
+      const assignment = { primaryAssigneeId: "agent@ctin.vn", collaboratorIds: [] as string[] };
+      const updatedTicket = { ...inputTicket, ...changes };
+      const staleReadBack = { ...inputTicket };
+      const getById = jest.fn()
+        .mockResolvedValueOnce(inputTicket) // before SLA
+        .mockResolvedValueOnce(inputTicket) // after participant sync
+        .mockResolvedValueOnce(inputTicket) // current before Ticket write
+        .mockResolvedValueOnce(staleReadBack) // SharePoint eventual-consistency window
+        .mockResolvedValueOnce(updatedTicket); // bounded retry sees the MERGE
+      const appendActivity = jest.fn().mockResolvedValue({ id: 91, version: "1", persistenceState: "Pending" });
+      const coordinator = new TicketSlaTransitionCoordinator({
+        store: {
+          getById,
+          getActivity: jest.fn().mockResolvedValue({
+            newValueJson: JSON.stringify({
+              schemaVersion: 1,
+              operationType: "AssignAndStart",
+              actionCode: "ticket.assign",
+              expectedVersion: "1",
+              occurredAt: "2026-09-17T07:01:00.000Z",
+              slaEventKey: "assignment:7:1",
+              changes,
+              assignment,
+            }),
+          }),
+          update: jest.fn().mockResolvedValue(updatedTicket),
+          synchronizeAssignmentParticipants: jest.fn().mockResolvedValue(undefined),
+          updateActivityPersistenceState: jest.fn().mockResolvedValue(undefined),
+        } as any,
+        sla: {} as any,
+        appendActivity,
+        canPerform: async () => true,
+      });
+
+      const result = await coordinator.execute({
+        ticket: inputTicket,
+        command: {
+          actor: { userId: "agent", email: "agent@ctin.vn", roles: ["Agent"] },
+          occurredAt: new Date("2026-09-17T07:01:00.000Z"),
+          correlationId: "assignment-readback-retry",
+          ticketId: inputTicket.id,
+        },
+        operationType: "AssignAndStart",
+        activityType: "Assign",
+        actionCode: "ticket.assign" as any,
+        changes,
+        targetStatus: "InProgress",
+        assignment,
+        operationKeyOverride: "assignment:7:1",
+      });
+
+      expect(result).toMatchObject({ ok: true, value: updatedTicket });
+      expect(appendActivity).toHaveBeenCalledTimes(1);
+      expect(getById).toHaveBeenCalledTimes(5);
+    });
+
     it("keeps workflow transitions valid when a Ticket has an explicit NotConfigured SLA snapshot", async () => {
       const update = jest.fn(async () => ({
         id: 3,

@@ -3,10 +3,10 @@ import type { WebPartContext } from "@microsoft/sp-webpart-base";
 import { ENV_TSS_TARGET_SITE_URL, ENV_TSS_TICKETS_LIST_TITLE } from "@config/EnvConfig";
 import ListRepository from "@core/repositories/ListRepository";
 import {
-  SUPPORT_REGIONS,
   TICKET_SEVERITIES,
   TICKET_SOURCES,
   TICKET_STATUSES,
+  normalizeRegionCode,
   type SupportRegion,
   type TicketSeverity,
   type TicketSource,
@@ -100,7 +100,9 @@ export default class TicketRepository extends ListRepository implements ITicketR
       ticketNumber: this.getRequiredString(item, TICKET_FIELDS.ticketNumber),
       source: this.getChoice(item, TICKET_FIELDS.source, TICKET_SOURCES),
       status: this.getChoice(item, TICKET_FIELDS.status, TICKET_STATUSES),
-      region: this.getChoice(item, TICKET_FIELDS.region, SUPPORT_REGIONS),
+      region: this.toSupportRegion(
+        this.getOptionalString(item, TICKET_FIELDS.region) || this.getOptionalString(item, "Region"),
+      ),
       summary: this.getRequiredString(item, TICKET_FIELDS.summary),
       requesterEmail: this.getRequiredString(item, TICKET_FIELDS.requesterEmail),
       severityId: severity?.id,
@@ -186,6 +188,22 @@ export default class TicketRepository extends ListRepository implements ITicketR
     if (!value) return undefined;
     if (values.indexOf(value as T) < 0) throw new Error(`Ticket field '${field}' is invalid.`);
     return value as T;
+  }
+
+  private toSupportRegion(value?: string): SupportRegion | undefined {
+    switch (normalizeRegionCode(value)) {
+      case "ALL":
+      case "NATIONWIDE":
+        return "All";
+      case "NORTH":
+        return "North";
+      case "CENTRAL":
+        return "Central";
+      case "SOUTH":
+        return "South";
+      default:
+        return undefined;
+    }
   }
 
   private getRequiredString(item: ITicketListItem, field: string): string {

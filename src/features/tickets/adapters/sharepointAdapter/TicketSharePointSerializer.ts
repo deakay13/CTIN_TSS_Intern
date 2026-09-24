@@ -1,5 +1,6 @@
 import type { ITicketReadModel } from "../../contracts/ITicketContracts";
 import { TICKET_FIELDS } from "../../config/ticketSharePointSchema";
+import { normalizeRegionCode } from "@features/supportCore";
 
 export function serializeTicketCreate(ticket: ITicketReadModel): Record<string, unknown> {
   const customerId = optionalLookupId(ticket.customerId);
@@ -40,6 +41,8 @@ export function serializeTicketCreate(ticket: ITicketReadModel): Record<string, 
   if (customerId !== undefined && ticket.customerSnapshot?.code) payload[TICKET_FIELDS.customerCode] = ticket.customerSnapshot.code;
   if (ticket.projectId !== undefined && ticket.projectId > 0 && ticket.projectSnapshot?.code) payload[TICKET_FIELDS.projectCode] = ticket.projectSnapshot.code;
   if (ticket.deviceSnapshot?.code) payload[TICKET_FIELDS.deviceCode] = ticket.deviceSnapshot.code;
+  const assigneeRegion = toAssigneeRegionChoice(ticket.region);
+  if (assigneeRegion) payload[TICKET_FIELDS.region] = assigneeRegion;
 
   if (ticket.rootCause) payload[TICKET_FIELDS.rootCause] = ticket.rootCause;
   if (ticket.workaround) payload[TICKET_FIELDS.workaround] = ticket.workaround;
@@ -130,6 +133,11 @@ export function serializeTicketUpdate(
   }
   if (changes.slaSnapshot !== undefined) result[TICKET_FIELDS.slaSnapshotJson] = changes.slaSnapshot ? JSON.stringify(changes.slaSnapshot) : null;
   if (changes.serialNumber !== undefined) result[TICKET_FIELDS.serialNumber] = changes.serialNumber || null;
+  if (changes.region !== undefined) {
+    const assigneeRegion = toAssigneeRegionChoice(changes.region);
+    if (assigneeRegion) result[TICKET_FIELDS.region] = assigneeRegion;
+    else if (!changes.region.trim()) result[TICKET_FIELDS.region] = null;
+  }
   if (changes.scopeResolutionState !== undefined || changes.scopeStatus !== undefined) {
     const nextState = changes.scopeResolutionState || (changes.scopeStatus === "InScope" ? "Matched" : changes.scopeStatus);
     result[TICKET_FIELDS.scopeResolutionState] = nextState || null;
@@ -143,5 +151,18 @@ function toIso(value: Date | undefined): string | undefined {
 
 function optionalLookupId(value: number | undefined): number | undefined {
   return Number.isInteger(value) && (value as number) > 0 ? value : undefined;
+}
+
+function toAssigneeRegionChoice(value?: string): "Miền Bắc" | "Miền Trung" | "Miền Nam" | undefined {
+  switch (normalizeRegionCode(value)) {
+    case "NORTH":
+      return "Miền Bắc";
+    case "CENTRAL":
+      return "Miền Trung";
+    case "SOUTH":
+      return "Miền Nam";
+    default:
+      return undefined;
+  }
 }
 

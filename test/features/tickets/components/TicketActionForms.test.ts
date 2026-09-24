@@ -732,19 +732,19 @@ describe("Tickets - Action Forms Suite", () => {
       renderer.unmount();
     });
 
-    it("uses the canonical Out of scope label in the changed-severity summary", () => {
+    it("uses the resolved severity Level in the changed-severity summary", () => {
       const renderer = create(React.createElement(TicketTechnicalClassificationForm, {
         values: { severityId: 15, ticketType: "Incident", priority: "P2" },
         originalSeverityId: 1,
         originalSeverityLabel: "SVRT-01",
         severities: [{ id: 15, code: "SVRT-15", label: "Mức 15" }],
         ticketTypes: [],
-        severityDisplayOverride: "Out of scope",
+        severityDisplayOverride: "15",
         onChange: jest.fn(),
       }));
 
       expect(JSON.stringify(renderer.toJSON())).toContain("Giá trị mới:");
-      expect(JSON.stringify(renderer.toJSON())).toContain("Out of scope");
+      expect(JSON.stringify(renderer.toJSON())).toContain("15");
       renderer.unmount();
     });
   });

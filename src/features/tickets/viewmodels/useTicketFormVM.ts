@@ -45,6 +45,16 @@ export interface ITicketFormValues {
   scopeStatus?: TicketScopeStatus;
   scopeResolutionState?: TicketScopeResolutionState;
   attachments?: readonly IAttachmentItem[];
+  assignedTeamId?: number;
+  primaryAssigneeId?: string;
+  collaboratorIds?: readonly string[];
+  routingRegion?: string;
+  assigneeRegion?: string;
+  routingProjectKey?: string;
+  routingDomainKey?: string;
+  routingSpecializationKey?: string;
+  routingTechnologyKey?: string;
+  assignmentReady?: boolean;
 }
 
 export interface IUseTicketFormVMOptions {
@@ -60,6 +70,7 @@ export interface IUseTicketFormVMOptions {
   severityConfigurationMessage?: string;
   isLoadingSeverityCoverage?: boolean;
   resolveSlaConfiguration?(projectId: number, severityId: number): Promise<{
+    severityLevel?: string;
     policyCode?: string;
     policyRevisionLabel?: string;
     state?: string;
@@ -69,6 +80,7 @@ export interface IUseTicketFormVMOptions {
     resolutionDueAt?: Date;
   }>;
   resolveOutOfScopeSla?(): Promise<{
+    severityLevel?: string;
     policyCode?: string;
     policyRevisionLabel?: string;
     state?: string;
@@ -83,6 +95,7 @@ export interface IUseTicketFormVMOptions {
   onSerialResolved?(resolution: ITicketSerialResolution | undefined): void;
   onSubmit(values: ITicketFormValues): Promise<void> | void;
   onCancel?(): void;
+  requireAssignment?: boolean;
 }
 
 export const useTicketFormVM = ({
@@ -104,6 +117,7 @@ export const useTicketFormVM = ({
   onSerialResolved,
   onSubmit,
   onCancel,
+  requireAssignment = false,
 }: IUseTicketFormVMOptions) => {
   const [values, setValues] = React.useState<ITicketFormValues>(() => ({
     ...initialValues,
@@ -136,6 +150,7 @@ export const useTicketFormVM = ({
   const [submitScopeError, setSubmitScopeError] = React.useState<ITicketScopeError | undefined>();
   const [createdTicketCode, setCreatedTicketCode] = React.useState<string | undefined>();
   const [slaResolution, setSlaResolution] = React.useState<{
+    severityLevel?: string;
     policyCode?: string;
     policyRevisionLabel?: string;
     state?: string;
@@ -445,6 +460,40 @@ export const useTicketFormVM = ({
     });
   }, []);
 
+  const updateAssignment = React.useCallback((assignment: {
+    assignedTeamId?: number;
+    primaryAssigneeId?: string;
+    collaboratorIds?: readonly string[];
+    routingRegion?: string;
+    assigneeRegion?: string;
+    routingProjectKey?: string;
+    routingDomainKey?: string;
+    routingSpecializationKey?: string;
+    routingTechnologyKey?: string;
+    assignmentReady?: boolean;
+  }): void => {
+    setValues((current) => {
+      const unchanged = current.assignedTeamId === assignment.assignedTeamId
+        && current.primaryAssigneeId === assignment.primaryAssigneeId
+        && JSON.stringify(current.collaboratorIds || []) === JSON.stringify(assignment.collaboratorIds || [])
+        && current.routingRegion === assignment.routingRegion
+        && current.assigneeRegion === assignment.assigneeRegion
+        && current.routingProjectKey === assignment.routingProjectKey
+        && current.routingDomainKey === assignment.routingDomainKey
+        && current.routingSpecializationKey === assignment.routingSpecializationKey
+        && current.routingTechnologyKey === assignment.routingTechnologyKey
+        && current.assignmentReady === assignment.assignmentReady;
+      return unchanged ? current : { ...current, ...assignment };
+    });
+    setErrors((current) => {
+      if (!current.assignedTeamId && !current.primaryAssigneeId) return current;
+      const next = { ...current };
+      delete next.assignedTeamId;
+      delete next.primaryAssigneeId;
+      return next;
+    });
+  }, []);
+
   const checkSerial = React.useCallback(async (serialOverride?: string): Promise<void> => {
     const serialNumber = (serialOverride || values.serial).trim();
     if (!serialNumber) {
@@ -611,6 +660,7 @@ export const useTicketFormVM = ({
       vendorSupportEndAt: dev?.supportEndAt,
       vendorSupportPeriods: dev?.supportPeriods,
       vendorSupportSource: dev?.supportSource,
+      severityLevel: slaResolution?.severityLevel,
       slaName: slaResolution?.policyCode,
       slaNotConfigured: slaResolution?.state === "NotConfigured",
       firstResponseTarget: formatTarget(slaResolution?.responseMinutes, slaResolution?.responseDueAt),
@@ -651,7 +701,7 @@ export const useTicketFormVM = ({
       requesterName: values.requesterName?.trim() || undefined,
       requesterEmail: values.requesterEmail?.trim() || undefined,
       channelLabel: channel?.label || channel?.code || values.source,
-      severityLabel: sev?.label || sev?.code,
+      severityLabel: resolution.severityLevel || sev?.label || sev?.code,
       priorityLabel: values.priority,
       ticketTypeLabel: formatTicketTypeDisplay(values.ticketType) || values.ticketType,
       slaName: resolution.slaName,
@@ -667,6 +717,13 @@ export const useTicketFormVM = ({
   const initiateSubmit = (): void => {
     if (submitLockRef.current) return;
     const nextErrors = validateTicketForm(values);
+    if (requireAssignment) {
+      if (!values.assignedTeamId) nextErrors.assignedTeamId = "Vui lòng chọn nhóm phụ trách.";
+      if (!values.primaryAssigneeId?.trim()) nextErrors.primaryAssigneeId = "Vui lòng chọn người xử lý chính.";
+      if (values.assignedTeamId && values.primaryAssigneeId?.trim() && !values.assignmentReady) {
+        nextErrors.assignedTeamId = "Vui lòng hoàn tất tiêu chí tìm nhân sự và chọn phân công hợp lệ.";
+      }
+    }
     if (severityConfigurationMessage && currentScopeState !== "OutOfScope") nextErrors.severityId = severityConfigurationMessage;
     if (values.isOverride && !values.overrideReason?.trim()) {
       nextErrors.overrideReason = "Vui lòng nhập lý do tạo ngoại lệ.";
@@ -742,6 +799,7 @@ export const useTicketFormVM = ({
     handleDeviceSelected,
     checkSerial,
     updateField,
+    updateAssignment,
     initiateSubmit,
     confirmAndSubmit,
     retryRouting: () => setRoutingReloadToken((value) => value + 1),

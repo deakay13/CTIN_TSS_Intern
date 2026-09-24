@@ -381,6 +381,7 @@ export interface ITicketSlaGateway {
     occurredAt?: Date;
   }): Promise<{
     severityId: number;
+    severityLevel?: string;
     snapshot: NonNullable<ITicketReadModel["slaSnapshot"]>;
   }>;
   /** Creates the durable Ticket-SLA relation for an OutOfScope Ticket. */

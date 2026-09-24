@@ -204,10 +204,9 @@ describe('assignment selection entry modes', () => {
 
   it.each([true, false])('requires Domain and accepts Domain-only assignment (OutOfScope=%s)', async (outOfScope) => {
     const options = makeOptions(outOfScope); await mount(options);
+    await act(async () => selection.handleDomainChange('INFRA'));
     await act(async () => selection.handleTeamChange('7'));
     act(() => selection.handleAssigneeChange('minh@example.com'));
-    expect(selection.isAssignmentReady).toBe(false);
-    await act(async () => selection.handleDomainChange('INFRA'));
     expect(selection.isAssignmentReady).toBe(true);
     await act(async () => { await selection.vm.submitAssignment(); });
     expect(options.onSubmitAssignment).toHaveBeenCalledWith(expect.objectContaining({
@@ -366,14 +365,16 @@ describe('assignment selection entry modes', () => {
     }));
   });
 
-  it('keeps an invalid prior selection visible and prevents confirming it after changing criteria', async () => {
+  it('reloads the assignment selection when changing an existing Domain', async () => {
     const options = makeOptions();
+    options.routingContext = { region: 'Miền Nam', domainKey: 'INFRA' };
     await mount(options);
     await act(async () => selection.handleTeamChange('7'));
     act(() => selection.handleAssigneeChange('minh@example.com'));
-    act(() => selection.handleDomainChange('APP'));
-    expect(selection.vm.values).toMatchObject({ assignedTeamId: '7', primaryAssigneeId: 'minh@example.com' });
-    expect(selection.eligibilityMessage).toBeTruthy();
+    await act(async () => selection.handleDomainChange('APP'));
+    expect(selection.vm.values).toMatchObject({ assignedTeamId: '', primaryAssigneeId: '', collaboratorIds: [] });
+    expect(selection.eligibilityMessage).toBeUndefined();
+    expect(options.routingAdapter!.suggestTeam).toHaveBeenLastCalledWith(expect.objectContaining({ domainKey: 'APP' }));
     expect(selection.isAssignmentReady).toBe(false);
     await act(async () => { expect(await selection.vm.submitAssignment()).toBe(false); });
     expect(options.onSubmitAssignment).not.toHaveBeenCalled();

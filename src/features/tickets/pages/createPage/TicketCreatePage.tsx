@@ -74,7 +74,7 @@ export const TicketCreatePage: React.FC<ITicketCreatePageProps> = ({
       if (ticket.creationWarning) {
         toast.warning(`Phiếu ${code} đã được tạo nhưng cần kiểm tra: ${ticket.creationWarning}`);
       } else {
-        toast.success(`Tạo và phân loại phiếu yêu cầu thành công (Mã phiếu: ${code}).`);
+        toast.success(`Tạo và chuyển phiếu sang Đang xử lý thành công (Mã phiếu: ${code}).`);
       }
     } catch (submissionError) {
       const message = toTicketUserMessage(submissionError, "Không thể tạo phiếu yêu cầu.");
@@ -116,7 +116,7 @@ export const TicketCreatePage: React.FC<ITicketCreatePageProps> = ({
   };
 
   return (
-    <PageLayout title="Tạo phiếu yêu cầu" description="Ghi nhận và phân loại yêu cầu HTKT mới trước khi chuyển sang bước phân công.">
+    <PageLayout title="Tạo phiếu yêu cầu" description="Ghi nhận, phân loại và phân công yêu cầu HTKT trong một bước.">
       <InlineAlert type="error" message={error} />
       
 

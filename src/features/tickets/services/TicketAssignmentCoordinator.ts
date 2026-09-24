@@ -108,6 +108,7 @@ export class TicketAssignmentCoordinator {
       targetStatus: "InProgress",
       changes: previous ? reviveChanges(previous.changes) : {
         status: "InProgress", assignedTeamId: command.teamId, primaryAssigneeId: assigneeId,
+        region: command.assigneeRegion?.trim() || current.region,
         ...(start ? { firstResponseAt: command.occurredAt } : {}), version: this.nextVersion(current),
       },
       assignment: previous?.assignment || { primaryAssigneeId: assigneeId, collaboratorIds: collaborators },
@@ -156,6 +157,7 @@ export class TicketAssignmentCoordinator {
         status: "Assigned",
         assignedTeamId: command.teamId,
         primaryAssigneeId: assigneeId,
+        region: command.assigneeRegion?.trim() || current.region,
         version: this.nextVersion(current),
       }, command.expectedVersion);
     } catch (error) {

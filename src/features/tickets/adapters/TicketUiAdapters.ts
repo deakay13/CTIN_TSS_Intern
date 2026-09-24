@@ -7,6 +7,7 @@ import type {
   ITicketWorkflowCapabilities,
   ICreateTicketCommand,
   ITriageTicketCommand,
+  IAssignTicketCommand,
   ITicketQueryInput,
   TktStatus,
   ITicketCommandErrorContext,
@@ -64,7 +65,6 @@ import {
   TICKET_PERMISSION_ACTION_CODES,
   type TicketPermissionActionCode,
 } from "../contracts/TicketAuthorization";
-import { resolveTicketRoutingRegion } from "../services/policies/TicketRoutingContextPolicy";
 
 export { mapCanonicalStatusToUiStatus, mapReadModelToQueueItem, mapReadModelToTicket } from "./TicketUiReadModelMapper";
 export const dedupeTicketActivityRecords = (
@@ -97,6 +97,7 @@ export interface ITicketWorkflowCapabilitiesGateway {
 
 export interface ITicketSlaConfigurationPreview {
   readonly severityId?: number;
+  readonly severityLevel?: string;
   readonly policyCode?: string;
   readonly policyRevisionLabel?: string;
   readonly state?: string;
@@ -283,6 +284,9 @@ export class TicketCreateAdapter implements ITicketCreationDataSource {
       severityId: values.severityId,
       priority: values.priority,
       ticketType: values.ticketType,
+      assignedTeamId: values.assignedTeamId,
+      primaryAssigneeId: values.primaryAssigneeId,
+      assigneeRegion: values.assigneeRegion,
       attachments: (values.attachments || []).map((item) => ({ name: item.name, size: item.size })),
     });
     let identity = this.createIdentityByPayload.get(payloadIdentity);
@@ -363,11 +367,7 @@ export class TicketCreateAdapter implements ITicketCreationDataSource {
 
     let finalReadModel = result.value;
     const warnings = result.warning ? [result.warning] : [];
-    // OutOfScope creation starts its SLA inside the command service. The
-    // normal Project-based triage must be skipped because there is no Project
-    // to resolve; attachment upload and the remaining post-create steps still
-    // run for this scope just like an InScope ticket.
-    if (scopeResolutionState !== "OutOfScope") {
+    if (scopeResolutionState !== "OutOfScope" || (values.assignedTeamId && values.primaryAssigneeId?.trim() && values.severityId)) {
       try {
         const triageResult = await this.runtime.commandService.triage({
           actor: this.runtime.actor,
@@ -406,6 +406,36 @@ export class TicketCreateAdapter implements ITicketCreationDataSource {
           context: commandError?.ticketContext,
         });
         warnings.push(`Ticket ${result.value.ticketCode} đã được tạo ở trạng thái New nhưng chưa thể tự động phân loại: ${toTicketUserMessage(error, "Không thể tự động phân loại phiếu yêu cầu.")}`);
+      }
+    }
+
+    if (finalReadModel.status === "Triage" && values.assignedTeamId && values.primaryAssigneeId?.trim()) {
+      try {
+        const assignmentResult = await this.runtime.commandService.assign({
+          actor: this.runtime.actor,
+          occurredAt: new Date(),
+          correlationId: `${identity.correlationId}:assign`,
+          expectedVersion: finalReadModel.version,
+          ticketId: finalReadModel.id,
+          teamId: values.assignedTeamId,
+          assigneeId: values.primaryAssigneeId.trim(),
+          collaboratorIds: values.collaboratorIds || [],
+          routingRegion: values.routingRegion,
+          assigneeRegion: values.assigneeRegion,
+          routingProjectKey: values.routingProjectKey,
+          routingDomainKey: values.routingDomainKey,
+          routingSpecializationKey: values.routingSpecializationKey,
+          routingTechnologyKey: values.routingTechnologyKey,
+        } as IAssignTicketCommand);
+        if (assignmentResult.ok && assignmentResult.value) {
+          finalReadModel = assignmentResult.value;
+          if (assignmentResult.warning) warnings.push(assignmentResult.warning);
+        } else {
+          warnings.push(`Ticket ${finalReadModel.ticketCode} đã được phân loại nhưng chưa thể tự động phân công: ${assignmentResult.message || "Không thể phân công nhân sự."}`);
+        }
+      } catch (error) {
+        ticketDiagnosticWarn("[TKT_CREATE_ASSIGNMENT_FAILED]", { ticketId: finalReadModel.id, error });
+        warnings.push(`Ticket ${finalReadModel.ticketCode} đã được phân loại nhưng chưa thể tự động phân công: ${toTicketUserMessage(error, "Không thể phân công nhân sự.")}`);
       }
     }
 
@@ -802,55 +832,9 @@ export class TicketCatalogAdapter {
 export class TicketQueueAdapter implements ITicketQueueDataSource {
   public constructor(private readonly runtime: ITicketUiRuntime) {}
 
-  // Region is a Choice field on Customer/Project and cannot be projected
-  // through the Ticket's CustomerId/ProjectId lookup via SharePoint REST
-  // $select (SharePoint rejects it with "Truy vấn đến trường ... không hợp
-  // lệ"). It is instead read directly off the Customer/Project catalog and
-  // joined here client-side. Cached for this adapter instance's lifetime
-  // since Region rarely changes and every queue reload would otherwise
-  // re-fetch the full Customer/Project catalog.
-  private regionMapsPromise?: Promise<{ customerRegion: Map<number, string>; projectRegion: Map<number, string> }>;
-
-  private async fetchRegionMaps(): Promise<{ customerRegion: Map<number, string>; projectRegion: Map<number, string> }> {
-    const customerRegion = new Map<number, string>();
-    const projectRegion = new Map<number, string>();
-    try {
-      const customers = await this.runtime.catalogGateway.getCustomers();
-      customers.forEach((customer) => { if (customer.region) customerRegion.set(customer.id, customer.region); });
-    } catch (error) {
-      ticketDiagnosticWarn("[TKT_QUEUE_REGION_CATALOG_FAILED]", { scope: "Customer", message: getTicketAdapterErrorMessage(error) });
-    }
-    try {
-      const projects = this.runtime.catalogGateway.getAllProjects ? await this.runtime.catalogGateway.getAllProjects() : [];
-      projects.forEach((project) => { if (project.region) projectRegion.set(project.id, project.region); });
-    } catch (error) {
-      ticketDiagnosticWarn("[TKT_QUEUE_REGION_CATALOG_FAILED]", { scope: "Project", message: getTicketAdapterErrorMessage(error) });
-    }
-    return { customerRegion, projectRegion };
-  }
-
-  private loadRegionMaps(): Promise<{ customerRegion: Map<number, string>; projectRegion: Map<number, string> }> {
-    if (!this.regionMapsPromise) {
-      this.regionMapsPromise = this.fetchRegionMaps().catch(() => {
-        this.regionMapsPromise = undefined;
-        return { customerRegion: new Map<number, string>(), projectRegion: new Map<number, string>() };
-      });
-    }
-    return this.regionMapsPromise;
-  }
-
-  private async resolveTicketRegion(customerId?: number, projectId?: number): Promise<string | undefined> {
-    if (!customerId && !projectId) return undefined;
-    const { customerRegion, projectRegion } = await this.loadRegionMaps();
-    return resolveTicketRoutingRegion(
-      projectId ? projectRegion.get(projectId) : undefined,
-      customerId ? customerRegion.get(customerId) : undefined,
-    );
-  }
-
   public async loadQueue(
     _access?: unknown,
-    queueKind: TicketQueueKind = "active",
+    queueKind: TicketQueueKind = "in_progress",
     options?: {
       teamId?: number;
       search?: string;
@@ -870,11 +854,24 @@ export class TicketQueueAdapter implements ITicketQueueDataSource {
   ): Promise<import("../viewmodels/useTicketListVM").ITicketQueuePage> {
     const startedAt = Date.now();
     let fallbackSlaCount = 0;
+    const queueStatus = queueKind === "in_progress"
+      ? ["New", "Triage", "Assigned", "InProgress"] as TktStatus[]
+      : queueKind === "resolved"
+        ? "Resolved" as TktStatus
+        : queueKind === "waiting"
+          ? ["Waiting", "PendingApproval"] as TktStatus[]
+          : queueKind === "cancelled"
+            ? "Cancelled" as TktStatus
+            : queueKind === "closed"
+              ? "Closed" as TktStatus
+              : queueKind === "active"
+                ? ["New", "Triage", "Assigned", "InProgress", "Waiting", "Resolved", "PendingApproval"] as TktStatus[]
+                : queueKind === "pending_approval"
+                  ? "PendingApproval" as TktStatus
+                  : undefined;
     const queryInput: ITicketQueryInput = {
       search: options?.search,
-      status: options?.status || ((queueKind as string) === "active"
-        ? ["New", "Triage", "Assigned", "InProgress", "Waiting", "Resolved", "PendingApproval"]
-        : (queueKind as string) === "pending_approval" ? "PendingApproval" : undefined),
+      status: options?.status || queueStatus,
       pageSize: options?.pageSize,
       continuationToken: options?.continuationToken,
       assignedTeamId: options?.teamId,
@@ -885,11 +882,11 @@ export class TicketQueueAdapter implements ITicketQueueDataSource {
       requesterEmail: options?.requesterEmail,
       createdFrom: options?.createdFrom,
       createdTo: options?.createdTo,
-      slaState: (queueKind as string) === "sla_risk" ? (options?.slaState || "Risk") : options?.slaState,
+      slaState: queueKind === "sla_risk" ? (options?.slaState || "Risk") : options?.slaState,
     };
 
     const page =
-      (queueKind as string) === "my_tickets"
+      queueKind === "my_tickets"
         ? await this.runtime.queryService.getMyTickets(this.runtime.actor, queryInput)
         : await this.runtime.queryService.getTeamQueue(this.runtime.actor, options?.teamId, queryInput);
 
@@ -944,17 +941,16 @@ export class TicketQueueAdapter implements ITicketQueueDataSource {
       : undefined;
     let items = await Promise.all(preparedItems.map(async (item, index) => ({
       ...item,
-      region: await this.resolveTicketRegion(item.readModel.customerId, item.readModel.projectId) as ITicket["region"],
       workflowCapabilities: batchCapabilities?.[index] || await getWorkflowCapabilities(this.runtime, item.readModel),
     })));
 
-    if ((queueKind as string) === "sla_risk") {
+    if (queueKind === "sla_risk") {
       items = items.filter(
         (item) =>
           item.slaState === "AtRisk" ||
           item.slaState === "Breached",
       );
-    } else if ((queueKind as string) === "pending_approval") {
+    } else if (queueKind === "pending_approval") {
       items = items.filter((item) => (item.status as string) === "PendingApproval");
     }
 
@@ -991,7 +987,6 @@ export class TicketQueueAdapter implements ITicketQueueDataSource {
     const queueItem = mapReadModelToQueueItem(current);
     return {
       ...queueItem,
-      region: await this.resolveTicketRegion(current.customerId, current.projectId) as ITicket["region"],
       slaState: relation.state === "Linked" ? queueItem.slaState : undefined,
       slaRelationState: relation.state,
       slaRelationMessage: relation.message,

@@ -6,74 +6,62 @@ import { InlineAlert } from "@core/ui/InlineAlert";
 import { Modal } from "@core/ui/Modal";
 import { ChoiceGroup, type IChoiceGroupOption } from "@fluentui/react";
 import { Icon } from "@fluentui/react/lib/Icon";
-import { TicketMemberWorkloadCard } from "./TicketMemberWorkloadCard";
 import { useTicketAssignmentSelectionVM, type ITicketAssignmentStepProps } from "../../viewmodels/useTicketAssignmentSelectionVM";
 import styles from "../../styles/TicketActionPanel.module.scss";
 export type { ITicketAssignmentStepProps } from "../../viewmodels/useTicketAssignmentSelectionVM";
 
 export const TicketAssignmentStep: React.FC<ITicketAssignmentStepProps> = (props) => {
   const { ticket, onBackToTriage, onInitialLoadComplete } = props;
-  const { vm, isOutOfScope, isConfirmOpen, setIsConfirmOpen, routingTaxonomy, routing,
-    assignmentRoutingAdapter, hasValidRoutingSelection, routingSelection,
+  const { vm, isOutOfScope, isConfirmOpen, setIsConfirmOpen, routingTaxonomy, routingSelection,
     routingSpecializationOptions, routingTechnologyOptions,
     handleSpecializationChange, handleTechnologyChange, teamOptions,
-    assigneeOptions, memberError, isLoadingMembers, selectedScopeLabel, suggested, suggestedAssignee,
+    assigneeOptions, memberError, isLoadingMembers, selectedScopeLabel,
     effectiveRegionLabel, assigneeSupportRegionLabel, assigneeSupportRegionHint, collaboratorEmptyMessage,
-    collaboratorPlaceholderHint, recommendationPrompt, routingConflictMessage,
-    suggestedAssigneeIsLeader,
+    collaboratorPlaceholderHint,
     isAssignmentReady, selectedTeamLabel, selectedAssigneeLabel, selectedCollaboratorNames,
     employeeFirst, selectedEmployee, employeeOptions, handleEmployeeChange, handleTeamChange, handleModeChange,
-    handleAssigneeChange, handleWorkloadChange, isCollaboratorSelected, handleCollaboratorChange,
+    handleAssigneeChange, isCollaboratorSelected, handleCollaboratorChange,
     domainOptions, handleDomainChange, candidatesVM, selectionNotice, selectionError, eligibilityMessage,
-    waitingForEmployee, showAssignmentDetails, showTeamDetails,
-    blockingReason, recommendationTitle, showNoMatchingTeams, domainError, specializationError, technologyError, isInitialLoading,
+    waitingForEmployee, showAssignmentDetails, showTeamDetails, assignmentValues, assignmentRecommendation,
+    showNoMatchingTeams, blockingReason, domainError, specializationError, technologyError, isInitialLoading,
   } = useTicketAssignmentSelectionVM(props);
+
+  const assignmentChangeRef = React.useRef(props.onAssignmentChange);
+  assignmentChangeRef.current = props.onAssignmentChange;
+  React.useEffect(() => {
+    assignmentChangeRef.current?.(assignmentValues, isAssignmentReady, assignmentRecommendation);
+  }, [
+    isAssignmentReady,
+    assignmentValues.assignedTeamId,
+    assignmentValues.collaboratorIds,
+    assignmentValues.primaryAssigneeId,
+    assignmentValues.routingDomainKey,
+    assignmentValues.routingProjectKey,
+    assignmentValues.routingRegion,
+    assignmentValues.routingSpecializationKey,
+    assignmentValues.routingTechnologyKey,
+    assignmentValues.assigneeRegion,
+    assignmentValues.teamChangeReason,
+    assignmentRecommendation.prompt,
+    assignmentRecommendation.title,
+    assignmentRecommendation.suggestedTeam?.teamId,
+    assignmentRecommendation.suggestedTeam?.teamCode,
+    assignmentRecommendation.suggestedTeam?.teamName,
+    assignmentRecommendation.suggestedTeam?.eligibleMemberCount,
+    assignmentRecommendation.suggestedMember?.userId,
+    assignmentRecommendation.suggestedMember?.userName,
+    assignmentRecommendation.suggestedMemberIsLeader,
+    assignmentRecommendation.matchReasons,
+    assignmentRecommendation.isLoading,
+    assignmentRecommendation.error,
+    assignmentRecommendation.conflictMessage,
+    assignmentRecommendation.conflictReason,
+  ]);
 
   React.useEffect(() => {
     if (!isInitialLoading) onInitialLoadComplete?.();
   }, [isInitialLoading, onInitialLoadComplete]);
 
-  const detailsRef = React.useRef<HTMLDetailsElement | null>(null);
-  const isPointerTriggeredRef = React.useRef(false);
-
-  const handleSummaryPointerDown = React.useCallback(() => {
-    isPointerTriggeredRef.current = true;
-  }, []);
-
-  const handleSummaryKeyDown = React.useCallback((e: React.KeyboardEvent<HTMLElement>) => {
-    if (e.key === "Enter" || e.key === " " || e.key === "Spacebar") {
-      isPointerTriggeredRef.current = false;
-    }
-  }, []);
-
-  const handleSummaryClick = React.useCallback((e: React.MouseEvent<HTMLElement>) => {
-    const details = detailsRef.current;
-    if (!details) return;
-    const isOpening = !details.open;
-    const isPointerActivation = (e.detail > 0 || isPointerTriggeredRef.current) && e.detail !== 0;
-    isPointerTriggeredRef.current = false;
-
-    if (isOpening && isPointerActivation) {
-      details.setAttribute("data-animated", "true");
-    } else {
-      details.removeAttribute("data-animated");
-    }
-  }, []);
-
-  const handleDetailsToggle = React.useCallback((e: React.SyntheticEvent<HTMLDetailsElement>) => {
-    if (!e.currentTarget.open) {
-      e.currentTarget.removeAttribute("data-animated");
-    }
-  }, []);
-
-  const handleCriteriaAnimationEnd = React.useCallback(() => {
-    detailsRef.current?.removeAttribute("data-animated");
-  }, []);
-
-  const deduplicatedReasons = React.useMemo(() => {
-    if (!suggested?.matchReasons) return [];
-    return Array.from(new Set(suggested.matchReasons.filter(Boolean)));
-  }, [suggested?.matchReasons]);
   const teamField = (
     <div className={employeeFirst ? styles.fullWidth : styles.fieldBlock}>
       <DropdownField
@@ -149,7 +137,7 @@ export const TicketAssignmentStep: React.FC<ITicketAssignmentStepProps> = (props
   const assignmentSubmittingLabel = isExistingAssignment ? "Đang cập nhật..." : "Đang phân công và thực hiện...";
 
   return (
-    <div className={`${styles.stepContentBox} ${styles.assignmentStepBox}`}>
+    <div className={props.embedded ? styles.assignmentStepBox : `${styles.stepContentBox} ${styles.assignmentStepBox}`}>
       <div className={styles.triageStepCard}>
         <div className={styles.formGrid}>
           {isOutOfScope && (
@@ -306,91 +294,9 @@ export const TicketAssignmentStep: React.FC<ITicketAssignmentStepProps> = (props
           </div>}
         </div>
 
-        {showTeamDetails && <TicketMemberWorkloadCard
-          members={vm.filteredTeamMembers}
-          selectedPrimaryAssigneeId={vm.values.primaryAssigneeId}
-          onSelectMember={handleWorkloadChange}
-        />}
-
-        {showAssignmentDetails && <div className={recommendationPrompt ? `${styles.admRecommendationBox} ${styles.recommendationPlaceholder}` : styles.admRecommendationBox} aria-live="polite">
-          {recommendationPrompt ? <div className={styles.recommendHeader}>
-            <Icon iconName="Info" aria-hidden="true" />
-            <span>{recommendationPrompt}</span>
-          </div> : <div className={styles.recommendHeader}>
-            <span>Gợi ý phân bổ:</span>
-            {suggested ? (
-              <strong
-                key={`suggested-group-${suggested.teamId}`}
-                className={styles.recommendResultFade}
-              >
-                {recommendationTitle}
-              </strong>
-            ) : (
-              <strong>
-                {recommendationTitle}
-              </strong>
-            )}
-          </div>}
-          {suggested && (
-            <>
-              {suggested.eligibleMemberCount !== undefined && (
-                <div className={styles.recommendMeta}>
-                  {suggested.eligibleMemberCount} nhân sự phù hợp
-                </div>
-              )}
-              {deduplicatedReasons.length > 0 && (
-                <details
-                  ref={detailsRef}
-                  className={styles.recommendDetails}
-                  onToggle={handleDetailsToggle}
-                >
-                  <summary
-                    className={styles.recommendSummary}
-                    onPointerDown={handleSummaryPointerDown}
-                    onKeyDown={handleSummaryKeyDown}
-                    onClick={handleSummaryClick}
-                  >
-                    Xem lý do gợi ý
-                  </summary>
-                  <ul
-                    className={styles.recommendCriteria}
-                    onAnimationEnd={handleCriteriaAnimationEnd}
-                  >
-                    {deduplicatedReasons.map((reason) => <li key={reason}>{reason}</li>)}
-                  </ul>
-                </details>
-              )}
-              {!employeeFirst && suggestedAssignee && (
-                <div className={styles.recommendedMember}>
-                  <span
-                    key={`suggested-assignee-${suggestedAssignee.userId}`}
-                    className={styles.recommendResultFade}
-                  >
-                    Tự điền nhân viên phụ trách: <strong>{suggestedAssignee.userName}</strong>
-                    {suggestedAssigneeIsLeader && " · Trưởng nhóm phù hợp"}
-                  </span>
-                </div>
-              )}
-            </>
-          )}
-          {hasValidRoutingSelection && !routing.isLoading && !routing.error && routing.recommendation?.isConflict && routingConflictMessage && (
-            <InlineAlert type="warning" message={routingConflictMessage} />
-          )}
-          {hasValidRoutingSelection && !routing.isLoading && !routing.error && !routing.recommendation?.isConflict
-            && routing.recommendation?.conflictReason && <InlineAlert type="warning" message={routing.recommendation.conflictReason} />}
-          {assignmentRoutingAdapter && !routingTaxonomy.isLoading && !routingTaxonomy.taxonomy && !routingTaxonomy.error && (
-            <InlineAlert type="warning" message="Chưa có danh mục lĩnh vực để phân bổ nhân sự." />
-          )}
-          {hasValidRoutingSelection && routing.error && (
-            <div>
-              <InlineAlert type="warning" message={routing.error} />
-              <ActionButton iconName="Refresh" label="Thử lại gợi ý" onClick={routing.retry} variant="ghost" />
-            </div>
-          )}
-        </div>}
       </div>
 
-      <div className={`${styles.stickyFooter} ${styles.assignmentFooter}`}>
+      {!props.embedded && <div className={`${styles.stickyFooter} ${styles.assignmentFooter}`}>
         <div className={styles.assignmentFooterContent}>
           {!isAssignmentReady && blockingReason && (
             <div className={styles.assignmentBlockingReason} role="status">
@@ -416,9 +322,9 @@ export const TicketAssignmentStep: React.FC<ITicketAssignmentStepProps> = (props
             />
           </div>
         </div>
-      </div>
+      </div>}
 
-      {isConfirmOpen && (
+      {!props.embedded && isConfirmOpen && (
         <Modal isOpen onClose={() => setIsConfirmOpen(false)} title={isExistingAssignment ? "Xác nhận cập nhật phân bổ" : "Xác nhận phân công và thực hiện"} size="medium">
           <div style={{ padding: "8px 4px" }}>
             <InlineAlert type="info" message={(ticket.status as string) === "InProgress"

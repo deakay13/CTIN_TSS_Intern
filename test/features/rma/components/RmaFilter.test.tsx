@@ -21,6 +21,9 @@ describe("RmaFilter component", () => {
     ],
     advancedFilterCount: 0,
     onOpenAdvancedFilter: jest.fn(),
+    selectedCount: 0,
+    bulkSubmitDisabled: true,
+    onBulkSubmit: jest.fn(),
     hasActiveFilters: false,
     onResetFilters: jest.fn(),
     totalItems: 42,
@@ -43,6 +46,7 @@ describe("RmaFilter component", () => {
     expect(jsonStr).toContain("Tất cả kết quả");
     // Advanced filter button
     expect(jsonStr).toContain("Bộ lọc nâng cao");
+    expect(jsonStr).toContain("Gửi hãng");
     // When no active filter, no chips row is rendered
     expect(jsonStr).not.toContain("Đang lọc theo:");
   });
@@ -95,6 +99,17 @@ describe("RmaFilter component", () => {
     });
 
     expect(onOpenAdvancedFilter).toHaveBeenCalledTimes(1);
+  });
+
+  test("shows selected count and triggers bulk submit beside advanced filter", () => {
+    const onBulkSubmit = jest.fn();
+    const renderer = create(<RmaFilter {...defaultProps} selectedCount={2} bulkSubmitDisabled={false} onBulkSubmit={onBulkSubmit} />);
+    const button = renderer.root.findByProps({ "aria-label": "Gửi hãng 2 hồ sơ RMA đã chọn" });
+    act(() => button.props.onClick());
+    expect(onBulkSubmit).toHaveBeenCalledTimes(1);
+    const json = JSON.stringify(renderer.toJSON());
+    expect(json).toContain("Gửi hãng");
+    expect(json).toContain(" (2)");
   });
 
   test("hides inline advanced filter button when isMobile is true (handled via floating action button)", () => {

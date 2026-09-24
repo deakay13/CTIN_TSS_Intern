@@ -528,3 +528,14 @@
     width: 44px;
   }
 }
+
+.actionCell {
+  align-items: center;
+  display: flex;
+  justify-content: center;
+  min-width: 30px;
+}
+
+.actionExtensionHost {
+  display: none;
+}
