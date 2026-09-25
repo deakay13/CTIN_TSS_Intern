@@ -41,7 +41,7 @@ import type { ITicketWorkflowFormGateway, IIntakeTicketSourceGateway } from "../
 import TicketNumberService from "./TicketNumberService";
 import { TICKET_PERMISSION_ACTION_CODES, type ITicketAuthorizationResource, type TicketPermissionActionCode } from "../contracts/TicketAuthorization";
 import type { TicketNotificationEventType } from "./policies/ticketEmailTemplatePolicy";
-import { ticketDiagnosticWarn } from "./ticketDiagnostics";
+import { ticketDiagnosticInfo, ticketDiagnosticWarn } from "./ticketDiagnostics";
 import type { ITicketCommandStore } from "../contracts/ITicketCommandStore";
 import { createTicketDynamicFormContext } from "./policies/TicketDynamicFormContextPolicy";
 import { TicketPostCommitEffects } from "./TicketPostCommitEffects";
@@ -134,6 +134,22 @@ export class TicketCommandService implements ITicketCommandService {
   }
 
   private async createInternal(command: ICreateTicketCommand): Promise<ITicketCommandResult<ITicketReadModel>> {
+    const createStartedAt = Date.now();
+    let stageStartedAt = createStartedAt;
+    const logCreateDuration = (stage: string, startedAt: number): void => {
+      const now = Date.now();
+      ticketDiagnosticInfo("[TKT_CREATE_PERFORMANCE]", JSON.stringify({
+        stage,
+        durationMs: now - startedAt,
+        totalMs: now - createStartedAt,
+        correlationId: command.correlationId,
+      }));
+    };
+    const logCreateStage = (stage: string): void => {
+      logCreateDuration(stage, stageStartedAt);
+      const now = Date.now();
+      stageStartedAt = now;
+    };
     const validationError = validateTicketCreateInput(command);
     if (validationError) {
       const code = validationError === "Requester email or requester name is required." ? "RequesterRequired"
@@ -156,6 +172,7 @@ export class TicketCommandService implements ITicketCommandService {
     let resolvedChannel: { id?: number; code: string };
     try {
       resolvedChannel = await this.resolveCreateChannel(command);
+      logCreateStage("resolve-channel");
     } catch (error) {
       const message = error instanceof Error ? error.message : "Kênh tiếp nhận không hợp lệ.";
       return this.failure(/yêu cầu.*email|email.*yêu cầu/i.test(message) ? "EmailChannelRequiresRequesterEmail" : "ValidationFailed", message);
@@ -189,6 +206,7 @@ export class TicketCommandService implements ITicketCommandService {
     // later through the Ticket-detail correction flow.
     if (this.intake && !(await this.intake.isConfirmed(command.source))) return this.failure("ValidationFailed", "Intake source is not confirmed.");
     if (!(await this.isActionAllowed(command.actor, undefined, TICKET_PERMISSION_ACTION_CODES.create))) return this.failure("Forbidden", "Actor cannot create a ticket.");
+    logCreateStage("authorize-create");
 
     let snapshot: {
       customerId: number;
@@ -222,6 +240,7 @@ export class TicketCommandService implements ITicketCommandService {
           return this.failure("Forbidden", "Actor cannot create a ticket in the selected Customer scope.");
         }
       }
+      logCreateStage("validate-scope");
       const outOfScopeResolver = this.sla as ITicketSlaGateway & {
         resolveOutOfScope?(input: { slaCode: string; occurredAt?: Date }): Promise<{ severityId: number; snapshot: ITicketSlaSnapshot }>;
       };
@@ -230,6 +249,7 @@ export class TicketCommandService implements ITicketCommandService {
       }
       try {
         outOfScopeSla = await outOfScopeResolver.resolveOutOfScope({ slaCode: "Out of scope", occurredAt: createdAt });
+        logCreateStage("resolve-out-of-scope-sla");
       } catch (error) {
         return this.failure(
           "SlaNotConfigured",
@@ -258,6 +278,7 @@ export class TicketCommandService implements ITicketCommandService {
       if (!(await this.isActionAllowed(command.actor, createResource, TICKET_PERMISSION_ACTION_CODES.create))) {
         return this.failure("Forbidden", "Actor cannot create a ticket in the selected data scope.");
       }
+      logCreateStage("validate-scope");
     }
 
     const allocator = this.numberService || (this.store.exists
@@ -271,6 +292,7 @@ export class TicketCommandService implements ITicketCommandService {
         occurredAt: createdAt,
         initialSequence: 1,
       });
+      logCreateStage("allocate-ticket-number");
     } catch (error) {
       return this.failure("TicketCodeAllocationFailed", error instanceof Error ? error.message : "Unable to allocate a unique TicketCode.");
     }
@@ -316,11 +338,12 @@ export class TicketCommandService implements ITicketCommandService {
     };
 
     const created = await this.store.create(draftTicket);
+    logCreateStage("create-ticket-item");
     if (!created.version) throw new Error(`Ticket #${created.id} was created without a SharePoint version/ETag.`);
 
     const failedSideEffects: string[] = [];
-
-    if (isOutOfScope) {
+    const postCommitStartedAt = Date.now();
+    const persistSla = isOutOfScope ? (async (): Promise<void> => {
       try {
         const slaResult = await this.slaTransitionCoordinator.execute({
           ticket: created,
@@ -334,24 +357,31 @@ export class TicketCommandService implements ITicketCommandService {
         if (!slaResult.ok) {
           failedSideEffects.push("đồng bộ SLA Ngoài phạm vi (đã ghi journal Pending để thử lại)");
         }
+        logCreateDuration("persist-out-of-scope-sla", postCommitStartedAt);
       } catch (error) {
         failedSideEffects.push("đồng bộ SLA Ngoài phạm vi (đã tạo Ticket, cần thử lại)");
         ticketDiagnosticWarn("[TKT_CREATE_OUT_OF_SCOPE_SLA_FAILED]", { ticketId: created.id, error });
       }
-    }
+    })() : Promise.resolve();
+
+    const createNotification = (async (): Promise<void> => {
+      try {
+        await this.notify(created.id, "Created", command.actor.userId);
+        logCreateDuration("create-notification-log", postCommitStartedAt);
+      } catch (error) {
+        failedSideEffects.push("notification");
+        ticketDiagnosticWarn("[TKT_CREATE_NOTIFICATION_FAILED]", { ticketId: created.id });
+      }
+    })();
+    await Promise.all([persistSla, createNotification]);
+    stageStartedAt = Date.now();
 
     try {
       await this.appendActivity(created.id, "Created", command, undefined, created);
+      logCreateStage("append-created-activity");
     } catch (error) {
       failedSideEffects.push("nhật ký hoạt động");
       ticketDiagnosticWarn("[TKT_CREATE_ACTIVITY_FAILED]", { ticketId: created.id });
-    }
-
-    try {
-      await this.notify(created.id, "Created", command.actor.userId);
-    } catch (error) {
-      failedSideEffects.push("notification");
-      ticketDiagnosticWarn("[TKT_CREATE_NOTIFICATION_FAILED]", { ticketId: created.id });
     }
 
     if (failedSideEffects.length > 0) {

@@ -1,5 +1,6 @@
 import * as React from "react";
 
+import { MultiSelectDropdown } from "@core/ui";
 import { CustomTextField, DropdownField } from "@core/ui/fields";
 
 import type { ISlaProjectSlaMapping } from "../../models/ISlaMapping";
@@ -8,6 +9,7 @@ import type { ISlaPolicyAdministrationRecord } from "../../models/ISlaPolicyAdmi
 import {
   getProjectSlaEffectiveEndDate,
   getProjectSlaEffectivePeriodIssue,
+  isProjectSlaProjectExpired,
   PROJECT_OPEN_ENDED_DATE_KEY,
 } from "../../policies/ProjectSlaMappingEffectivePeriodPolicy";
 import { SlaFlowShell } from "../flow/SlaFlowShell";
@@ -15,6 +17,19 @@ import { slaSeverityLabel } from "../SlaUiLabels";
 import styles from "../../styles/SlaForms.module.scss";
 
 const TODAY = (): string => new Date().toISOString().slice(0, 10);
+
+const customerKey = (project: ISlaProjectOption): string => {
+  if (project.customerId && project.customerId > 0) return `id:${project.customerId}`;
+  const code = project.customerCode?.trim().toLowerCase();
+  return code ? `code:${code}` : "";
+};
+
+const customerLabel = (project: ISlaProjectOption): string => {
+  const code = project.customerCode?.trim();
+  const name = project.customerName?.trim();
+  if (code && name && code !== name) return `${code} · ${name}`;
+  return name || code || (project.customerId ? `Khách hàng #${project.customerId}` : "");
+};
 
 const emptyMapping = (): ISlaProjectSlaMapping => ({
   id: 0,
@@ -31,11 +46,13 @@ export const SlaMappingFlow: React.FC<{
   policies: readonly ISlaPolicyAdministrationRecord[];
   projects: readonly ISlaProjectOption[];
   onCancel: () => void;
-  onSave: (mapping: ISlaProjectSlaMapping) => Promise<boolean>;
+  onSave: (mappings: readonly ISlaProjectSlaMapping[]) => Promise<boolean>;
 }> = ({ open, seed, policies, projects, onCancel, onSave }) => {
   const [mapping, setMapping] = React.useState<ISlaProjectSlaMapping>(
     emptyMapping,
   );
+  const [selectedCustomerKey, setSelectedCustomerKey] = React.useState("");
+  const [selectedProjectIds, setSelectedProjectIds] = React.useState<string[]>([]);
   const [isDirty, setIsDirty] = React.useState(false);
   const [isSubmitting, setIsSubmitting] = React.useState(false);
   const [attemptedSubmit, setAttemptedSubmit] = React.useState(false);
@@ -47,24 +64,40 @@ export const SlaMappingFlow: React.FC<{
     (!policy.effectiveTo || policy.effectiveTo.slice(0, 10) > TODAY()));
   const selectedPolicy = policies.find((policy) =>
     policy.id === mapping.slaDefinitionId);
-  const selectedProject = projects.find((project) =>
-    project.id === mapping.projectId);
-  const effectiveTo = getProjectSlaEffectiveEndDate(mapping, selectedProject);
-  const effectivePeriodError = getProjectSlaEffectivePeriodIssue(
-    mapping,
-    selectedProject,
-  );
+  const selectedProjects = selectedProjectIds
+    .map((projectId) => projects.find((project) => project.id === Number(projectId)))
+    .filter((project): project is ISlaProjectOption => Boolean(project));
+  const selectedProject = selectedProjects.length === 1 ? selectedProjects[0] : undefined;
+  const effectiveTo = selectedProject
+    ? getProjectSlaEffectiveEndDate(mapping, selectedProject)
+    : undefined;
+  const effectivePeriodError = selectedProjects
+    .map((project) => getProjectSlaEffectivePeriodIssue(mapping, project))
+    .find((issue, index) => Boolean(issue) && !isProjectSlaProjectExpired(selectedProjects[index]));
+  const customerOptions = React.useMemo(() => {
+    const options = new Map<string, { value: string; label: string }>();
+    projects.forEach((project) => {
+      const value = customerKey(project);
+      const label = customerLabel(project);
+      if (value && label && !options.has(value)) options.set(value, { value, label });
+    });
+    return Array.from(options.values()).sort((left, right) =>
+      left.label.localeCompare(right.label, "vi"));
+  }, [projects]);
   const projectOptions = projects
-    .filter((project) =>
-      !project.serviceEndDate ||
-      project.serviceEndDate >= TODAY() ||
-      project.id === seed?.projectId)
+    .filter((project) => {
+      const belongsToCustomer = selectedCustomerKey
+        ? customerKey(project) === selectedCustomerKey
+        : !!seed && project.id === seed.projectId;
+      return belongsToCustomer;
+    })
     .map((project) => ({
       value: String(project.id),
       label: `${project.code} · ${project.name}`,
     }));
   React.useEffect(() => {
     if (!open) return;
+    const seedProject = seed && projects.find((project) => project.id === seed.projectId);
     setMapping(seed
       ? {
         ...seed,
@@ -73,9 +106,11 @@ export const SlaMappingFlow: React.FC<{
           : seed.effectiveTo,
       }
       : emptyMapping());
+    setSelectedCustomerKey(seedProject ? customerKey(seedProject) : "");
+    setSelectedProjectIds(seed ? [String(seed.projectId)] : []);
     setIsDirty(false);
     setAttemptedSubmit(false);
-  }, [open, seed]);
+  }, [open, projects, seed]);
 
   const updateMapping = (
     patch: Partial<ISlaProjectSlaMapping>,
@@ -94,15 +129,24 @@ export const SlaMappingFlow: React.FC<{
     });
   };
 
-  const selectProject = (value: string): void => {
-    updateMapping({ projectId: Number(value) });
+  const selectCustomer = (value: string): void => {
+    setSelectedCustomerKey(value);
+    setSelectedProjectIds([]);
+    updateMapping({ projectId: 0 });
+  };
+
+  const selectProjects = (value: string | string[] | null): void => {
+    const values = Array.isArray(value) ? value : value ? [value] : [];
+    const projectIds = values.filter((projectId) => projectOptions.some((option) => option.value === projectId));
+    setSelectedProjectIds(projectIds);
+    updateMapping({ projectId: Number(projectIds[0] || 0) });
   };
 
   const rangeError = mapping.effectiveTo &&
     mapping.effectiveTo <= mapping.effectiveFrom
     ? "Ngày kết thúc phải sau ngày bắt đầu."
     : undefined;
-  const hasScope = mapping.projectId > 0 && !!mapping.severity;
+  const hasScope = selectedProjectIds.length > 0 && !!mapping.severity;
   const hasRule = mapping.slaDefinitionId > 0 &&
     Number.isInteger(mapping.priority) && mapping.priority > 0 &&
     !!mapping.effectiveFrom &&
@@ -115,7 +159,11 @@ export const SlaMappingFlow: React.FC<{
     if (!canSubmit) return;
     setIsSubmitting(true);
     try {
-      if (await onSave(mapping)) {
+      const mappings = selectedProjectIds.map((projectId) => ({
+        ...mapping,
+        projectId: Number(projectId),
+      }));
+      if (await onSave(mappings)) {
         setIsDirty(false);
         onCancel();
       }
@@ -145,19 +193,47 @@ export const SlaMappingFlow: React.FC<{
         <section className={styles.formSection}>
           <div className={styles.sectionHeader}>
             <h3>Phạm vi áp dụng</h3>
-            <p>Chọn dự án và SLA; mức độ nghiêm trọng sẽ tự động lấy theo SLA.</p>
+            <p>Chọn khách hàng, một hoặc nhiều dự án và SLA; mức độ sự cố sẽ tự động lấy theo SLA.</p>
           </div>
           <div className={styles.formGrid}>
             <DropdownField
               disabled={!!seed}
-              label="Dự án"
-              options={projectOptions}
+              error={attemptedSubmit && !selectedCustomerKey ? "Vui lòng chọn Khách hàng." : undefined}
+              label="Khách hàng"
+              options={customerOptions}
               required
               searchable
-              value={mapping.projectId ? String(mapping.projectId) : ""}
-              error={attemptedSubmit && mapping.projectId <= 0 ? "Vui lòng chọn Dự án." : undefined}
-              onChange={selectProject}
+              value={selectedCustomerKey}
+              onChange={selectCustomer}
             />
+            <div
+              className={styles.compactProjectPicker}
+              style={{
+                "--selected-project-count": `"${selectedProjectIds.length}"`,
+              } as React.CSSProperties}
+            >
+              <MultiSelectDropdown
+                disabled={!!seed || !selectedCustomerKey}
+                error={attemptedSubmit && !selectedProjectIds.length ? "Vui lòng chọn ít nhất một Dự án." : undefined}
+                label="Dự án"
+                multiple
+                noOptionsText={selectedCustomerKey
+                  ? "Khách hàng này chưa có dự án phù hợp."
+                  : "Chọn khách hàng trước."}
+                options={projectOptions}
+                placeholder={selectedCustomerKey ? "Chọn một hoặc nhiều dự án" : "Chọn khách hàng trước"}
+                required
+                showSelectAll
+                selectAllText="Chọn tất cả dự án"
+                value={selectedProjectIds}
+                onChange={selectProjects}
+              />
+              {selectedProjectIds.length > 0 && (
+                <span className={styles.projectSelectionSummary} aria-live="polite">
+                  Đã chọn {selectedProjectIds.length} dự án
+                </span>
+              )}
+            </div>
             <DropdownField
               label="SLA đã phát hành"
               options={published.map((policy) => ({
@@ -172,23 +248,23 @@ export const SlaMappingFlow: React.FC<{
               error={attemptedSubmit && mapping.slaDefinitionId <= 0 ? "Vui lòng chọn SLA đã phát hành." : undefined}
               onChange={selectPolicy}
             />
-          </div>
-        </section>
-
-        <section className={styles.formSection}>
-          <div className={styles.sectionHeader}>
-            <h3>Quy tắc liên kết</h3>
-            <p>Mức độ lấy theo SLA; để trống ngày kết thúc riêng thì liên kết không có giới hạn riêng.</p>
-          </div>
-          <div className={styles.formGrid}>
             <CustomTextField
-              label="Mức độ nghiêm trọng"
+              label="Mức độ sự cố"
               placeholder="Tự động theo SLA đã chọn"
               readOnly
               value={selectedPolicy?.severity
                 ? slaSeverityLabel(selectedPolicy.severity)
                 : ""}
             />
+          </div>
+        </section>
+
+        <section className={styles.formSection}>
+          <div className={styles.sectionHeader}>
+            <h3>Quy tắc liên kết</h3>
+            <p>Thiết lập mức độ ưu tiên và thời gian hiệu lực; để trống ngày kết thúc riêng thì liên kết không có giới hạn riêng.</p>
+          </div>
+          <div className={styles.formGrid}>
             <CustomTextField
               label="Mức độ ưu tiên dự án (1 là cao nhất)"
               required
@@ -220,9 +296,11 @@ export const SlaMappingFlow: React.FC<{
             <CustomTextField
               error={effectivePeriodError}
               label="Hiệu lực thực tế đến"
-              placeholder={selectedProject ? "Không giới hạn" : "Chọn dự án để xem"}
+              placeholder={selectedProjectIds.length > 1
+                ? "Tính theo từng dự án"
+                : selectedProject ? "Không giới hạn" : "Chọn dự án để xem"}
               readOnly
-              value={effectiveTo || ""}
+              value={selectedProjectIds.length > 1 ? "Tính theo từng dự án" : effectiveTo || ""}
             />
           </div>
         </section>

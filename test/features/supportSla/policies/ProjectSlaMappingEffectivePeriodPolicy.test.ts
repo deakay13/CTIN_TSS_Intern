@@ -1,6 +1,7 @@
 import {
   getProjectSlaEffectiveEndDate,
   getProjectSlaEffectiveStartDate,
+  isProjectSlaProjectExpired,
 } from "@features/supportSla/policies/ProjectSlaMappingEffectivePeriodPolicy";
 
 describe("ProjectSlaMappingEffectivePeriodPolicy", () => {
@@ -33,5 +34,16 @@ describe("ProjectSlaMappingEffectivePeriodPolicy", () => {
       { effectiveFrom: "2026-08-01" },
       { serviceStartDate: "2026-08-05" },
     )).toBe("2026-08-05");
+  });
+
+  it("recognizes an expired project without treating an open-ended project as expired", () => {
+    expect(isProjectSlaProjectExpired(
+      { serviceEndDate: "2026-08-29" },
+      new Date("2026-09-25T00:00:00.000Z"),
+    )).toBe(true);
+    expect(isProjectSlaProjectExpired(
+      { serviceEndDate: "9999-12-31" },
+      new Date("2026-09-25T00:00:00.000Z"),
+    )).toBe(false);
   });
 });

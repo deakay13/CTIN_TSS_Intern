@@ -325,7 +325,9 @@ export const RmaDetailPageContent: React.FC<IRmaDetailPageContentProps> = ({ rma
             <div className={styles.subBlock}>
               <h3 className={styles.subBlockTitle}>Thiết bị</h3>
               <div className={styles.detailGrid}>
+                <Field label="Tên thiết bị cũ" value={item.oldDeviceName || vm.device?.name || item.oldDeviceCode} />
                 <Field label="Serial cũ" value={item.oldSerialSnapshot} />
+                <Field label="Tên thiết bị mới" value={item.newDeviceName || item.newDeviceCode} />
                 <Field label="Serial mới" value={item.newSerialCandidate} />
               </div>
             </div>

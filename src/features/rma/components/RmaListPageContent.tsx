@@ -323,16 +323,14 @@ const columns = (onOpen: (id: number) => void, selection: IRmaSelectionColumnOpt
     ),
   },
   {
-    id: "vendorRma",
-    title: "RMA",
-    width: "140px",
-    render: (item) => <div style={{ textAlign: "center" }}>{item.vendorRmaNumber || "—"}</div>,
-  },
-  {
-    id: "vendorSr",
-    title: "SR",
-    width: "140px",
-    render: (item) => <div style={{ textAlign: "center" }}>{item.vendorSrNumber || "—"}</div>,
+    id: "vendorRmaSr",
+    title: "RMA/SR",
+    width: "180px",
+    render: (item) => (
+      <div style={{ textAlign: "center" }}>
+        {item.vendorRmaNumber || "—"} / {item.vendorSrNumber || "—"}
+      </div>
+    ),
   },
   {
     id: "ticket",
@@ -361,6 +359,13 @@ const columns = (onOpen: (id: number) => void, selection: IRmaSelectionColumnOpt
         {item.ownerName || item.ownerEmail || `#${item.ownerId}`}
       </span>
     ),
+  },
+  {
+    id: "deviceName",
+    title: "Tên thiết bị",
+    width: "180px",
+    wrapText: true,
+    render: (item) => <span style={{ color: "#1e293b" }}>{item.oldDeviceName || item.oldDeviceCode || "—"}</span>,
   },
   {
     id: "oldSerial",
@@ -826,12 +831,8 @@ export const RmaListPageContent: React.FC<IRmaListPageContentProps> = ({ actor, 
                   </div>
                   <div className={styles.mobileFields}>
                     <div className={styles.field}>
-                      <span className={styles.fieldLabel}>RMA</span>
-                      <span>{item.vendorRmaNumber || "—"}</span>
-                    </div>
-                    <div className={styles.field}>
-                      <span className={styles.fieldLabel}>SR</span>
-                      <span>{item.vendorSrNumber || "—"}</span>
+                      <span className={styles.fieldLabel}>RMA/SR</span>
+                      <span>{item.vendorRmaNumber || "—"} / {item.vendorSrNumber || "—"}</span>
                     </div>
                     <div className={styles.field}>
                       <span className={styles.fieldLabel}>Ticket</span>
@@ -844,6 +845,10 @@ export const RmaListPageContent: React.FC<IRmaListPageContentProps> = ({ actor, 
                     <div className={styles.field}>
                       <span className={styles.fieldLabel}>Người phụ trách</span>
                       <span>{item.ownerName || item.ownerEmail || `#${item.ownerId}`}</span>
+                    </div>
+                    <div className={styles.field}>
+                      <span className={styles.fieldLabel}>Tên thiết bị</span>
+                      <span>{item.oldDeviceName || item.oldDeviceCode || "—"}</span>
                     </div>
                     <div className={styles.field}>
                       <span className={styles.fieldLabel}>Serial cũ / mới</span>

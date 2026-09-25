@@ -52,6 +52,7 @@ export interface IRmaCase {
   readonly projectName?: string;
   readonly oldDeviceId: number;
   readonly oldDeviceCode?: string;
+  readonly oldDeviceName?: string;
   readonly oldSerialSnapshot: string;
   readonly ownerId: number;
   readonly ownerName?: string;
@@ -70,6 +71,7 @@ export interface IRmaCase {
   readonly newSerialCandidate?: string;
   readonly newDeviceId?: number;
   readonly newDeviceCode?: string;
+  readonly newDeviceName?: string;
   readonly customerInstalledAt?: string;
   readonly defectiveDeviceReceivedAt?: string;
   readonly defectiveDeviceReturnedAt?: string;

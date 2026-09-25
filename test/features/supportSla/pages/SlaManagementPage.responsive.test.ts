@@ -9,6 +9,13 @@ describe("SlaManagementPage responsive UI checkpoints", () => {
     ),
     "utf8",
   );
+  const slaFormsStyles = readFileSync(
+    join(
+      process.cwd(),
+      "src/features/supportSla/styles/SlaForms.module.scss",
+    ),
+    "utf8",
+  );
   const eventsSection = readFileSync(
     join(
       process.cwd(),
@@ -106,6 +113,12 @@ describe("SlaManagementPage responsive UI checkpoints", () => {
     expect(stylesheet).toContain("min-height: 44px");
     expect(stylesheet).toContain(":focus-visible");
     expect(stylesheet).toContain("@media (prefers-reduced-motion: reduce)");
+  });
+
+  it("keeps SLA forms responsive at mobile, tablet, and desktop widths", () => {
+    expect(slaFormsStyles).toContain("@media (max-width: 768px)");
+    expect(slaFormsStyles).toContain("@media (min-width: 769px) and (max-width: 1024px)");
+    expect(slaFormsStyles).toContain("@media (min-width: 1025px)");
   });
 
   it("keeps the catalog page-size selector inside its pagination surface", () => {

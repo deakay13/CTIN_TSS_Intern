@@ -5,6 +5,7 @@ export const SLA_PROJECT_LINK_STATUSES = [
   "Active",
   "Expired",
   "NotStarted",
+  "OutsideProjectPeriod",
   "ConfigurationError",
 ] as const;
 

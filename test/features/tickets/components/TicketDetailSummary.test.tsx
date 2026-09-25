@@ -58,7 +58,8 @@ describe("TicketDetailSummary", () => {
 
     expect(values).toContain("Khách hàng CTIN");
     expect(values).toContain("Dự án hỗ trợ");
-    expect(values).toContain("Bộ định tuyến - Seri: SN-001");
+    expect(values).toContain("Bộ định tuyến");
+    expect(values).toContain("SN-001");
   });
 
   it.each([
@@ -183,7 +184,8 @@ describe("TicketDetailSummary", () => {
     });
 
     expect(iconMap["Khách hàng"]).toBe("CityNext");
-    expect(iconMap["Thiết bị / Seri"]).toBe("Devices3");
+    expect(iconMap["Tên thiết bị"]).toBe("Devices3");
+    expect(iconMap["Số serial"]).toBe("NumberField");
     expect(iconMap["Độ ưu tiên"]).toBe("Flag");
     expect(iconMap["Danh mục hỗ trợ"]).toBe("FolderOpen");
     expect(iconMap["Người xử lý"]).toBe("UserFollowed");

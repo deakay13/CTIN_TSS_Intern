@@ -326,10 +326,10 @@ export const RmaCreatePanel: React.FC<IRmaCreatePanelProps> = (props) => {
               ) : <div className={styles.formGrid}>
                 <div className={styles.ticketDeviceLabel}>Thiết bị của Ticket</div>
                 <CustomTextField
-                  label="Thiết bị cũ"
+                  label="Tên thiết bị cũ"
                   readOnly
                   required
-                  value={vm.selectedDevice?.code || ticketDeviceOption?.device.code || ""}
+                  value={vm.selectedDevice?.name || ticketDeviceOption?.device.name || vm.selectedDevice?.code || ticketDeviceOption?.device.code || ""}
                 />
                 <CustomTextField
                   label="Serial cũ"

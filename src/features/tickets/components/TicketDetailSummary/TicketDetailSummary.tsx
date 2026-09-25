@@ -39,20 +39,11 @@ const getProjectDisplay = (ticket: ITicket): string => {
   return ticket.supportProjectId ? `Dự án #${ticket.supportProjectId}` : "Chưa gắn dự án";
 };
 
-const getDeviceDisplay = (ticket: ITicket): string => {
-  const parts: string[] = [];
-  if (ticket.deviceSnapshot?.name) {
-    parts.push(ticket.deviceSnapshot.name);
-  } else if (ticket.assetId) {
-    parts.push(`Thiết bị #${ticket.assetId}`);
-  }
+const getDeviceNameDisplay = (ticket: ITicket): string =>
+  ticket.deviceSnapshot?.name || (ticket.assetId ? `Thiết bị #${ticket.assetId}` : "Chưa gắn thiết bị");
 
-  if (ticket.serialNumber || ticket.deviceSnapshot?.serialNumber) {
-    parts.push(`Seri: ${ticket.serialNumber || ticket.deviceSnapshot?.serialNumber}`);
-  }
-
-  return parts.length ? parts.join(" - ") : "Chưa gắn thiết bị";
-};
+const getSerialDisplay = (ticket: ITicket): string =>
+  ticket.serialNumber || ticket.deviceSnapshot?.serialNumber || "Chưa có số serial";
 
 const getRequesterDisplay = (ticket: ITicket): string => {
   return formatSupportContact(ticket.requesterName, ticket.requesterEmail, "Chưa xác định");
@@ -146,7 +137,8 @@ export const TicketDetailSummary: React.FC<ITicketDetailSummaryProps> = ({ ticke
             <SummaryItem icon="CityNext" label="Khách hàng" value={getCustomerDisplay(ticket)} />
             <SummaryItem icon="ProjectDocument" label="Dự án HTKT" value={getProjectDisplay(ticket)} />
             <SummaryItem icon="Inbox" label="Kênh tiếp nhận" value={ticket.source || "Portal"} />
-            <SummaryItem icon="Devices3" label="Thiết bị / Seri" value={getDeviceDisplay(ticket)} isWide />
+            <SummaryItem icon="Devices3" label="Tên thiết bị" value={getDeviceNameDisplay(ticket)} />
+            <SummaryItem icon="NumberField" label="Số serial" value={getSerialDisplay(ticket)} />
           </dl>
         </section>
 

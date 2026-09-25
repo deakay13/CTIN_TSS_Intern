@@ -347,7 +347,13 @@ export class TicketCreateAdapter implements ITicketCreationDataSource {
       creationContext: "Manual",
     };
 
+    const workflowStartedAt = Date.now();
     const result = await this.runtime.commandService.create(command);
+    ticketDiagnosticInfo("[TKT_CREATE_WORKFLOW_PERFORMANCE]", JSON.stringify({
+      stage: "create",
+      durationMs: Date.now() - workflowStartedAt,
+      correlationId: identity.correlationId,
+    }));
 
     if (!result.ok || !result.value) {
       ticketDiagnosticWarn("[TKT_CREATE_COMMAND_FAILED]", {
@@ -369,6 +375,7 @@ export class TicketCreateAdapter implements ITicketCreationDataSource {
     const warnings = result.warning ? [result.warning] : [];
     if (scopeResolutionState !== "OutOfScope" || (values.assignedTeamId && values.primaryAssigneeId?.trim() && values.severityId)) {
       try {
+        const triageStartedAt = Date.now();
         const triageResult = await this.runtime.commandService.triage({
           actor: this.runtime.actor,
           occurredAt,
@@ -379,6 +386,11 @@ export class TicketCreateAdapter implements ITicketCreationDataSource {
           priority: values.priority as ITriageTicketCommand["priority"],
           ticketType: values.ticketType as string,
         });
+        ticketDiagnosticInfo("[TKT_CREATE_WORKFLOW_PERFORMANCE]", JSON.stringify({
+          stage: "triage",
+          durationMs: Date.now() - triageStartedAt,
+          correlationId: identity.correlationId,
+        }));
         if (triageResult.ok && triageResult.value) {
           finalReadModel = triageResult.value;
           if (triageResult.warning) warnings.push(triageResult.warning);
@@ -411,6 +423,7 @@ export class TicketCreateAdapter implements ITicketCreationDataSource {
 
     if (finalReadModel.status === "Triage" && values.assignedTeamId && values.primaryAssigneeId?.trim()) {
       try {
+        const assignmentStartedAt = Date.now();
         const assignmentResult = await this.runtime.commandService.assign({
           actor: this.runtime.actor,
           occurredAt: new Date(),
@@ -427,6 +440,11 @@ export class TicketCreateAdapter implements ITicketCreationDataSource {
           routingSpecializationKey: values.routingSpecializationKey,
           routingTechnologyKey: values.routingTechnologyKey,
         } as IAssignTicketCommand);
+        ticketDiagnosticInfo("[TKT_CREATE_WORKFLOW_PERFORMANCE]", JSON.stringify({
+          stage: "assignment",
+          durationMs: Date.now() - assignmentStartedAt,
+          correlationId: identity.correlationId,
+        }));
         if (assignmentResult.ok && assignmentResult.value) {
           finalReadModel = assignmentResult.value;
           if (assignmentResult.warning) warnings.push(assignmentResult.warning);

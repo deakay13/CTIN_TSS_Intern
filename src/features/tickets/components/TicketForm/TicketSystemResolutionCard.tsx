@@ -305,12 +305,11 @@ export const TicketSystemResolutionCard: React.FC<ITicketSystemResolutionCardPro
             <strong className={styles.itemValue}>{resolution.projectName || "—"}</strong>
           </div>
           <div className={styles.resolutionItem}>
-            <span className={styles.itemLabel}>Thiết bị / Số Serial</span>
+            <span className={styles.itemLabel}>Số Serial</span>
             <div className={styles.itemValue}>
-              <span>{resolution.deviceName || "—"}</span>
               {resolution.serialNumber ? (
                 <span className={styles.serialTag} title="Số Serial">{resolution.serialNumber}</span>
-              ) : null}
+              ) : "—"}
             </div>
           </div>
           {scopeState !== "OutOfScope" && resolution.projectName ? (

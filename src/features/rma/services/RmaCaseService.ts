@@ -120,15 +120,16 @@ export class RmaCaseService {
       return this.disabled("RMA_PERMISSION_DENIED", { source: this.sourceFromTicket(ticket) });
     }
 
+    const ticketDevicePromise = this.resolveTicketDevice(ticket);
     const candidatesPromise: Promise<readonly IRmaDeviceSnapshot[]> = scope === "ticket"
-      ? ticket.deviceId
-        ? this.mdm.getDeviceById(ticket.deviceId).then((device) => device ? [device] : [])
-        : Promise.resolve([])
+      ? ticketDevicePromise.then((device) => device ? [device] : [])
       : this.mdm.listEligibleDevices(ticket.projectId);
-    const [project, candidates] = await Promise.all([
+    const [project, candidates, ticketDevice] = await Promise.all([
       this.mdm.getProjectById(ticket.projectId),
       candidatesPromise,
+      ticketDevicePromise,
     ]);
+    const ticketDeviceId = ticketDevice?.id || ticket.deviceId;
     if (!project || project.customerId !== ticket.customerId) {
       return this.disabled("RMA_TICKET_SCOPE_INCOMPLETE", { source: this.sourceFromTicket(ticket) });
     }
@@ -146,7 +147,7 @@ export class RmaCaseService {
     const activeCasesByDeviceId = new Map(activeCases.map((item) => [item.oldDeviceId, item]));
     const activeVendorIds = new Set(vendors.map((vendor) => vendor.id));
     const deviceOptions = candidates.map((device): IRmaCreateDeviceOption => {
-      const common = { device, isTicketDevice: device.id === ticket.deviceId };
+      const common = { device, isTicketDevice: device.id === ticketDeviceId };
       if (device.projectIds.indexOf(ticket.projectId) < 0) {
         return { ...common, eligible: false, disabledReason: "DEVICE_PROJECT_MISMATCH" };
       }
@@ -191,7 +192,7 @@ export class RmaCaseService {
         allActiveCandidatesOccupied ? "RMA_ACTIVE_CASE_EXISTS" : "RMA_DEVICE_PROJECT_MISMATCH",
         {
           source: this.sourceFromTicket(ticket),
-          devices, owners, vendors, ticketDeviceId: ticket.deviceId, deviceOptions, existingTicketRmas,
+          devices, owners, vendors, ticketDeviceId, deviceOptions, existingTicketRmas,
         },
       );
     }
@@ -206,7 +207,7 @@ export class RmaCaseService {
       eligible: true,
       source: this.sourceFromTicket(ticket),
       devices,
-      ticketDeviceId: ticket.deviceId,
+      ticketDeviceId,
       deviceOptions,
       existingTicketRmas,
       owners,
@@ -276,6 +277,8 @@ export class RmaCaseService {
 
     const safeLimit = Math.min(Math.max(Math.floor(limit), 1), 50);
     const candidates = await this.mdm.searchProjectDevices(project.id, term, safeLimit);
+    const ticketDevice = await this.resolveTicketDevice(ticket);
+    const ticketDeviceId = ticketDevice?.id || ticket.deviceId;
     const operatingCandidates = candidates.filter((device) => this.isOperatingDevice(device));
     const activeCases = this.cases.getActiveByDeviceIds
       ? await this.cases.getActiveByDeviceIds(operatingCandidates.map((device) => device.id))
@@ -287,7 +290,7 @@ export class RmaCaseService {
       .map((vendor) => vendor.id));
 
     return candidates.map((device): IRmaCreateDeviceOption => {
-      const common = { device, isTicketDevice: device.id === ticket.deviceId };
+      const common = { device, isTicketDevice: device.id === ticketDeviceId };
       if (device.projectIds.indexOf(ticket.projectId) < 0) {
         return { ...common, eligible: false, disabledReason: "DEVICE_PROJECT_MISMATCH" };
       }
@@ -715,6 +718,13 @@ export class RmaCaseService {
       projectId: ticket.projectId,
       projectCode: ticket.projectCode,
     };
+  }
+
+  private async resolveTicketDevice(ticket: IRmaTicketSnapshot): Promise<IRmaDeviceSnapshot | undefined> {
+    const linkedDevice = ticket.deviceId ? await this.mdm.getDeviceById(ticket.deviceId) : undefined;
+    if (linkedDevice) return linkedDevice;
+    const serial = ticket.serialNumber?.trim();
+    return serial ? this.mdm.findByNormalizedSerial(this.mdm.normalizeSerial(serial)) : undefined;
   }
 
   private disabled(

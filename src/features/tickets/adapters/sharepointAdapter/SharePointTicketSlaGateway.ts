@@ -231,7 +231,10 @@ export class SharePointTicketSlaGateway extends ListRepository implements ITicke
   public async startOutOfScope(ticket: ITicketReadModel, slaCode = "Out of scope"): Promise<ITicketSlaSnapshot> {
     const existing = await this.getTicketSla(ticket.id);
     if (existing) return this.snapshotFromRow(existing.row, existing.definition);
-    const prepared = await this.resolveOutOfScope({ slaCode, occurredAt: ticket.createdAt });
+    const persistedSnapshot = ticket.slaSnapshot?.policyCode === slaCode ? ticket.slaSnapshot : undefined;
+    const prepared = persistedSnapshot
+      ? { snapshot: persistedSnapshot }
+      : await this.resolveOutOfScope({ slaCode, occurredAt: ticket.createdAt });
     const definitionList = this.requiredList(ENV_TSS_SLA_DEFINITIONS_LIST_TITLE, "TSS_SLA_DEFINITIONS_LIST_TITLE");
     const rows = await this.getAllItems<ISlaDefinitionRow>(definitionList, {
       select: ["Id", "SlaCode", "OData__UIVersionString", "Status", "EffectiveFrom", "EffectiveTo", "CalendarId/Id"],
@@ -239,7 +242,10 @@ export class SharePointTicketSlaGateway extends ListRepository implements ITicke
       filter: `SlaCode eq '${slaCode.replace(/'/g, "''")}'`,
       top: 20,
     });
-    const definition = rows.find((row) => row.Status === "Published" && this.isDefinitionEffective(row, ticket.createdAt));
+    const effectiveDefinitions = rows.filter((row) => row.Status === "Published" && this.isDefinitionEffective(row, ticket.createdAt));
+    const definition = prepared.snapshot.policyRevisionLabel
+      ? effectiveDefinitions.find((row) => this.definitionRevisionLabel(row) === prepared.snapshot.policyRevisionLabel)
+      : effectiveDefinitions[0];
     if (!definition) throw new Error(`Không tìm thấy SLA '${slaCode}' để tạo quan hệ SLA.`);
     const slaList = this.requiredList(ENV_TSS_TICKET_SLA_LIST_TITLE, "TSS_TICKET_SLA_LIST_TITLE");
     const created = await this.addItem<ISlaCreatedRow>(slaList, {
