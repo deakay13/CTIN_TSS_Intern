@@ -163,6 +163,22 @@ export class IntakeODataMapper {
       }
       const computedAlerts: string[] = [...alerts];
 
+      const serialLookup = item.SuggestedSerial as Record<string, unknown> | undefined;
+      const serialLookupId = serialLookup?.Id ?? item.SuggestedSerialId;
+      const serialLookupIdText = serialLookupId === null || serialLookupId === undefined
+        ? ""
+        : String(serialLookupId).trim();
+      const serialTitle = typeof item.SuggestedSerial === "object" && item.SuggestedSerial
+        ? String(serialLookup?.Title || "").trim()
+        : "";
+      const serialFromLookup = typeof item.SuggestedSerial === "object" && item.SuggestedSerial
+        ? String(serialLookup?.SerialNumberNormalized || "").trim() || (serialTitle && serialTitle !== serialLookupIdText ? serialTitle : "")
+        : "";
+      const serialFromRawValue = typeof item.SuggestedSerial === "string" ? item.SuggestedSerial.trim() : "";
+      const suggestedSerial = serialFromLookup
+        || (serialFromRawValue && serialFromRawValue !== serialLookupIdText ? serialFromRawValue : "")
+        || (botAnalysis?.suggestedSerial ? String(botAnalysis.suggestedSerial).trim() : undefined);
+
       return {
         id: createdId,
         intakeCode: codeVal,
@@ -192,7 +208,7 @@ export class IntakeODataMapper {
           : undefined,
         suggestedDeviceId: typeof item.SuggestedDeviceId === "object" && item.SuggestedDeviceId ? `${(item.SuggestedDeviceId as any).DeviceCode || ""}${(item.SuggestedDeviceId as any).DeviceName ? ` - ${(item.SuggestedDeviceId as any).DeviceName}` : ""}`.trim() || (item.SuggestedDeviceId as any).Title : (botAnalysis?.deviceName || parseIdVal(item.SuggestedDeviceIdId || item.SuggestedDeviceId) || undefined),
         suggestedDeviceRawId: parseIdVal(item.SuggestedDeviceIdId) as number | undefined,
-        suggestedSerial: typeof item.SuggestedSerial === "object" && item.SuggestedSerial ? `${(item.SuggestedSerial as any).SerialNumberNormalized || ""}`.trim() || String((item.SuggestedSerial as any).Id || "") : (parseIdVal(item.SuggestedSerialId || item.SuggestedSerial) ? String(parseIdVal(item.SuggestedSerialId || item.SuggestedSerial)) : (botAnalysis?.suggestedSerial || undefined)),
+        suggestedSerial: suggestedSerial || undefined,
         suggestedSerialRawId: parseIdVal(item.SuggestedSerialId) as number | undefined,
         confirmedTicketId: confirmedTicketObj?.Id || ticketIdObj?.Id || parseIdVal(item.ConfirmedTicketIdId || item.ConfirmedTicketId || item.TicketIdId || item.TicketId),
         convertedTicketId: confirmedTicketObj?.TicketCode ? String(confirmedTicketObj.TicketCode) : (confirmedTicketObj?.Title ? String(confirmedTicketObj.Title) : (ticketIdObj?.TicketCode ? String(ticketIdObj.TicketCode) : (ticketIdObj?.Title ? String(ticketIdObj.Title) : (confirmedTicketObj?.Id ? `TK-2026-${String(confirmedTicketObj.Id).padStart(3, "0")}` : (item.ConfirmedTicketIdId ? `TK-2026-${String(item.ConfirmedTicketIdId).padStart(3, "0")}` : (ticketIdObj?.Id ? `TK-2026-${String(ticketIdObj.Id).padStart(3, "0")}` : (item.TicketIdId ? `TK-2026-${String(item.TicketIdId).padStart(3, "0")}` : undefined))))))),

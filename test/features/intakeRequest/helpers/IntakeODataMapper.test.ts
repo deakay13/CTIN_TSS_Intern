@@ -45,6 +45,8 @@ describe("IntakeODataMapper", () => {
     expect(result.suggestedProjectId).toBe("PROJ-EVN - Dự án Hỗ trợ CNTT EVN");
     expect(result.suggestedProjectRawId).toBe(20);
     expect(result.suggestedProjectCode).toBe("PROJ-EVN");
+    expect(result.suggestedSerial).toBe("SN-99887766");
+    expect(result.suggestedSerialRawId).toBe(40);
     expect(result.isReplied).toBe(true);
     expect(result.duplicateOfIntakeId).toBe(99);
     expect(result.duplicateOfIntakeCode).toBe("INT-2026-099");
@@ -65,6 +67,18 @@ describe("IntakeODataMapper", () => {
     expect(result.id).toBe(102);
     expect(result.status).toBe("Confirmed");
     expect(result.senderEmail).toBe("support.engineer@ctin.vn");
+  });
+
+  it("does not expose a serial lookup ID when the display serial is unavailable", () => {
+    const result = IntakeODataMapper.mapODataToIntakeRequests([{
+      Id: 103,
+      Title: "Thiếu serial hiển thị",
+      SuggestedSerial: { Id: 43083, Title: "43083" },
+      SuggestedSerialId: 43083,
+    }], {})[0];
+
+    expect(result.suggestedSerial).toBeUndefined();
+    expect(result.suggestedSerialRawId).toBe(43083);
   });
 
   // Tests mapper isolation only: given two independent TSS_IntakeRequests rows

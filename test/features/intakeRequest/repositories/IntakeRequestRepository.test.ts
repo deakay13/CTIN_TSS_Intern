@@ -28,6 +28,28 @@ describe("IntakeRequestRepository", () => {
     );
   });
 
+  it("loads the same lookup display fields for Intake detail as for the list", async () => {
+    const repository = new IntakeRequestRepository();
+    const getItems = jest.spyOn(repository, "getItems").mockResolvedValue({ items: [] } as any);
+
+    await repository.getIntakesByIds([19]);
+
+    expect(getItems).toHaveBeenCalledWith(
+      ENV_TSS_INTAKE_REQUESTS_LIST_TITLE,
+      expect.objectContaining({
+        select: expect.arrayContaining([
+          "SuggestedCustomerId/CustomerCode", "SuggestedCustomerId/CustomerName",
+          "SuggestedProjectId/ProjectCode",
+          "SuggestedDeviceId/DeviceCode", "SuggestedDeviceId/DeviceName",
+          "SuggestedSerial/DeviceCode", "SuggestedSerial/SerialNumberNormalized",
+        ]),
+        expand: expect.arrayContaining([
+          "SuggestedCustomerId", "SuggestedProjectId", "SuggestedDeviceId", "SuggestedSerial",
+        ]),
+      }),
+    );
+  });
+
   describe("JSON load diagnostics", () => {
     let infoSpy: jest.SpyInstance;
     const events = () => infoSpy.mock.calls.map(([line]) => JSON.parse(String(line).replace(/^\[TSS_INTAKE\] /, "")));
