@@ -2,7 +2,17 @@ import { formatSupportText } from "@features/supportCore";
 import type { TicketSeverity, TicketSource } from "@features/supportCore";
 import type { IIntakeRequest, IntakeRequestStatus, IIntakeAttachment } from "../models/IIntakeRequest";
 import { formatCurrentIntakeEmailBody } from "./intakeEmailBodyPresentation";
-import { readIntakeEmailCc } from "./intakeEmailCcMapper";
+import { readIntakeEmailCc, readIntakeEmailRecipients } from "./intakeEmailCcMapper";
+
+const formatLookupLabel = (code: unknown, name: unknown, fallback: unknown): string | undefined => {
+  const codeText = String(code || "").trim();
+  const nameText = String(name || "").trim();
+  const fallbackText = String(fallback || "").trim();
+
+  if (codeText && nameText && codeText.toLowerCase() === nameText.toLowerCase()) return codeText;
+  if (codeText && nameText) return `${codeText} - ${nameText}`;
+  return codeText || nameText || fallbackText || undefined;
+};
 
 export class IntakeODataMapper {
   public static sanitizeText(raw?: unknown): string {
@@ -179,6 +189,25 @@ export class IntakeODataMapper {
         || (serialFromRawValue && serialFromRawValue !== serialLookupIdText ? serialFromRawValue : "")
         || (botAnalysis?.suggestedSerial ? String(botAnalysis.suggestedSerial).trim() : undefined);
 
+      const customerLookup = typeof item.SuggestedCustomerId === "object" && item.SuggestedCustomerId
+        ? item.SuggestedCustomerId as Record<string, unknown>
+        : undefined;
+      const projectLookup = typeof item.SuggestedProjectId === "object" && item.SuggestedProjectId
+        ? item.SuggestedProjectId as Record<string, unknown>
+        : undefined;
+      const deviceLookup = typeof item.SuggestedDeviceId === "object" && item.SuggestedDeviceId
+        ? item.SuggestedDeviceId as Record<string, unknown>
+        : undefined;
+      const suggestedCustomer = customerLookup
+        ? formatLookupLabel(customerLookup.CustomerCode, customerLookup.CustomerName, customerLookup.Title)
+        : (botAnalysis?.customerName || botAnalysis?.organization || parseIdVal(item.SuggestedCustomerIdId || item.SuggestedCustomerId) || undefined);
+      const suggestedProject = projectLookup
+        ? formatLookupLabel(projectLookup.ProjectCode, projectLookup.ProjectName || projectLookup.Title, projectLookup.Title)
+        : (botAnalysis?.projectName || parseIdVal(item.SuggestedProjectIdId || item.SuggestedProjectId) || undefined);
+      const suggestedDevice = deviceLookup
+        ? formatLookupLabel(deviceLookup.DeviceCode, deviceLookup.DeviceName || deviceLookup.Title, deviceLookup.Title)
+        : (botAnalysis?.deviceName || parseIdVal(item.SuggestedDeviceIdId || item.SuggestedDeviceId) || undefined);
+
       return {
         id: createdId,
         intakeCode: codeVal,
@@ -189,6 +218,7 @@ export class IntakeODataMapper {
         contentHash: item.ContentHash ? String(item.ContentHash) : `gen-${Math.abs(Array.from(subjectVal + rawBody).reduce((hash, char) => (hash << 5) - hash + char.charCodeAt(0), 0) | 0).toString(16)}`,
         senderName: resolvedSenderName,
         senderEmail: senderEmailVal,
+        emailToRecipients: readIntakeEmailRecipients(item.ToRecipientsJson),
         emailCcRecipients: readIntakeEmailCc(item.CcRecipientsJson),
         senderPhone: senderPhoneVal || undefined,
         subject: subjectVal,
@@ -196,17 +226,17 @@ export class IntakeODataMapper {
         content: cleanBody,
         receivedAt: String(item.ReceivedAt || item.Created || new Date().toISOString()),
         status: this.normalizeStatus(item.Status),
-        suggestedCustomerId: typeof item.SuggestedCustomerId === "object" && item.SuggestedCustomerId ? `${(item.SuggestedCustomerId as any).CustomerCode || ""}${(item.SuggestedCustomerId as any).CustomerName ? ` - ${(item.SuggestedCustomerId as any).CustomerName}` : ""}`.trim() || (item.SuggestedCustomerId as any).Title : (botAnalysis?.customerName || botAnalysis?.organization || parseIdVal(item.SuggestedCustomerIdId || item.SuggestedCustomerId) || undefined),
+        suggestedCustomerId: suggestedCustomer,
         suggestedCustomerRawId: parseIdVal(item.SuggestedCustomerIdId) as number | undefined,
         suggestedCustomerCode: typeof item.SuggestedCustomerId === "object" && item.SuggestedCustomerId
           ? String((item.SuggestedCustomerId as Record<string, unknown>).CustomerCode || "").trim() || undefined
           : undefined,
-        suggestedProjectId: typeof item.SuggestedProjectId === "object" && item.SuggestedProjectId ? `${(item.SuggestedProjectId as any).ProjectCode || ""}${(item.SuggestedProjectId as any).ProjectName ? ` - ${(item.SuggestedProjectId as any).ProjectName}` : ""}`.trim() || (item.SuggestedProjectId as any).Title : (botAnalysis?.projectName || parseIdVal(item.SuggestedProjectIdId || item.SuggestedProjectId) || undefined),
+        suggestedProjectId: suggestedProject,
         suggestedProjectRawId: parseIdVal(item.SuggestedProjectIdId) as number | undefined,
         suggestedProjectCode: typeof item.SuggestedProjectId === "object" && item.SuggestedProjectId
           ? String((item.SuggestedProjectId as Record<string, unknown>).ProjectCode || "").trim() || undefined
           : undefined,
-        suggestedDeviceId: typeof item.SuggestedDeviceId === "object" && item.SuggestedDeviceId ? `${(item.SuggestedDeviceId as any).DeviceCode || ""}${(item.SuggestedDeviceId as any).DeviceName ? ` - ${(item.SuggestedDeviceId as any).DeviceName}` : ""}`.trim() || (item.SuggestedDeviceId as any).Title : (botAnalysis?.deviceName || parseIdVal(item.SuggestedDeviceIdId || item.SuggestedDeviceId) || undefined),
+        suggestedDeviceId: suggestedDevice,
         suggestedDeviceRawId: parseIdVal(item.SuggestedDeviceIdId) as number | undefined,
         suggestedSerial: suggestedSerial || undefined,
         suggestedSerialRawId: parseIdVal(item.SuggestedSerialId) as number | undefined,

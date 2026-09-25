@@ -143,6 +143,25 @@ describe("IntakeDetailModal", () => {
     expect(text).not.toContain("Gợi ý Số Serial:");
   });
 
+  it("shows sender data under To and keeps Cc separate", () => {
+    const root = create(
+      <IntakeDetailModal
+        isOpen={true}
+        onClose={jest.fn()}
+        item={makeItem({
+          emailCcRecipients: ["copy@ctin.vn"],
+        })}
+      />,
+    ).root;
+
+    const text = extractText(root);
+    expect(text).toContain("To:");
+    expect(text).toContain("a@example.com");
+    expect(text).not.toContain("Từ:");
+    expect(text).toContain("Cc:");
+    expect(text).toContain("copy@ctin.vn");
+  });
+
   it("shows the original intake code for a duplicate without requiring a converted ticket", () => {
     const root = create(
       <IntakeDetailModal

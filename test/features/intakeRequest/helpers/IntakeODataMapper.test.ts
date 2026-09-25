@@ -9,6 +9,8 @@ describe("IntakeODataMapper", () => {
       Status: "New",
       SenderName: "Nguyen Van B",
       SenderEmail: "b@ctin.vn",
+      ToRecipientsJson: JSON.stringify(["flow.erp@ctin.vn", "support@ctin.vn"]),
+      CcRecipientsJson: JSON.stringify(["copy@ctin.vn"]),
       SenderPhone: "0901234567",
       BodyOriginal: "Dear CTIN,&#160;Hiện đang lỗi&#58; card<br/>Best Regards",
       Severity: { Level: "Critical" },
@@ -35,6 +37,8 @@ describe("IntakeODataMapper", () => {
     expect(result.status).toBe("Confirmed");
     expect(result.senderName).toBe("Nguyen Van B");
     expect(result.senderEmail).toBe("b@ctin.vn");
+    expect(result.emailToRecipients).toEqual(["flow.erp@ctin.vn", "support@ctin.vn"]);
+    expect(result.emailCcRecipients).toEqual(["copy@ctin.vn"]);
     expect(result.senderPhone).toBe("0901234567");
     expect(result.bodyOriginal).toBe("Dear CTIN,&#160;Hiện đang lỗi&#58; card<br/>Best Regards");
     expect(result.content).toBe("Dear CTIN, Hiện đang lỗi: card\nBest Regards");
@@ -67,6 +71,20 @@ describe("IntakeODataMapper", () => {
     expect(result.id).toBe(102);
     expect(result.status).toBe("Confirmed");
     expect(result.senderEmail).toBe("support.engineer@ctin.vn");
+  });
+
+  it("does not repeat a lookup code when the project name is the same", () => {
+    const result = IntakeODataMapper.mapODataToIntakeRequests([{
+      Id: 104,
+      SourceType: "Email",
+      SuggestedProjectId: {
+        Id: 20,
+        ProjectCode: "TOGVCT521315",
+        ProjectName: "TOGVCT521315",
+      },
+    }], {})[0];
+
+    expect(result.suggestedProjectId).toBe("TOGVCT521315");
   });
 
   it("does not expose a serial lookup ID when the display serial is unavailable", () => {

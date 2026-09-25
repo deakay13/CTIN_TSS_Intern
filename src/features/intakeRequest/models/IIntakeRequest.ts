@@ -109,6 +109,8 @@ export interface IIntakeRequest {
 
   senderName: string;
   senderEmail: string;
+  /** To recipients captured from the received email; undefined means it was not captured or could not be read. */
+  emailToRecipients?: readonly string[];
   /** CC from the received email; undefined means it was not captured or could not be read. */
   emailCcRecipients?: readonly string[];
   senderPhone?: string;

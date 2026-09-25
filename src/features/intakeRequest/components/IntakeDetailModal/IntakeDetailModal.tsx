@@ -26,6 +26,12 @@ import type {
 } from "../../email";
 import { IntakeEmailNeedsReviewActionSurface } from "../../email";
 
+const renderRecipientValue = (recipients?: readonly string[]): React.ReactNode => {
+  if (recipients === undefined) return <em style={{ color: "#a19f9d" }}>Chưa ghi nhận</em>;
+  if (recipients.length === 0) return <em style={{ color: "#a19f9d" }}>Không có</em>;
+  return recipients.join("; ");
+};
+
 export interface IIntakeDetailModalProps {
   isOpen: boolean;
   onClose(): void;
@@ -308,8 +314,12 @@ export const IntakeDetailModal: React.FC<IIntakeDetailModalProps> = ({
         <div className={styles.section}>
           <h4 className={styles.sectionTitle}>Thông tin người gửi</h4>
           <div className={styles.infoRow}>
-            <Icon iconName="Contact" className={styles.icon} />
-            <span>{formatSupportContact(item.senderName, item.senderEmail)}</span>
+            <Icon iconName="Mail" className={styles.icon} />
+            <span><strong>To:</strong> {formatSupportContact(item.senderName, item.senderEmail)}</span>
+          </div>
+          <div className={styles.infoRow}>
+            <Icon iconName="People" className={styles.icon} />
+            <span><strong>Cc:</strong> {renderRecipientValue(item.emailCcRecipients)}</span>
           </div>
           {item.senderPhone && (
             <div className={styles.infoRow}>

@@ -76,13 +76,58 @@ describe("IntakeCardItem", () => {
 
     const chipCustomer = root.findByProps({ title: "Khách hàng gợi ý" });
     expect(chipCustomer).toBeTruthy();
-    expect(chipCustomer.props.children[1]).toContain("KH #");
+    expect(chipCustomer.props.children[1]).toContain("KH:");
     expect(chipCustomer.props.children[2]).toBe(1);
 
     const chipProject = root.findByProps({ title: "Dự án gợi ý" });
     expect(chipProject).toBeTruthy();
-    expect(chipProject.props.children[1]).toContain("Dự án #");
+    expect(chipProject.props.children[1]).toContain("Dự án:");
     expect(chipProject.props.children[2]).toBe("PRJ-99");
+  });
+
+  it("groups the card identity and linked-system metadata for triage", () => {
+    const root = create(
+      <IntakeCardItem item={mockItem as any} onOpenDetail={mockOnOpenDetail} />
+    ).root;
+
+    expect(() => root.findByProps({ "aria-label": "Mã phiếu INT-099" })).toThrow();
+    expect(root.findByProps({ className: "headerBadges" })).toBeTruthy();
+    expect(root.findByProps({ className: "linkedInfo" })).toBeTruthy();
+    expect(root.findByProps({ className: "metaSectionLabel" }).children.join("")).toBe("Liên kết hệ thống");
+  });
+
+  it("keeps workflow and attention statuses in one horizontal row", () => {
+    const root = create(
+      <IntakeCardItem
+        item={{ ...mockItem, confirmedTicketId: 7, isReplied: false } as any}
+        onOpenDetail={mockOnOpenDetail}
+      />
+    ).root;
+
+    const statusStack = root.findByProps({ className: "headerBadges" });
+    expect(statusStack.findAllByType("div")).toHaveLength(2);
+    expect(statusStack.findAllByProps({ role: "status" })).toHaveLength(2);
+  });
+
+  it("does not show email exclusion matches on the card", () => {
+    const root = create(
+      <IntakeCardItem
+        item={{
+          ...mockItem,
+          emailExclusionMatch: {
+            intakeId: 99,
+            ruleId: 7,
+            matchType: "Email",
+            value: "test@example.com",
+            label: "Khớp email: test@example.com",
+          },
+        } as any}
+        onOpenDetail={mockOnOpenDetail}
+      />
+    ).root;
+
+    const renderedText = root.findAllByType("span").map((span) => span.children.join(" ")).join(" ");
+    expect(renderedText).not.toContain("Khớp email");
   });
 
   it("should render noteBox CSS class and content", () => {
