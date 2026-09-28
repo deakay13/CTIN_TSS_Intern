@@ -1,5 +1,13 @@
 import * as React from "react";
-import { IconButton, Spinner, SpinnerSize, type IButton } from "@fluentui/react";
+import {
+  DefaultButton,
+  IconButton,
+  PrimaryButton,
+  Spinner,
+  SpinnerSize,
+  type IButton,
+  type IButtonStyles,
+} from "@fluentui/react";
 import { keyframes, mergeStyleSets } from "@fluentui/react";
 import { useIsMobile } from "@core/hooks";
 import { useLocation } from "react-router-dom";
@@ -10,8 +18,10 @@ export const MOBILE_ACTION_CAPACITY = 5;
 
 export const getVisibleLauncherActions = (
   actions: readonly IMobileActionItem[],
-  capacity: number = MOBILE_ACTION_CAPACITY,
-): readonly IMobileActionItem[] => actions.slice(0, Math.max(0, capacity));
+  capacity?: number,
+): readonly IMobileActionItem[] => capacity === undefined
+  ? actions
+  : actions.slice(0, Math.max(0, capacity));
 
 const mobileActionListEnter = keyframes({
   from: { opacity: 0, transform: "translateY(8px) scale(0.98)" },
@@ -34,6 +44,9 @@ const styles = mergeStyleSets({
     flexDirection: "column",
     alignItems: "flex-end",
     gap: 12,
+    maxHeight: "calc(100vh - 104px - env(safe-area-inset-bottom, 0px))",
+    overflowY: "auto",
+    padding: "4px",
     animationName: mobileActionListEnter,
     animationDuration: "180ms",
     animationTimingFunction: "ease-out",
@@ -49,15 +62,6 @@ const styles = mergeStyleSets({
     alignItems: "center",
     gap: 8,
     minHeight: 48,
-  },
-  label: {
-    background: "#ffffff",
-    borderRadius: 20,
-    boxShadow: "0 2px 8px rgba(0, 0, 0, 0.16)",
-    color: "#323130",
-    fontSize: 16,
-    fontWeight: 600,
-    padding: "10px 16px",
   },
   icon: {
     borderRadius: "50%",
@@ -128,10 +132,39 @@ const styles = mergeStyleSets({
   },
 });
 
-const getIntentClassName = (intent: IMobileActionItem["intent"]): string => {
-  if (intent === "primary") return styles.primaryIcon;
-  if (intent === "danger") return styles.dangerIcon;
-  return styles.neutralIcon;
+const launcherButtonStyles: IButtonStyles = {
+  root: {
+    borderRadius: 24,
+    minHeight: 48,
+    maxWidth: "calc(100vw - 96px)",
+    padding: "0 20px",
+    position: "relative",
+    boxShadow: "0 2px 8px rgba(0, 0, 0, 0.16)",
+  },
+};
+
+const launcherDangerButtonStyles: IButtonStyles = {
+  root: {
+    borderRadius: 24,
+    minHeight: 48,
+    maxWidth: "calc(100vw - 96px)",
+    padding: "0 20px",
+    position: "relative",
+    backgroundColor: "#d13438",
+    borderColor: "#d13438",
+    boxShadow: "0 2px 8px rgba(0, 0, 0, 0.16)",
+    color: "#ffffff",
+  },
+  rootHovered: {
+    backgroundColor: "#a4262c",
+    borderColor: "#a4262c",
+    color: "#ffffff",
+  },
+  rootPressed: {
+    backgroundColor: "#8e1c22",
+    borderColor: "#8e1c22",
+    color: "#ffffff",
+  },
 };
 
 let launcherSequence = 0;
@@ -218,24 +251,39 @@ export const MobileActionLauncher: React.FC = () => {
         <div className={`${styles.actionLayer} ${styles.actionList}`} id={menuIdRef.current} role="menu" aria-label="Danh sách thao tác">
           {actions.map(item => (
             <div className={styles.action} key={item.id} role="none">
-              <span className={styles.label}>{item.label}</span>
-              <IconButton
-                className={`${styles.icon} ${getIntentClassName(item.intent)}`}
-                componentRef={ref => { firstActionRef.current = firstActionRef.current || ref; }}
-                disabled={item.disabled || item.loading}
-                role="menuitem"
-                aria-label={item.ariaLabel || item.label}
-                aria-disabled={item.disabled || item.loading ? "true" : undefined}
-                data-testid={item.testId}
-                iconProps={{
-                  iconName: item.loading ? undefined : item.iconName,
-                  styles: { root: { color: "inherit" } },
-                }}
-                onClick={() => invoke(item)}
-              >
-                {item.loading && <Spinner size={SpinnerSize.small} ariaLabel={`Đang xử lý ${item.label}`} />}
-                {item.badgeText !== undefined && <span className={styles.badge} aria-label={`${item.badgeText} mục đang áp dụng`}>{item.badgeText}</span>}
-              </IconButton>
+              {item.intent === "primary" ? (
+                <PrimaryButton
+                  ariaLabel={item.ariaLabel || item.label}
+                  aria-disabled={item.disabled || item.loading ? "true" : undefined}
+                  componentRef={ref => { firstActionRef.current = firstActionRef.current || ref; }}
+                  data-testid={item.testId}
+                  disabled={item.disabled || item.loading}
+                  iconProps={item.loading ? undefined : { iconName: item.iconName }}
+                  onClick={() => invoke(item)}
+                  onRenderIcon={item.loading ? () => <Spinner ariaLabel={`Đang xử lý ${item.label}`} size={SpinnerSize.xSmall} /> : undefined}
+                  role="menuitem"
+                  styles={launcherButtonStyles}
+                  text={item.loading ? "Đang xử lý..." : item.label}
+                >
+                  {item.badgeText !== undefined && <span className={styles.badge} aria-label={`${item.badgeText} mục đang áp dụng`}>{item.badgeText}</span>}
+                </PrimaryButton>
+              ) : (
+                <DefaultButton
+                  ariaLabel={item.ariaLabel || item.label}
+                  aria-disabled={item.disabled || item.loading ? "true" : undefined}
+                  componentRef={ref => { firstActionRef.current = firstActionRef.current || ref; }}
+                  data-testid={item.testId}
+                  disabled={item.disabled || item.loading}
+                  iconProps={item.loading ? undefined : { iconName: item.iconName }}
+                  onClick={() => invoke(item)}
+                  onRenderIcon={item.loading ? () => <Spinner ariaLabel={`Đang xử lý ${item.label}`} size={SpinnerSize.xSmall} /> : undefined}
+                  role="menuitem"
+                  styles={item.intent === "danger" ? launcherDangerButtonStyles : launcherButtonStyles}
+                  text={item.loading ? "Đang xử lý..." : item.label}
+                >
+                  {item.badgeText !== undefined && <span className={styles.badge} aria-label={`${item.badgeText} mục đang áp dụng`}>{item.badgeText}</span>}
+                </DefaultButton>
+              )}
             </div>
           ))}
         </div>

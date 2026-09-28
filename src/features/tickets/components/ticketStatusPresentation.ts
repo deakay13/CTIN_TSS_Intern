@@ -14,7 +14,7 @@ interface ITicketStatusPresentation {
 }
 
 const STATUS_PRESENTATION: Readonly<Record<string, ITicketStatusPresentation>> = {
-  New: { label: "Mới", tone: "neutral" },
+  New: { label: "Mới", tone: "success" },
   Triage: { label: "Đã phân loại", tone: "purple" },
   Triaged: { label: "Đã phân loại", tone: "purple" },
   Assigned: { label: "Đã phân công", tone: "info" },

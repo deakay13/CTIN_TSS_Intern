@@ -23,6 +23,10 @@ jest.mock("@features/dynamicForms/viewmodels/useFormTemplateDesignerVM", () => (
   useFormTemplateDesignerVM: jest.fn(),
 }));
 
+jest.mock("@core/ui/Toast", () => ({
+  useToast: () => ({ success: jest.fn(), error: jest.fn() }),
+}));
+
 const mockedUseNavigate = useNavigate as jest.MockedFunction<typeof useNavigate>;
 const mockedUseParams = useParams as jest.MockedFunction<typeof useParams>;
 const mockedUseFormTemplateDesignerVM = useFormTemplateDesignerVM as jest.MockedFunction<

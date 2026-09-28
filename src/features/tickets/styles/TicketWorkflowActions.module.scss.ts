@@ -1,11 +1,14 @@
 
 require("./TicketWorkflowActions.module.css");
 const styles = {
-  actions: 'actions_227da314',
-  buttonGroup: 'buttonGroup_227da314',
-  extensionHost: 'extensionHost_227da314',
-  destructiveAction: 'destructiveAction_227da314',
-  field: 'field_227da314'
+  actions: 'actions_3870fa9f',
+  buttonGroup: 'buttonGroup_3870fa9f',
+  extensionHost: 'extensionHost_3870fa9f',
+  destructiveAction: 'destructiveAction_3870fa9f',
+  customizationHint: 'customizationHint_3870fa9f',
+  customizationOptions: 'customizationOptions_3870fa9f',
+  customizationFooter: 'customizationFooter_3870fa9f',
+  field: 'field_3870fa9f'
 };
 
 export default styles;

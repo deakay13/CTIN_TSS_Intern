@@ -6,6 +6,7 @@ import { ActionButton } from "@core/ui/buttons";
 import { PageLayout } from "@core/ui/page/PageLayout";
 import { PageState } from "@core/ui/page/PageState";
 import { useToast } from "@core/ui/Toast";
+import { InlineAlert } from "@core/ui/InlineAlert";
 
 import {
   SlaSectionNavigation,
@@ -107,6 +108,7 @@ export const SlaManagementPage: React.FC<ISlaManagementPageProps> = ({
     >
       <section className={styles.workspace} aria-label="Quản trị SLA">
         <h1 className={styles.visuallyHidden}>Quản trị SLA</h1>
+        {vm.error && <InlineAlert type="error" message={vm.error} />}
         <SlaMetricStrip metrics={metrics} />
         <div className={styles.shell}>
           <SlaSectionNavigation active={active} onChange={handleSectionChange} />

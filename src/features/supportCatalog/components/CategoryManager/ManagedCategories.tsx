@@ -4,7 +4,7 @@ import { useIsMobile, useUnsavedChangesGuard } from "@core/hooks";
 import { PageLayout } from "@core/ui/page/PageLayout";
 import { PageState } from "@core/ui/page/PageState";
 import ActionButton from "@core/ui/buttons/ActionButton";
-import { ToastContainer, type IToast } from "@core/ui/Toast";
+import { useToast } from "@core/ui/Toast";
 import { SUPPORT_REGIONS, formatRegionDisplay } from "@features/supportCore";
 import type { ISupportCategory } from "../../models/ISupportCategory";
 import type { ISupportCatalogManagement } from "../../models/ISupportCatalogManagement";
@@ -44,6 +44,7 @@ export const ManagedCategories: React.FC<
 }) => {
     const isMobile = useIsMobile(768);
     const isTablet = useIsMobile(1024) && !isMobile;
+    const toast = useToast();
     const [dynamicServiceGroups, setDynamicServiceGroups] = React.useState<readonly string[]>(["Bảo hành", "Sau dự án", "Hỗ trợ"]);
     const [dynamicRegions, setDynamicRegions] = React.useState<readonly string[]>(["Toàn quốc", ...SUPPORT_REGIONS]);
 
@@ -112,14 +113,11 @@ export const ManagedCategories: React.FC<
       return set;
     }, [vm.records]);
 
-    const [toasts, setToasts] = React.useState<IToast[]>([]);
     const [isCustomerImportOpen, setIsCustomerImportOpen] = React.useState(false);
     const [nextCustomer, setNextCustomer] = React.useState<ISupportCategory>();
     const [categoryTotalCount, setCategoryTotalCount] = React.useState<number>();
     const [categoryMetrics, setCategoryMetrics] = React.useState<{ totalCount: number, activeCount: number, inactiveCount: number }>();
     const navigate = useNavigate();
-    const addToast = (type: any, title: string, message: string) => setToasts(prev => [...prev, { id: `toast-${Date.now()}`, type, title, message, duration: 4000 }]);
-    const removeToast = (id: string) => setToasts(prev => prev.filter(t => t.id !== id));
 
     const requiresCompleteDataset = Boolean(
       contextFilter.customerCode ||
@@ -142,8 +140,10 @@ export const ManagedCategories: React.FC<
     const formVM = useCategoryForm(async (draft, id) => {
       const saved = await vm.save(draft, id);
       if (saved) {
-        addToast("success", "Thành công", id ? "Cập nhật thông tin Khách hàng thành công!" : "Tạo mới Khách hàng thành công!");
+        toast.success(id ? "Cập nhật thông tin Khách hàng thành công!" : "Tạo mới Khách hàng thành công!", { title: "Thành công" });
         if (!id && saved.isActive && canCreateDevices) setNextCustomer(saved);
+      } else if (vm.error) {
+        toast.error(vm.error, { title: "Không thể lưu Khách hàng" });
       }
       return saved;
     }, existingCustomerCodes);
@@ -209,7 +209,6 @@ export const ManagedCategories: React.FC<
 
     return (
       <PageLayout title="Danh mục Khách hàng" description="Quản lý chi tiết Mã Khách hàng, Tên Khách hàng, Khu vực, Nhóm dịch vụ và Trạng thái.">
-        <ToastContainer toasts={toasts} position="top-right" onRemoveToast={removeToast} />
         {isInitialLoading ? (
           <PageState kind="loading" message="Đang tải danh mục Khách hàng..." />
         ) : isInitialError ? (
@@ -247,11 +246,7 @@ export const ManagedCategories: React.FC<
               onContinue={continueToDevice}
               onDismiss={() => {
                 setNextCustomer(undefined);
-                addToast(
-                  "info",
-                  "Đã lưu Khách hàng",
-                  "Bạn có thể tiếp tục thêm Thiết bị từ menu Thao tác của Khách hàng.",
-                );
+                toast.info("Bạn có thể tiếp tục thêm Thiết bị từ menu Thao tác của Khách hàng.", { title: "Đã lưu Khách hàng" });
               }}
             />
           )}
@@ -339,7 +334,7 @@ export const ManagedCategories: React.FC<
           onClose: () => setIsCustomerImportOpen(false),
           onImported: async () => {
             await vm.reload();
-            addToast("success", "Import hoàn tất", "Danh mục Khách hàng đã được cập nhật.");
+            toast.success("Danh mục Khách hàng đã được cập nhật.", { title: "Import hoàn tất" });
           },
         })}
       </PageLayout>

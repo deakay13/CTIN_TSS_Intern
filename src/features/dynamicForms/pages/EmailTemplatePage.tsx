@@ -3,6 +3,7 @@ import { useNavigate } from "react-router-dom";
 import { MessageBar, MessageBarType } from "@fluentui/react";
 import { PageState } from "@core/ui/page/PageState";
 import { ConfirmDialog } from "@core/ui/fields";
+import { useToast } from "@core/ui/Toast";
 import { EmailTemplateEditor } from "../components/EmailTemplateEditor/EmailTemplateEditor";
 import { PublishConfirmationDialog } from "../components/PublishConfirmationDialog/PublishConfirmationDialog";
 import { getEmailTemplateTypeLabel } from "../components/frmUiLabels";
@@ -28,6 +29,7 @@ export const EmailTemplatePage: React.FC<IEmailTemplatePageProps> = ({
   ticketSamples,
 }) => {
   const navigate = useNavigate();
+  const toast = useToast();
   const scopeCatalogPort: IFrmScopeCatalogPort | undefined =
     typeof service.getScopeCatalogPort === "function"
       ? service.getScopeCatalogPort()
@@ -59,6 +61,9 @@ export const EmailTemplatePage: React.FC<IEmailTemplatePageProps> = ({
   const [archiveOpen, setArchiveOpen] = React.useState(false);
   const [publishAttempted, setPublishAttempted] = React.useState(false);
   const [openStartDraftRequest, setOpenStartDraftRequest] = React.useState(0);
+  React.useEffect(() => {
+    if (vm.mutationError) toast.error(vm.mutationError, { title: "Thao tác mẫu email thất bại" });
+  }, [toast, vm.mutationError]);
   const requestPublish = async (): Promise<void> => {
     setPublishAttempted(true);
     const validationFindings = await vm.validateSelected();
@@ -70,6 +75,7 @@ export const EmailTemplatePage: React.FC<IEmailTemplatePageProps> = ({
   const confirmPublish = async (): Promise<void> => {
     const published = await vm.publish();
     if (published) {
+      toast.success("Đã phát hành mẫu email.", { title: "Thành công" });
       setPublishOpen(false);
       return;
     }

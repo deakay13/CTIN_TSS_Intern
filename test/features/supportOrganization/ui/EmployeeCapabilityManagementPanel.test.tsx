@@ -10,6 +10,9 @@ import type { IEmployeeCapabilitySnapshot } from "@features/supportOrganization/
 import { MobileActionProvider, useMobileActions } from "@features/layout/dynamicActions";
 
 jest.mock("file-saver", () => ({ saveAs: jest.fn() }));
+jest.mock("@core/ui/Toast", () => ({
+  useToast: () => ({ success: jest.fn(), error: jest.fn() }),
+}));
 
 let viewportWidth = 1440;
 let registeredMobileActions: readonly { id: string; label: string; onInvoke: () => void | Promise<void> }[] = [];

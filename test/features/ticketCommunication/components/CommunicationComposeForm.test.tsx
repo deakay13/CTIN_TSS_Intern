@@ -6,6 +6,10 @@ import { MessageBar, PrimaryButton, TextField } from "@fluentui/react";
 import { CommunicationComposeForm, type ICommunicationComposeDraft } from "@features/ticketCommunication/components/CommunicationComposeForm";
 import type { ITicketCommunicationThread } from "@features/ticketCommunication/contracts/TicketCommunicationContracts";
 
+jest.mock("@core/ui/Toast", () => ({
+  useToast: () => ({ success: jest.fn() }),
+}));
+
 const thread: ITicketCommunicationThread = {
   id: 1, version: "1", threadKey: "TKT-1-CUSTOMER", ticketId: 1, audience: "Customer",
   senderMailbox: "flow.erp@ctin.vn", status: "Active", hasNewInbound: false, idempotencyKey: "open",

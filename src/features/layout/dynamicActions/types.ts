@@ -62,6 +62,7 @@ export interface IMobileActionItem {
    * Optional test identifier for automated testing.
    */
   readonly testId?: string;
+
 }
 
 /**

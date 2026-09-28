@@ -1,5 +1,6 @@
 import * as React from "react";
 import { Icon } from "@fluentui/react/lib/Icon";
+import { useIsMobile } from "@core/hooks";
 
 import {
   formatSlaStateDisplay,
@@ -78,6 +79,7 @@ interface ISlaMilestoneRow {
 }
 
 export const TicketDetailSummary: React.FC<ITicketDetailSummaryProps> = ({ ticket, actions, onBack }) => {
+  const isMobile = useIsMobile(768);
   const descriptionText = formatSupportText(ticket.description);
   const collaboratorEmails = (ticket.participants || [])
     .filter((participant) => participant.isActive && participant.role === "Collaborator")
@@ -87,9 +89,9 @@ export const TicketDetailSummary: React.FC<ITicketDetailSummaryProps> = ({ ticke
 
   return (
     <section className={styles.summary} aria-label="Tóm tắt phiếu yêu cầu">
-      {(onBack || actions) && (
+      {((onBack && (!isMobile || !actions)) || actions) && (
         <div className={styles.navigationRow}>
-          {onBack ? (
+          {onBack && (!isMobile || !actions) ? (
             <button
               type="button"
               className={styles.backButton}
@@ -103,7 +105,7 @@ export const TicketDetailSummary: React.FC<ITicketDetailSummaryProps> = ({ ticke
               <span>Quay lại danh sách</span>
             </button>
           ) : (
-            <div />
+            !actions && <div />
           )}
           {actions && <div className={styles.navigationActions}>{actions}</div>}
         </div>

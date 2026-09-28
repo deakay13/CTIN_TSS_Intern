@@ -13,6 +13,10 @@ jest.mock("@core/hooks", () => ({
   useIsMobile: () => false,
 }));
 
+jest.mock("@core/ui/Toast", () => ({
+  useToast: () => ({ success: jest.fn(), error: jest.fn(), warning: jest.fn(), info: jest.fn() }),
+}));
+
 const mockAllowedActions = new Set<string>();
 const mockAccess = {
   can: (actionCode: string) => mockAllowedActions.has(actionCode),

@@ -33,6 +33,10 @@ jest.mock("@core/ui/InlineAlert/InlineAlert", () => ({
   default: (props: any) => <span data-testid="inline-alert">{props.message}</span>,
 }));
 
+jest.mock("@core/ui/Toast", () => ({
+  useToast: () => ({ success: jest.fn(), error: jest.fn() }),
+}));
+
 jest.mock("@core/ui/SidePanel/SidePanel", () => ({
   __esModule: true,
   default: (props: any) => <section>{props.children}{props.footer}</section>,

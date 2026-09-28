@@ -24,6 +24,23 @@
     border-color: #b91c1c;
   }
 }
+
+.customizationHint {
+  color: #605e5c;
+  line-height: 1.5;
+  margin: 0 0 16px;
+}
+
+.customizationOptions {
+  display: grid;
+  gap: 4px;
+}
+
+.customizationFooter {
+  display: flex;
+  gap: 8px;
+  justify-content: flex-end;
+}
 .actions fieldset { background: #fff; border: 1px solid #e1dfdd; border-radius: 12px; display: grid; gap: 16px; margin: 0; min-width: 0; padding: 20px; }
 .actions legend { color: #242424; font-size: 17px; font-weight: 700; padding: 0 6px; }
 .field { display: grid; gap: 7px; color: #242424; font-weight: 600; }
@@ -34,4 +51,5 @@
 @media (max-width: 768px) {
   .actions fieldset { padding: 16px; }
   .actions :global(button) { min-height: 44px; width: 100%; }
+  .customizationFooter :global(button) { flex: 1; min-height: 44px; }
 }

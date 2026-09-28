@@ -28,6 +28,9 @@ jest.mock('@core/ui/AccessDenied', () => {
 });
 
 jest.mock('@core/hooks', () => ({ useIsMobile: () => false }));
+jest.mock('@core/ui/Toast', () => ({
+  useToast: () => ({ success: jest.fn(), error: jest.fn() }),
+}));
 jest.mock('@features/layout/dynamicActions', () => ({ useRegisterMobileActions: jest.fn() }));
 
 let mockInitialSearchParams = 'tab=employees';

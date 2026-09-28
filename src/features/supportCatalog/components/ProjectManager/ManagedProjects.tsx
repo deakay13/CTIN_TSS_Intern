@@ -3,7 +3,7 @@ import { useIsMobile, useUnsavedChangesGuard } from "@core/hooks";
 import { PageLayout } from "@core/ui/page/PageLayout";
 import { PageState } from "@core/ui/page/PageState";
 import ActionButton from "@core/ui/buttons/ActionButton";
-import { ToastContainer, type IToast } from "@core/ui/Toast";
+import { useToast } from "@core/ui/Toast";
 import type { ISupportProject } from "../../models/ISupportProject";
 import type { ISupportCatalogManagement } from "../../models/ISupportCatalogManagement";
 import type { ISupportCategory } from "../../models/ISupportCategory";
@@ -52,6 +52,7 @@ export const ManagedProjects: React.FC<
 }) => {
   const isMobile = useIsMobile(768);
   const isTablet = useIsMobile(1024) && !isMobile;
+  const toast = useToast();
   const [dynamicDeviceOptions, setDynamicDeviceOptions] = React.useState<any[]>([]);
   const [dynamicPoOptions, setDynamicPoOptions] = React.useState<any[]>([]);
   const [dynamicSlaOptions, setDynamicSlaOptions] = React.useState<any[]>([]);
@@ -168,10 +169,6 @@ export const ManagedProjects: React.FC<
     return () => { mounted = false; };
   }, [catalog, hasScopedContext, loadSlaOptions]);
 
-  const [toasts, setToasts] = React.useState<IToast[]>([]);
-  const addToast = (type: any, title: string, message: string) => setToasts(prev => [...prev, { id: `toast-${Date.now()}`, type, title, message, duration: 4000 }]);
-  const removeToast = (id: string) => setToasts(prev => prev.filter(t => t.id !== id));
-
   const [detailProject, setDetailProject] = React.useState<ISupportProject | null>(null);
 
   const filteredProjects = React.useMemo(
@@ -206,7 +203,9 @@ export const ManagedProjects: React.FC<
   const formVM = useProjectForm(async (draft, id) => {
     const saved = await vm.save(draft, id);
     if (saved) {
-      addToast("success", "Thành công", id ? "Cập nhật thông tin Dự án thành công!" : "Tạo mới Dự án thành công!");
+      toast.success(id ? "Cập nhật thông tin Dự án thành công!" : "Tạo mới Dự án thành công!", { title: "Thành công" });
+    } else if (vm.error) {
+      toast.error(vm.error, { title: "Không thể lưu Dự án" });
     }
     return saved;
   }, parseDateFilter, formatDateDisplay, dynamicDeviceOptions, dynamicPoOptions, dynamicCategories as any[], setDynamicDeviceOptions, setDynamicPoOptions, catalog,
@@ -214,7 +213,9 @@ export const ManagedProjects: React.FC<
     const saved = await service.addDeviceIdsToProject(projectId, deviceIds);
     if (saved) {
       await vm.reload();
-      addToast("success", "Thành công", "Đã thêm Thiết bị vào Dự án.");
+      toast.success("Đã thêm Thiết bị vào Dự án.", { title: "Thành công" });
+    } else if (vm.error) {
+      toast.error(vm.error, { title: "Không thể cập nhật Dự án" });
     }
     return saved;
   });
@@ -286,7 +287,7 @@ export const ManagedProjects: React.FC<
       contextFilter.invalid ||
       contextFilter.customerCode?.trim().toLowerCase() !== normalizedCode
     ) {
-      addToast("warning", "Không thể tạo Dự án", "Liên kết tạo Dự án không còn hợp lệ.");
+      toast.warning("Liên kết tạo Dự án không còn hợp lệ.", { title: "Không thể tạo Dự án" });
       clearGuidedIntent();
       return;
     }
@@ -302,7 +303,7 @@ export const ManagedProjects: React.FC<
         formVM.openAddModalForCustomerAndDevice(matches[0], guidedIntent.deviceId);
       }
     }
-    else addToast("warning", "Không thể tạo Dự án", "Không tìm thấy Khách hàng phù hợp trong phạm vi dữ liệu của bạn.");
+    else toast.warning("Không tìm thấy Khách hàng phù hợp trong phạm vi dữ liệu của bạn.", { title: "Không thể tạo Dự án" });
     clearGuidedIntent();
   }, [
     canCreateProjects,
@@ -349,7 +350,6 @@ export const ManagedProjects: React.FC<
 
   return (
     <PageLayout title="Dự án" description="Quản lý danh sách và thông tin chi tiết của các dự án.">
-      <ToastContainer toasts={toasts} position="top-right" onRemoveToast={removeToast} />
       {isInitialLoading ? (
         <PageState kind="loading" message="Đang tải danh mục Dự án hỗ trợ..." />
       ) : isInitialError ? (

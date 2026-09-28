@@ -16,6 +16,12 @@ jest.mock("@features/supportCatalog/ui/MdmAccessContext", () => ({
   }),
 }));
 
+jest.mock("@core/ui/Toast", () => ({
+  useToast: () => ({
+    toast: jest.fn(), success: jest.fn(), error: jest.fn(), warning: jest.fn(), info: jest.fn(),
+  }),
+}));
+
 jest.mock("@core/ui/Modal/Modal", () => {
   const React = require("react");
   return {

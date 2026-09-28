@@ -1,5 +1,6 @@
 import * as React from "react";
-import { DefaultButton, type IButtonStyles } from "@fluentui/react/lib/Button";
+import { DefaultButton, PrimaryButton, type IButtonStyles } from "@fluentui/react/lib/Button";
+import { Checkbox } from "@fluentui/react/lib/Checkbox";
 import {
   ContextualMenuItemType,
   DirectionalHint,
@@ -9,6 +10,7 @@ import {
 
 import { ActionButton } from "@core/ui/buttons";
 import { InlineAlert } from "@core/ui/InlineAlert";
+import { SidePanel } from "@core/ui/SidePanel";
 import { useIsMobile } from "@core/hooks";
 import { useRegisterMobileActions } from "@features/layout/dynamicActions";
 import type { IMobileActionItem } from "@features/layout/dynamicActions";
@@ -39,7 +41,7 @@ const contextualMenuStyles: Partial<IContextualMenuStyles> = {
     borderRadius: 8,
     border: "none",
     backgroundColor: "#ffffff",
-    minWidth: 260,
+    minWidth: 220,
     maxWidth: "calc(100vw - 32px)",
   },
   list: {
@@ -211,6 +213,7 @@ export interface ITicketWorkflowActionsProps {
   onMilestone?(milestone: TicketManualMilestone, expectedVersion?: string): Promise<void> | void;
   onCorrectScope?(values: ITicketScopeCorrectionValues, expectedVersion?: string): Promise<ITicketMutationResult | void> | ITicketMutationResult | void;
   onUpdateMetadata?(values: IUpdateTicketMetadataValues, expectedVersion?: string): Promise<void> | void;
+  onBack?(): void;
   closureFormGateway?: ITicketWorkflowFormGateway;
   extraActions?: React.ReactNode;
 }
@@ -241,6 +244,7 @@ export const TicketWorkflowActions: React.FC<ITicketWorkflowActionsProps> = ({
   onMilestone,
   onCorrectScope,
   onUpdateMetadata,
+  onBack,
   closureFormGateway,
   extraActions,
 }) => {
@@ -250,6 +254,7 @@ export const TicketWorkflowActions: React.FC<ITicketWorkflowActionsProps> = ({
   const [isRunningStatus, setIsRunningStatus] = React.useState(false);
   const [selectedActionKeys, setSelectedActionKeys] = React.useState<string[]>(loadSelectedActionKeys);
   const [draftActionKeys, setDraftActionKeys] = React.useState<string[]>(selectedActionKeys);
+  const [isCustomizationOpen, setIsCustomizationOpen] = React.useState(false);
   const statusSubmissionRef = React.useRef(false);
   const extraActionsRef = React.useRef<HTMLDivElement>(null);
   const [extraActionInfo, setExtraActionInfo] = React.useState<{ hasAction: boolean; label?: string; disabled: boolean }>({
@@ -288,20 +293,6 @@ export const TicketWorkflowActions: React.FC<ITicketWorkflowActionsProps> = ({
   // must not gain a mutation action merely because it supplied a handler.
   const can = React.useCallback((name: string): boolean => Boolean(capabilities?.[name]), [capabilities]);
   const statusAction = getTicketStatusAction(ticket, capabilities, Boolean(onChangeStatus));
-
-  const mobileActions = React.useMemo<readonly IMobileActionItem[]>(() => [
-    {
-      id: "tickets:detail:" + ticket.id + ":worklog",
-      label: "Ghi nhật ký xử lý",
-      iconName: "AddNotes",
-      intent: "primary",
-      visible: Boolean(onWorklog && can("canWorklog")),
-      disabled: Boolean(isExecuting),
-      onInvoke: () => setActiveAction("worklog"),
-      ariaLabel: "Mở form ghi nhật ký xử lý",
-    },
-  ], [capabilities, isExecuting, onWorklog, ticket.id]);
-  useRegisterMobileActions("tickets:detail:" + ticket.id, mobileActions);
 
   const runStatusAction = React.useCallback(async (action: TicketStatusAction): Promise<void> => {
     if (action === "wait") {
@@ -468,11 +459,8 @@ export const TicketWorkflowActions: React.FC<ITicketWorkflowActionsProps> = ({
   ]);
 
   const selectedActions = React.useMemo(
-    () => configurableActions.filter((action) => (
-      selectedActionKeys.indexOf(action.key) >= 0 &&
-      !(isMobile && action.key === "worklog")
-    )),
-    [configurableActions, isMobile, selectedActionKeys],
+    () => configurableActions.filter((action) => selectedActionKeys.indexOf(action.key) >= 0),
+    [configurableActions, selectedActionKeys],
   );
 
   const toggleDraftAction = React.useCallback((key: string) => {
@@ -483,12 +471,23 @@ export const TicketWorkflowActions: React.FC<ITicketWorkflowActionsProps> = ({
 
   const applyActionPreferences = React.useCallback(() => {
     setSelectedActionKeys(draftActionKeys);
+    setIsCustomizationOpen(false);
     try {
       window.localStorage.setItem(ACTION_PREFERENCES_KEY, JSON.stringify(draftActionKeys));
     } catch {
       // Keep the in-memory preference when browser storage is unavailable.
     }
   }, [draftActionKeys]);
+
+  const openCustomization = React.useCallback(() => {
+    setDraftActionKeys(selectedActionKeys);
+    setIsCustomizationOpen(true);
+  }, [selectedActionKeys]);
+
+  const closeCustomization = React.useCallback(() => {
+    setDraftActionKeys(selectedActionKeys);
+    setIsCustomizationOpen(false);
+  }, [selectedActionKeys]);
 
   const customizationMenuItems = React.useMemo<IContextualMenuItem[]>(() => [
     ...configurableActions.map((action) => ({
@@ -526,6 +525,36 @@ export const TicketWorkflowActions: React.FC<ITicketWorkflowActionsProps> = ({
     onMenuOpened: () => setDraftActionKeys(selectedActionKeys),
   }), [customizationMenuItems, selectedActionKeys]);
 
+  const mobileActions = React.useMemo<readonly IMobileActionItem[]>(() => [
+    ...(onBack ? [{
+      id: "tickets:detail:" + ticket.id + ":back",
+      label: "Quay lại danh sách",
+      iconName: "Back",
+      intent: "neutral" as const,
+      onInvoke: onBack,
+      ariaLabel: "Quay lại danh sách",
+    }] : []),
+    {
+      id: "tickets:detail:" + ticket.id + ":customize",
+      label: "Tùy chỉnh thao tác",
+      iconName: "Settings",
+      intent: "neutral" as const,
+      onInvoke: openCustomization,
+      ariaLabel: "Tùy chỉnh thao tác",
+    },
+    ...selectedActions.map((action) => ({
+      id: "tickets:detail:" + ticket.id + ":" + action.key,
+      label: action.label,
+      iconName: action.iconName,
+      intent: action.destructive ? "danger" as const : action.key === "status" ? "primary" as const : "neutral" as const,
+      disabled: action.disabled,
+      loading: action.loading,
+      onInvoke: action.invoke,
+      ariaLabel: action.label,
+    })),
+  ], [onBack, openCustomization, selectedActions, ticket.id]);
+  useRegisterMobileActions("tickets:detail:" + ticket.id, mobileActions);
+
   const hasVisibleActionButtons = Boolean(
     selectedActions.length > 0 ||
     configurableActions.length > 0
@@ -542,7 +571,7 @@ export const TicketWorkflowActions: React.FC<ITicketWorkflowActionsProps> = ({
           {statusError && <InlineAlert type="error" message={statusError} />}
           {hasVisibleActionButtons && (
             <div className={styles.buttonGroup}>
-              {selectedActions.map((action) => (
+              {!isMobile && selectedActions.map((action) => (
                 <ActionButton
                   className={action.destructive ? styles.destructiveAction : undefined}
                   disabled={action.disabled}
@@ -555,7 +584,7 @@ export const TicketWorkflowActions: React.FC<ITicketWorkflowActionsProps> = ({
                 />
               ))}
 
-              {configurableActions.length > 0 && (
+              {!isMobile && configurableActions.length > 0 && (
                 <DefaultButton
                   disabled={isExecuting}
                   iconProps={{ iconName: "Settings" }}
@@ -574,6 +603,33 @@ export const TicketWorkflowActions: React.FC<ITicketWorkflowActionsProps> = ({
           {extraActions}
         </div>
       )}
+
+      <SidePanel
+        footer={(
+          <div className={styles.customizationFooter}>
+            <DefaultButton onClick={closeCustomization} text="Hủy" />
+            <PrimaryButton onClick={applyActionPreferences} text="Áp dụng" />
+          </div>
+        )}
+        headerIcon="Settings"
+        isOpen={isMobile && isCustomizationOpen}
+        onClose={closeCustomization}
+        title="Tùy chỉnh thao tác"
+        width="narrow"
+      >
+        <p className={styles.customizationHint}>Chọn các thao tác sẽ hiển thị trong menu dấu ba chấm.</p>
+        <div className={styles.customizationOptions}>
+          {configurableActions.map((action) => (
+            <Checkbox
+              checked={draftActionKeys.indexOf(action.key) >= 0}
+              key={action.key}
+              label={action.label}
+              onChange={() => toggleDraftAction(action.key)}
+              styles={{ root: { minHeight: 48 }, label: { alignItems: "center" } }}
+            />
+          ))}
+        </div>
+      </SidePanel>
 
       <TicketActionPanel
         assetOptions={assetOptions}

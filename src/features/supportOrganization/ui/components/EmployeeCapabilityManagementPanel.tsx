@@ -13,6 +13,7 @@ import type { WebPartContext } from "@microsoft/sp-webpart-base";
 import { DataTable, PaginationControls, type Column } from "@core/ui";
 import { ConfirmDialog } from "@core/ui/fields";
 import { PageState } from "@core/ui/page/PageState";
+import { useToast } from "@core/ui/Toast";
 import { AuditHistoryViewModel } from "@core/ui/AuditHistoryPanel";
 import { EmployeeCapabilityHistoryPanel } from "./EmployeeCapabilityHistoryPanel";
 import { formatDisplayDate } from "../helpers/capabilityDateHelpers";
@@ -371,6 +372,7 @@ export const EmployeeCapabilityManagementPanel: React.FC<IEmployeeCapabilityMana
   context,
   mobileActionOwnerKey = "adm:capabilities",
 }) => {
+  const toast = useToast();
   const viewModel = React.useMemo(() => new EmployeeCapabilityViewModel(service), [service]);
   const [revision, setRevision] = React.useState(0);
   const [formItem, setFormItem] = React.useState<IEmployeeCapability>();
@@ -380,6 +382,16 @@ export const EmployeeCapabilityManagementPanel: React.FC<IEmployeeCapabilityMana
   const [isDownloadingTemplate, setIsDownloadingTemplate] = React.useState(false);
   const [statusConfirmation, setStatusConfirmation] = React.useState<IStatusConfirmation>();
   const [mobileCurrentPage, setMobileCurrentPage] = React.useState(1);
+
+  React.useEffect(() => {
+    if (viewModel.errorMessage && viewModel.snapshot.capabilities.length > 0) {
+      toast.error(viewModel.errorMessage, { title: "Thao tác năng lực thất bại" });
+    }
+  }, [revision, toast, viewModel]);
+
+  React.useEffect(() => {
+    if (importSuccessMessage) toast.success(importSuccessMessage, { title: "Import hoàn tất" });
+  }, [importSuccessMessage, toast]);
   const [mobilePageSize, setMobilePageSize] = React.useState(EMPLOYEE_CAPABILITY_PAGE_SIZE);
   const isMobile = useIsMobile();
   const isTabletOrSmaller = useIsMobile(1024);

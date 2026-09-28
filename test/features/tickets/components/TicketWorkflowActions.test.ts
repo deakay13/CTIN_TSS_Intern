@@ -7,8 +7,21 @@ jest.mock("@core/ui/buttons", () => {
 });
 jest.mock("@fluentui/react/lib/Button", () => {
   const ReactRenderer = require("react");
-  return { DefaultButton: (props: any) => ReactRenderer.createElement("default-button", props, props.text) };
+  return {
+    DefaultButton: (props: any) => ReactRenderer.createElement("default-button", props, props.text),
+    PrimaryButton: (props: any) => ReactRenderer.createElement("primary-button", props, props.text),
+  };
 });
+jest.mock("@fluentui/react/lib/Checkbox", () => {
+  const ReactRenderer = require("react");
+  return { Checkbox: (props: any) => ReactRenderer.createElement("checkbox", props) };
+});
+let mockRegisteredMobileActions: readonly any[] = [];
+jest.mock("@features/layout/dynamicActions", () => ({
+  useRegisterMobileActions: (_ownerKey: string, actions: readonly any[]) => {
+    mockRegisteredMobileActions = actions;
+  },
+}));
 jest.mock("@core/ui/fields", () => {
   const ReactRenderer = require("react");
   return {
@@ -26,7 +39,9 @@ jest.mock("@core/ui/fields/CustomTextField", () => {
 });
 jest.mock("@core/ui/SidePanel", () => {
   const ReactRenderer = require("react");
-  return { SidePanel: (props: any) => props.isOpen ? ReactRenderer.createElement("side-panel", props, props.children) : null };
+  return { SidePanel: (props: any) => props.isOpen
+    ? ReactRenderer.createElement("side-panel", props, props.children, props.footer)
+    : null };
 });
 
 import { TicketWorkflowActions } from "@features/tickets/components/TicketWorkflowActions/TicketWorkflowActions";
@@ -43,14 +58,38 @@ const ticket: ITicket = {
 };
 
 const getMenuItems = (renderer: any): any[] => {
-  const button = renderer.root.findAllByType("default-button")[0];
+  const button = renderer.root.findAllByType("default-button").find((item: any) => item.props.menuProps);
   return button?.props.menuProps.items || [];
 };
 
 const getMenuItem = (renderer: any, key: string): any => getMenuItems(renderer).find((item) => item.key === key);
 
 describe("TicketWorkflowActions", () => {
-  beforeEach(() => window.localStorage.clear());
+  const defaultMatchMedia = window.matchMedia;
+
+  beforeEach(() => {
+    window.localStorage.clear();
+    mockRegisteredMobileActions = [];
+  });
+  afterEach(() => {
+    window.matchMedia = defaultMatchMedia;
+  });
+
+  const setViewportWidth = (width: number): void => {
+    window.matchMedia = ((query: string) => {
+      const maxWidth = Number(query.match(/max-width:\s*(\d+)px/)?.[1]);
+      return {
+        matches: Number.isFinite(maxWidth) && width <= maxWidth,
+        media: query,
+        onchange: null,
+        addListener: jest.fn(),
+        removeListener: jest.fn(),
+        addEventListener: jest.fn(),
+        removeEventListener: jest.fn(),
+        dispatchEvent: jest.fn(() => false),
+      };
+    }) as typeof window.matchMedia;
+  };
 
   it("checks the default actions and keeps other operations configurable", () => {
     const renderer = create(React.createElement(TicketWorkflowActions, {
@@ -79,7 +118,28 @@ describe("TicketWorkflowActions", () => {
     expect(getMenuItem(renderer, "apply-customization")?.iconProps).toBeUndefined();
     expect(getMenuItem(renderer, "apply-customization")?.className).toBe("apply-action-item");
     expect(renderer.root.findAllByType("button").some((button) => button.props.iconName === "Contact")).toBe(true);
-    expect(renderer.root.findByType("default-button").props.text).toBe("Tùy chỉnh thao tác");
+    const moreButton = renderer.root.findByType("default-button");
+    expect(moreButton.props.text).toBe("Tùy chỉnh thao tác");
+    expect(moreButton.props.styles.root.height).toBe(32);
+    expect(moreButton.props.menuProps.styles.container.minWidth).toBe(220);
+    expect(moreButton.props.menuProps.styles.container.maxWidth).toBe("calc(100vw - 32px)");
+  });
+
+  it.each([
+    ["mobile", 375],
+    ["tablet", 900],
+    ["desktop", 1280],
+  ])("keeps the workflow menu compact and viewport-safe at %s width", (_viewport, width) => {
+    const renderer = create(React.createElement(TicketWorkflowActions, {
+      ticket,
+      availableStatuses: [],
+      capabilities: { canAssign: true },
+      onSubmitAssignment: jest.fn(),
+    }));
+    const menuStyles = renderer.root.findByType("default-button").props.menuProps.styles;
+
+    expect(menuStyles.container.minWidth).toBeLessThan(width - 32);
+    expect(menuStyles.container.maxWidth).toBe("calc(100vw - 32px)");
   });
 
   it("renders only selected workflow actions as direct buttons", async () => {
@@ -123,7 +183,52 @@ describe("TicketWorkflowActions", () => {
       .map((button) => button.props.label)).toEqual([
       "Chuyển sang chờ",
       "Hoàn tất xử lý",
+      ]);
+  });
+
+  it.each([
+    ["mobile", 375, true],
+    ["tablet", 900, false],
+    ["desktop", 1280, false],
+  ])("moves selected actions into the floating menu only at the %s breakpoint", async (_viewport, width, isMobile) => {
+    setViewportWidth(width);
+    const onBack = jest.fn();
+    const renderer = create(React.createElement(TicketWorkflowActions, {
+      ticket: { ...ticket, assigneeEmail: "agent@ctin.vn" },
+      availableStatuses: ["Waiting"],
+      capabilities: { canWait: true, canAssign: true, canResolve: true },
+      onChangeStatus: jest.fn(),
+      onSubmitAssignment: jest.fn(),
+      onResolve: jest.fn(),
+      onBack,
+    }));
+
+    await act(async () => {
+      await Promise.resolve();
+    });
+
+    const directLabels = renderer.root.findAllByType("button")
+      .filter((button) => button.props.variant === "full")
+      .map((button) => button.props.label);
+    expect(directLabels).toEqual(isMobile
+      ? []
+      : ["Chuyển sang chờ", "Cập nhật phân bổ", "Hoàn tất xử lý"]);
+    expect(mockRegisteredMobileActions.map((action) => action.label)).toEqual([
+      "Quay lại danh sách",
+      "Tùy chỉnh thao tác",
+      "Chuyển sang chờ",
+      "Cập nhật phân bổ",
+      "Hoàn tất xử lý",
     ]);
+    if (isMobile) {
+      expect(renderer.root.findAllByType("default-button")).toHaveLength(0);
+      act(() => mockRegisteredMobileActions[1].onInvoke());
+      expect(renderer.root.findByType("side-panel").props.title).toBe("Tùy chỉnh thao tác");
+      expect(renderer.root.findAllByType("checkbox").length).toBeGreaterThan(0);
+      expect(renderer.root.findByType("primary-button").props.text).toBe("Áp dụng");
+    } else {
+      expect(getMenuItems(renderer).length).toBeGreaterThan(0);
+    }
   });
 
   it("keeps manual SLA milestone recording as a ticket action", () => {

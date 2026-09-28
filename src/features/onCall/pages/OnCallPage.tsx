@@ -3,6 +3,7 @@ import { MessageBar, MessageBarType } from "@fluentui/react";
 
 import { PageLayout } from "@core/ui/page/PageLayout";
 import { PageState } from "@core/ui/page/PageState";
+import { useToast } from "@core/ui/Toast";
 import { toSupportDataAccessMessage } from "@features/supportCore";
 
 import type { IOnCallRotation, IOnCallRotationDraft } from "../models/IOnCallRotation";
@@ -15,6 +16,7 @@ export interface IOnCallPageProps {
 }
 
 export const OnCallPage: React.FC<IOnCallPageProps> = ({ rotations = [], isSavingRotation, onSaveRotation }) => {
+  const toast = useToast();
   const [editingId, setEditingId] = React.useState<number | undefined>();
   const [saveError, setSaveError] = React.useState<string>();
   const editingRotation = rotations.find((rotation) => rotation.id === editingId);
@@ -24,8 +26,11 @@ export const OnCallPage: React.FC<IOnCallPageProps> = ({ rotations = [], isSavin
       setSaveError(undefined);
       await onSaveRotation(rotation);
       setEditingId(undefined);
+      toast.success("Đã lưu lịch trực.", { title: "Thành công" });
     } catch (error) {
-      setSaveError(toSupportDataAccessMessage(error, "Không thể lưu lịch trực.", "Trực vận hành"));
+      const message = toSupportDataAccessMessage(error, "Không thể lưu lịch trực.", "Trực vận hành");
+      setSaveError(message);
+      toast.error(message, { title: "Không thể lưu lịch trực" });
     }
   };
 

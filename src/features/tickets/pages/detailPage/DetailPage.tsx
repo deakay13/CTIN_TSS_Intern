@@ -57,6 +57,7 @@ export const DetailPage: React.FC<ITicketDetailPageProps> = ({
                 capabilities={vm.capabilities}
                 availableStatuses={getAllowedTktTransitions(vm.ticket.status as unknown as TktStatus)}
                 isExecuting={vm.isRunningCommand}
+                onBack={onBack}
                 onAssign={workflowActions.onAssign && ((assigneeEmail) => vm.runCommand(async () => { await workflowActions.onAssign!(assigneeEmail); }))}
                 onChangeStatus={workflowActions.onChangeStatus && ((status, note, waitingReason, expectedVersion) => vm.runCommand(async () => { await workflowActions.onChangeStatus!(status, note, waitingReason, expectedVersion || vm.ticket?.version); }))}
                 onClose={workflowActions.onClose && ((closureNote, content, expectedVersion, formResponseId) => vm.runCommand(async () => { await workflowActions.onClose!(closureNote, content, expectedVersion || vm.ticket?.version, formResponseId); }))}

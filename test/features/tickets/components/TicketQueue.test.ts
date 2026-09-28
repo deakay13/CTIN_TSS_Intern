@@ -166,6 +166,7 @@ describe("TicketQueue", () => {
       "Đã xử lý",
       "Đã đóng",
     ]));
+    expect(getTicketStatusPresentation("New")).toEqual({ label: "Mới", tone: "success" });
     expect(getTicketStatusPresentation("Cancelled")).toEqual({ label: "Đã hủy", tone: "danger" });
   });
 

@@ -4,7 +4,6 @@ import { useNavigate } from "react-router-dom";
 import { useIsMobile } from "@core/hooks";
 import { PageState } from "@core/ui/page/PageState";
 import ActionButton from "@core/ui/buttons/ActionButton";
-import { ToastContainer, type IToast } from "@core/ui/Toast";
 import { usePagination } from "@core/ui/pagination";
 import {
   type IAssetListPage,
@@ -73,11 +72,9 @@ export const AssetCatalogManager: React.FC<IAssetCatalogManagerProps> = ({
     isMobile,
     isTablet,
     hasManageRole,
-    toasts,
     nextProjectCreation,
     clearNextProjectCreation,
     dismissNextProjectCreation,
-    removeToast,
     vm,
     listVM,
     formVM,
@@ -134,7 +131,6 @@ export const AssetCatalogManager: React.FC<IAssetCatalogManagerProps> = ({
 
   return (
     <>
-      <ToastContainer toasts={toasts} position="top-right" onRemoveToast={removeToast} />
       {isInitialLoading ? (
         <PageState kind="loading" message="Đang tải danh mục Thiết bị..." />
       ) : isInitialError ? (

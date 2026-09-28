@@ -8,6 +8,7 @@ import ActionButton from "@core/ui/buttons/ActionButton";
 import { PageLayout } from "@core/ui/page/PageLayout";
 import { PageState } from "@core/ui/page/PageState";
 import { useToast } from "@core/ui/Toast";
+import { InlineAlert } from "@core/ui/InlineAlert";
 
 import { IntakeDetailModal } from "../../components/IntakeDetailModal/IntakeDetailModal";
 import { IntakeFilter } from "../../components/IntakeFilter/IntakeFilter";
@@ -64,6 +65,7 @@ export const IntakePage: React.FC<IIntakePageProps> = ({
   const vm = useIntakeVM({ context, emailExclusionGateway });
   const { access } = useIntakeAccess();
   const toast = useToast();
+  const [operationError, setOperationError] = React.useState<string>();
   const [isBulkRejectOpen, setIsBulkRejectOpen] = React.useState(false);
   const [bulkRejectError, setBulkRejectError] = React.useState<string>();
   const canCreateIntake = access.can("intake.create");
@@ -95,28 +97,33 @@ export const IntakePage: React.FC<IIntakePageProps> = ({
   };
 
   const handleUpdateIntake = async (payload: IIntakeUpdatePayload) => {
+    setOperationError(undefined);
     try {
       await vm.updateIntake(payload);
       toast.success("Cập nhật thông tin Yêu cầu tiếp nhận thành công!", { title: "Thành công" });
     } catch (err) {
       const msg = toSupportDataAccessMessage(err, "Không thể cập nhật Yêu cầu tiếp nhận.", "Yêu cầu tiếp nhận");
+      setOperationError(msg);
       toast.error(msg, { title: "Lỗi cập nhật" });
       throw err;
     }
   };
 
   const handleSubmitQuickIntake = async (payload: IQuickIntakePayload) => {
+    setOperationError(undefined);
     try {
       await vm.submitQuickIntake(payload);
       toast.success("Đã tiếp nhận và tự động xác nhận Yêu cầu thành công!", { title: "Thành công" });
     } catch (err) {
       const msg = toSupportDataAccessMessage(err, "Không thể tạo Tiếp nhận mới.", "Yêu cầu tiếp nhận");
+      setOperationError(msg);
       toast.error(msg, { title: "Lỗi tiếp nhận" });
       throw err;
     }
   };
 
   const handleRejectIntake = async (payload: IIntakeRejectPayload) => {
+    setOperationError(undefined);
     try {
       await vm.rejectIntake(payload);
       const isDup = payload.type === "Duplicate";
@@ -129,17 +136,20 @@ export const IntakePage: React.FC<IIntakePageProps> = ({
       );
     } catch (err) {
       const msg = toSupportDataAccessMessage(err, "Không thể từ chối / xử lý Yêu cầu.", "Yêu cầu tiếp nhận");
+      setOperationError(msg);
       toast.error(msg, { title: "Lỗi xử lý" });
       throw err;
     }
   };
 
   const handleRetrySync = async (channelId: number) => {
+    setOperationError(undefined);
     try {
       await vm.retrySync(channelId);
       toast.success("Đã thực hiện đồng bộ lại kênh tiếp nhận!", { title: "Thành công" });
     } catch (err) {
       const msg = toSupportDataAccessMessage(err, "Thử lại đồng bộ kênh thất bại.", "Kênh tiếp nhận");
+      setOperationError(msg);
       toast.error(msg, { title: "Lỗi đồng bộ" });
     }
   };
@@ -174,6 +184,7 @@ export const IntakePage: React.FC<IIntakePageProps> = ({
       description="Tổng quan tiếp nhận và xử lý yêu cầu hỗ trợ kỹ thuật gửi về từ các kênh viễn thông"
       actions={vm.isMobile ? undefined : actions}
     >
+      {operationError && <InlineAlert type="error" message={operationError} />}
       {isInitialLoading ? (
         <PageState kind="loading" message="Đang tải dữ liệu tiếp nhận yêu cầu..." />
       ) : isInitialError ? (
@@ -332,6 +343,7 @@ export const IntakePage: React.FC<IIntakePageProps> = ({
         }}
         onConfirm={async (reason) => {
           setBulkRejectError(undefined);
+          setOperationError(undefined);
           try {
             const result = await vm.bulkRejectIntakes({
               intakeIds: Array.from(vm.selectedIntakeIds),
@@ -340,6 +352,7 @@ export const IntakePage: React.FC<IIntakePageProps> = ({
             if (result.succeededIds.length === 0) {
               const message = result.failures[0]?.message || "Không có yêu cầu nào được từ chối.";
               setBulkRejectError(message);
+              setOperationError(message);
               toast.error(message, { title: "Không thể từ chối" });
               return;
             }
@@ -353,6 +366,7 @@ export const IntakePage: React.FC<IIntakePageProps> = ({
           } catch (error) {
             const message = error instanceof Error ? error.message : String(error);
             setBulkRejectError(message);
+            setOperationError(message);
             toast.error(message, { title: "Lỗi xử lý" });
           }
         }}

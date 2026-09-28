@@ -20,6 +20,10 @@ jest.mock("@features/dynamicForms/viewmodels/useEmailTemplateVM", () => ({
   useEmailTemplateVM: jest.fn(),
 }));
 
+jest.mock("@core/ui/Toast", () => ({
+  useToast: () => ({ success: jest.fn(), error: jest.fn() }),
+}));
+
 const mockedUseEmailTemplateVM = useEmailTemplateVM as jest.MockedFunction<
   typeof useEmailTemplateVM
 >;

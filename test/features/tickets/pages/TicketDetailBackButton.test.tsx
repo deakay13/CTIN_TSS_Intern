@@ -42,6 +42,8 @@ const ticket: ITicket = {
 };
 
 describe("DetailPage & TicketDetailSummary - BackButton in White Card Header", () => {
+  const defaultMatchMedia = window.matchMedia;
+
   beforeEach(() => {
     jest.clearAllMocks();
     (useTicketDetailVM as jest.Mock).mockReturnValue({
@@ -54,6 +56,26 @@ describe("DetailPage & TicketDetailSummary - BackButton in White Card Header", (
       runCommand: jest.fn((command: () => Promise<void>) => command()),
     });
   });
+
+  afterEach(() => {
+    window.matchMedia = defaultMatchMedia;
+  });
+
+  const setViewportWidth = (width: number): void => {
+    window.matchMedia = ((query: string) => {
+      const maxWidth = Number(query.match(/max-width:\s*(\d+)px/)?.[1]);
+      return {
+        matches: Number.isFinite(maxWidth) && width <= maxWidth,
+        media: query,
+        onchange: null,
+        addListener: jest.fn(),
+        removeListener: jest.fn(),
+        addEventListener: jest.fn(),
+        removeEventListener: jest.fn(),
+        dispatchEvent: jest.fn(() => false),
+      };
+    }) as typeof window.matchMedia;
+  };
 
   it("renders BackButton inside TicketDetailSummary header and fires onBack callback when clicked", () => {
     const handleBack = jest.fn();
@@ -107,6 +129,39 @@ describe("DetailPage & TicketDetailSummary - BackButton in White Card Header", (
     });
 
     expect(handleBack).toHaveBeenCalledTimes(1);
+  });
+
+  it("keeps the inline back button as a mobile fallback without workflow actions", () => {
+    setViewportWidth(375);
+    const handleBack = jest.fn();
+    const renderer = create(
+      <TicketDetailSummary
+        ticket={ticket}
+        onBack={handleBack}
+      />
+    );
+
+    const button = renderer.root.findByProps({ "aria-label": "Quay lại danh sách" });
+
+    act(() => {
+      button.props.onClick();
+    });
+
+    expect(handleBack).toHaveBeenCalledTimes(1);
+  });
+
+  it("hides the inline back button on mobile when workflow actions own the floating menu", () => {
+    setViewportWidth(375);
+    const renderer = create(
+      <TicketDetailSummary
+        actions={<button data-testid="workflow-actions">Tùy chỉnh thao tác</button>}
+        onBack={jest.fn()}
+        ticket={ticket}
+      />,
+    );
+
+    expect(() => renderer.root.findByProps({ "aria-label": "Quay lại danh sách" })).toThrow();
+    expect(renderer.root.findByProps({ "data-testid": "workflow-actions" })).toBeDefined();
   });
 
   it("renders workflow actions in the navigation row beside the back button", () => {

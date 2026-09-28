@@ -14,6 +14,10 @@ jest.mock("../../../../src/config/emailPhase2Ui", () => ({
   EMAIL_PHASE_2_UI: { get spamReview() { return mockSpamReviewEnabled; } },
 }));
 
+jest.mock("@core/ui/Toast", () => ({
+  useToast: () => ({ success: jest.fn(), error: jest.fn() }),
+}));
+
 const createMockItem = (overrides: Partial<IIntakeRequest> = {}): IIntakeRequest => ({
   id: 101,
   intakeCode: "INT-101",

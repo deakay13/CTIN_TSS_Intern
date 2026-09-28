@@ -35,6 +35,8 @@ export const useTicketChannelManagerVM = (repository: ITicketChannelRepository) 
   const [isSaving, setIsSaving] = React.useState(false);
   const [error, setError] = React.useState<string>();
   const [formError, setFormError] = React.useState<string>();
+  const [operationError, setOperationError] = React.useState<string>();
+  const [saveSuccessVersion, setSaveSuccessVersion] = React.useState(0);
   const [search, setSearch] = React.useState("");
   const [status, setStatus] = React.useState<TicketChannelStatusFilter>("all");
   const [isFormOpen, setIsFormOpen] = React.useState(false);
@@ -70,6 +72,7 @@ export const useTicketChannelManagerVM = (repository: ITicketChannelRepository) 
     setEditing(undefined);
     setDraft({ ...EMPTY_TICKET_CHANNEL_DRAFT, sortOrder: records.length ? Math.max(...records.map((item) => item.sortOrder)) + 10 : 10 });
     setFormError(undefined);
+    setOperationError(undefined);
     setShowValidation(false);
     setIsFormOpen(true);
   }, [records]);
@@ -84,6 +87,7 @@ export const useTicketChannelManagerVM = (repository: ITicketChannelRepository) 
       isSystem: record.isSystem,
     });
     setFormError(undefined);
+    setOperationError(undefined);
     setShowValidation(false);
     setIsFormOpen(true);
   }, []);
@@ -100,6 +104,7 @@ export const useTicketChannelManagerVM = (repository: ITicketChannelRepository) 
   const persist = React.useCallback(async (confirmed = false) => {
     setIsSaving(true);
     setFormError(undefined);
+    setOperationError(undefined);
     try {
       await service.save(draft, editing?.id, {
         expectedEtag: editing?.etag,
@@ -109,8 +114,11 @@ export const useTicketChannelManagerVM = (repository: ITicketChannelRepository) 
       setIsFormOpen(false);
       setEditing(undefined);
       setConfirmation(undefined);
+      setSaveSuccessVersion((current) => current + 1);
     } catch (caught) {
-      setFormError(toSupportDataAccessMessage(caught, "Không thể lưu kênh tiếp nhận.", "Kênh tiếp nhận"));
+      const message = toSupportDataAccessMessage(caught, "Không thể lưu kênh tiếp nhận.", "Kênh tiếp nhận");
+      setFormError(message);
+      setOperationError(message);
     } finally {
       setIsSaving(false);
     }
@@ -139,6 +147,8 @@ export const useTicketChannelManagerVM = (repository: ITicketChannelRepository) 
     isSaving,
     error,
     formError,
+    operationError,
+    saveSuccessVersion,
     search,
     status,
     isFormOpen,

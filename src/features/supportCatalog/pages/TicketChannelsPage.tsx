@@ -18,6 +18,7 @@ import { PageLayout } from "@core/ui/page/PageLayout";
 import { PageState } from "@core/ui/page/PageState";
 import DataTable, { type Column } from "@core/ui/table/DataTable";
 import SearchBox from "@core/ui/SearchBox/SearchBox";
+import { useToast } from "@core/ui/Toast";
 import type { ITicketChannel } from "../models/ITicketChannel";
 import type { ITicketChannelRepository } from "../repositories/interfaces/ITicketChannelRepository";
 import { CatalogMobileCardList } from "../components/CatalogMobileCardList";
@@ -108,12 +109,21 @@ const getFieldStyles = (hasError?: boolean) => ({
 
 export const TicketChannelsPage: React.FC<ITicketChannelsPageProps> = ({ repository }) => {
   const vm = useTicketChannelManagerVM(repository);
+  const toast = useToast();
   const isMobile = useIsMobile(768);
   const isTablet = useIsMobile(1024) && !isMobile;
 
   const totalCount = vm.records.length;
   const activeCount = vm.records.filter((item) => item.isActive).length;
   const inactiveCount = vm.records.filter((item) => !item.isActive).length;
+
+  React.useEffect(() => {
+    if (vm.operationError) toast.error(vm.operationError, { title: "Không thể lưu kênh tiếp nhận" });
+  }, [toast, vm.operationError]);
+
+  React.useEffect(() => {
+    if (vm.saveSuccessVersion > 0) toast.success("Đã lưu kênh tiếp nhận.", { title: "Thành công" });
+  }, [toast, vm.saveSuccessVersion]);
 
   const getCardClass = (statusKey?: string) => {
     let base = metricStyles.statCard;

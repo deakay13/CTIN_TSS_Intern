@@ -6,6 +6,7 @@ import { useIsMobile } from "@core/hooks";
 import { useRegisterMobileActions } from "@features/layout/dynamicActions";
 import type { IMobileActionItem } from "@features/layout/dynamicActions";
 import { ConfirmDialog } from "@core/ui/fields";
+import { useToast } from "@core/ui/Toast";
 import { FormTemplateCatalog } from "../components/FormTemplateCatalog/FormTemplateCatalog";
 import { FormTemplateDraftPanel } from "../components/FormTemplateCatalog/FormTemplateDraftPanel";
 import { FormTemplateHistoryPanel } from "../components/FormTemplateHistoryPanel/FormTemplateHistoryPanel";
@@ -21,17 +22,23 @@ export const FormTemplateCatalogPage: React.FC<IFormTemplateCatalogPageProps> = 
   service,
 }) => {
   const navigate = useNavigate();
+  const toast = useToast();
   const vm = useFormTemplateCatalogVM({ service });
   const isMobile = useIsMobile(768);
   const [panelOpen, setPanelOpen] = React.useState(false);
   const [historyTemplate, setHistoryTemplate] = React.useState<typeof vm.templates[number]>();
   const [reopenTemplate, setReopenTemplate] = React.useState<typeof vm.templates[number]>();
 
+  React.useEffect(() => {
+    if (vm.mutationError) toast.error(vm.mutationError, { title: "Thao tác biểu mẫu thất bại" });
+  }, [toast, vm.mutationError]);
+
   const createFamily = async (
     draft: Parameters<typeof vm.createFamily>[0],
   ): Promise<void> => {
     const saved = await vm.createFamily(draft);
     if (saved) {
+      toast.success("Đã tạo biểu mẫu.", { title: "Thành công" });
       setPanelOpen(false);
       navigate(`/admin/form-templates/${encodeURIComponent(saved.templateCode)}`);
     }
@@ -49,6 +56,7 @@ export const FormTemplateCatalogPage: React.FC<IFormTemplateCatalogPageProps> = 
     if (!reopenTemplate) return;
     const nextDraft = await vm.reopenAsDraft(reopenTemplate.templateCode);
     if (nextDraft) {
+      toast.success("Đã chuyển biểu mẫu về bản nháp.", { title: "Thành công" });
       setReopenTemplate(undefined);
       navigate(`/admin/form-templates/${encodeURIComponent(nextDraft.templateCode)}`);
     }
@@ -132,7 +140,9 @@ export const FormTemplateCatalogPage: React.FC<IFormTemplateCatalogPageProps> = 
           : undefined}
         onPreview={handlePreview}
         onArchive={vm.canManageTemplates
-          ? (template) => void vm.archiveTemplate(template)
+          ? (template) => void vm.archiveTemplate(template).then((archived) => {
+            if (archived) toast.success("Đã lưu trữ biểu mẫu.", { title: "Thành công" });
+          })
           : undefined}
         onHistory={handleHistory}
         canEditTemplate={vm.canEditTemplate}

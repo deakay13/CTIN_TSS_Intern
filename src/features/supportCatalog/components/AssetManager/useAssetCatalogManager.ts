@@ -9,7 +9,7 @@ import { useAssetForm } from "../../viewmodels/useAssetForm";
 import { useAssetList, useAssetListFilters } from "../../viewmodels/useAssetList";
 import { useAssetDependencies, useAssetProjectLinks, useAssetSummary, useAssetMobileActions, useAssetGuidedCreation } from "./useAssetHooks";
 import { normalizeVendorOptions, createAssetPageReader } from "./helpers";
-import type { IToast } from "@core/ui/Toast";
+import { useToast } from "@core/ui/Toast";
 import type { IAsset } from "../../models/IAsset";
 import { ASSET_STATUSES } from "../../models/IAsset";
 import { getVendorSupportStatus } from "../../helpers/VendorSupportStatus";
@@ -26,6 +26,7 @@ export function useAssetCatalogManager(
 ) {
   const isMobile = useIsMobile(768);
   const isTablet = useIsMobile(1024) && !isMobile;
+  const toast = useToast();
   const { access: mdmAccess } = useMdmAccess();
   const hasManageRole = mdmAccess.can(MDM_PERMISSION_ACTION_CODES.MDM_DEVICE_MANAGE);
 
@@ -35,13 +36,13 @@ export function useAssetCatalogManager(
     require: (action) => authorizerRef.current.require(action),
   }), []);
 
-  const [toasts, setToasts] = React.useState<IToast[]>([]);
   const [nextProjectCreation, setNextProjectCreation] = React.useState<{
     readonly asset: IAsset;
     readonly customerCode: string;
   }>();
-  const addToast = React.useCallback((type: any, title: string, message: string) => setToasts(prev => [...prev, { id: `toast-${Date.now()}`, type, title, message, duration: 4000 }]), []);
-  const removeToast = React.useCallback((id: string) => setToasts(prev => prev.filter(t => t.id !== id)), []);
+  const addToast = React.useCallback((type: "success" | "error" | "warning" | "info", title: string, message: string) => {
+    toast.toast(type, message, { title });
+  }, [toast]);
   const clearNextProjectCreation = React.useCallback(() => {
     setNextProjectCreation(undefined);
   }, []);
@@ -106,6 +107,8 @@ export function useAssetCatalogManager(
     const saved = await vm.save(draft, id);
     if (saved) {
       addToast("success", "Thành công", id ? "Cập nhật thiết bị thành công!" : "Tạo thiết bị thành công!");
+    } else if (vm.error) {
+      addToast("error", "Không thể lưu Thiết bị", vm.error);
     }
     return saved;
   }, (asset, creationContext) => {
@@ -217,11 +220,9 @@ export function useAssetCatalogManager(
     isMobile,
     isTablet,
     hasManageRole,
-    toasts,
     nextProjectCreation,
     clearNextProjectCreation,
     dismissNextProjectCreation,
-    removeToast,
     vm,
     listVM,
     formVM,

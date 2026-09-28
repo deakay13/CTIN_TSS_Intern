@@ -3,6 +3,7 @@ import { DefaultButton, MessageBar, MessageBarType, PrimaryButton, TextField } f
 
 import type { ICommunicationUploadInput, ITicketCommunicationThread, IVendorCommunicationProfile } from "../contracts/TicketCommunicationContracts";
 import styles from "../styles/TicketCommunication.module.scss";
+import { useToast } from "@core/ui/Toast";
 
 export interface ICommunicationComposeFormProps {
   readonly thread: ITicketCommunicationThread;
@@ -28,6 +29,7 @@ const split = (value: string): string[] => value.split(/[;,\n]/).map((item) => i
 export const CommunicationComposeForm: React.FC<ICommunicationComposeFormProps> = ({
   thread, profile, requesterEmail, sending, notice, draft, onDraftChange, onSend,
 }) => {
+  const toast = useToast();
   const defaults = thread.audience === "Vendor" ? profile?.to.map((item) => item.address).join("; ") || "" : requesterEmail || "";
   const defaultCc = thread.audience === "Vendor" ? profile?.cc.map((item) => item.address).join("; ") || "" : "";
   const [to, setTo] = React.useState(defaults);
@@ -37,6 +39,10 @@ export const CommunicationComposeForm: React.FC<ICommunicationComposeFormProps> 
   const [attachments, setAttachments] = React.useState<readonly ICommunicationUploadInput[]>([]);
   const [errors, setErrors] = React.useState<readonly string[]>([]);
   const [confirming, setConfirming] = React.useState(false);
+
+  React.useEffect(() => {
+    if (notice) toast.success(notice, { title: "Gửi email thành công" });
+  }, [notice, toast]);
 
   React.useEffect(() => {
     setTo(draft?.to ?? defaults);

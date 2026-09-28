@@ -19,6 +19,7 @@ import type {
 } from "../contracts/IntakeEmailReviewContracts";
 import { useIntakeEmailNeedsReviewVM } from "../viewmodels/useIntakeEmailNeedsReviewVM";
 import styles from "./IntakeEmailNeedsReviewActionSurface.module.scss";
+import { useToast } from "@core/ui/Toast";
 
 export interface IIntakeEmailNeedsReviewActionSurfaceProps {
   readonly item: IIntakeRequest;
@@ -33,12 +34,21 @@ export const IntakeEmailNeedsReviewActionSurface: React.FC<IIntakeEmailNeedsRevi
   onCreateTicketFallback,
   onCompleted,
 }) => {
+  const toast = useToast();
   const vm = useIntakeEmailNeedsReviewVM({
     item,
     runtime,
     onCreateTicketFallback,
     onCompleted,
   });
+
+  React.useEffect(() => {
+    if (vm.error) toast.error(vm.error, { title: "Xử lý email thất bại" });
+  }, [toast, vm.error]);
+
+  React.useEffect(() => {
+    if (vm.successMessage) toast.success(vm.successMessage, { title: "Thành công" });
+  }, [toast, vm.successMessage]);
 
   const reasonLabel = getIntakeEmailClassificationReasonLabel(item.classificationReason);
   const folderName = item.mailboxFolder || "Chưa xác định";
