@@ -4,11 +4,12 @@
  *   cleanupTicketRelatedRecords({ ticketId: 3055 })                  // dry-run: only lists what would be deleted
  *   cleanupTicketRelatedRecords({ ticketId: 3055, apply: true })     // actually deletes
  *
- * Deletes every row in these 5 lists whose lookup points at the given ticket
+ * Deletes every row in these 7 lists whose lookup points at the given ticket
  * item Id (see check-ticket-related-records-console.js to find which lists
  * still have related rows first):
  *   TSS_TicketActivities, TSS_TicketSLA, TSS_TicketSLAEvents,
- *   TSS_TicketParticipants, TSS_NotificationLogs
+ *   TSS_TicketParticipants, TSS_NotificationLogs, TSS_RMAEvents,
+ *   TSS_RMACases
  * Uses the browser's own SharePoint session (cookies), no client secret needed.
  */
 (function initCleanupTicketRelatedRecords(globalObject) {
@@ -22,6 +23,8 @@
     { list: "TSS_TicketSLAEvents", field: "TicketIdId", label: "Sự kiện SLA" },
     { list: "TSS_TicketParticipants", field: "TicketIdId", label: "Người tham gia ticket" },
     { list: "TSS_NotificationLogs", field: "TicketIdId", label: "Log thông báo" },
+    { list: "TSS_RMAEvents", field: "TicketIdId", label: "Sự kiện RMA" },
+    { list: "TSS_RMACases", field: "TicketIdId", label: "Hồ sơ RMA" },
   ];
 
   function createBrowserClient(options) {

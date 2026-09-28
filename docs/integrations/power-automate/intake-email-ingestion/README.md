@@ -1,5 +1,58 @@
 # TSS - Intake Email Ingestion — hướng dẫn cập nhật Flow
 
+> Bản sửa mới ngày 24/09/2026: [ZIP ứng viên, hành vi và hướng dẫn kiểm thử](releases/README.md). Đã đối chiếu schema production, kiểm tra offline và import package production dạng `Update`; chưa có bằng chứng Flow checker/Save/Turn on hoặc UAT. Package staging chưa import. Phần dưới giữ lại lịch sử thiết kế ngày 17/09.
+
+## Cập nhật thực hiện ngày 24/09/2026
+
+### Phạm vi đã làm
+
+1. Đọc bản export production `TSS-IntakeEmailIngestion_20260924040552.zip` và xác nhận đúng flow **TSS - Intake Email Ingestion**.
+2. Kiểm tra logic chống trùng hiện tại:
+   - chặn cùng một email chạy lại qua `TSS_IntakeMessages.IdempotencyKey`;
+   - nối reply theo `ConversationId` khi có đúng một primary;
+   - loại nhánh nối reply nếu Intake cha có trạng thái `Confirmed` hoặc `Routed`;
+   - không có nhánh đọc/ghi lịch sử `TSS_Tickets` trong bản export gốc.
+3. Tạo script audit chỉ đọc để đối chiếu `TSS_IntakeRequests`, `TSS_IntakeMessages` và `TSS_Tickets`: [`check-email-reply-dedup-console.js`](../../../../scripts/sharepoint/check-email-reply-dedup-console.js).
+4. Đọc báo cáo audit production gồm 38 Intake, 34 Ticket và 40 IntakeMessage. Hai conversation đã tạo nhiều Intake:
+   - `INT-2026-211`, `213`, `214`, `215` cùng conversation; `211` liên kết Ticket `TSS-202609-0033` (ID 3066);
+   - `INT-2026-189`, `190`, `191` cùng conversation; `189` liên kết Ticket `TSS-202609-0024` (ID 3057).
+5. Đối chiếu UI và Power Automate run history. Run khoảng 09:00 ngày 24/09 cho thấy:
+   - `Set_Matched_Parent_Status = Confirmed`;
+   - nhánh `Create Reply Message` bị skip;
+   - nhánh False chạy `Create item`, `Update item`, `Create Primary Message`.
+6. Tạo script readiness chỉ đọc [`check-intake-ticket-reply-readiness-console.js`](../../../../scripts/sharepoint/check-intake-ticket-reply-readiness-console.js) để kiểm tra lookup Ticket, schema Communication và dữ liệu lịch sử hiện có.
+7. Báo cáo readiness xác nhận:
+   - mỗi nhóm conversation lỗi chỉ dẫn tới đúng một Ticket;
+   - hai Ticket 3057 và 3066 đều `Closed`;
+   - hai Ticket chưa có `TSS_TicketCommunicationThreads` hoặc `TSS_TicketCommunicationMessages`;
+   - các list Communication và thư viện `TSS_TicketCommunicationArchive` đã tồn tại trên production.
+8. Chốt nghiệp vụ với người dùng: reply của Ticket đã đóng chỉ lưu email và attachment vào lịch sử; giữ nguyên trạng thái Ticket, không mở lại, không tạo Intake/Ticket mới, không thêm thông báo hoặc cờ phản hồi sau đóng.
+9. Xây bộ tạo package tại [`scripts/power-automate/intake-reply/`](../../../../scripts/power-automate/intake-reply/) và tạo hai ZIP:
+   - production: `C:/Users/ASUS/Downloads/TSS-IntakeEmailIngestion-reply-fix-candidate-20260924.zip`;
+   - staging: `C:/Users/ASUS/Downloads/TSS-IntakeEmailIngestion-Staging-reply-fix-candidate-20260924.zip`.
+10. Package production đã được người dùng import với lựa chọn **Update → TSS - Intake Email Ingestion**, Outlook connection `ctac@ctin.vn` và SharePoint connection `flow.erp@ctin.vn`. Ảnh danh sách flow xác nhận flow được sửa đổi sau import và đang ở trạng thái tắt tại thời điểm chụp. Chưa có bằng chứng Flow checker/Save/Turn on hoặc UAT sau import.
+11. Package staging được dựng từ `TSS-IntakeEmailIngestion-Staging_20260924072437.zip`, giữ Flow ID staging, site `TestSite` và mailbox/Outlook connection `flow.erp@ctin.vn`. Chưa import package staging.
+
+### Nguyên nhân lỗi đã xác nhận
+
+Flow gốc chỉ nối reply khi conversation có đúng một message `IsPrimary=true` và Intake cha chưa `Confirmed`/`Routed`. Sau khi Intake được chuyển thành Ticket, reply có Message ID mới nên vượt qua dedup theo email, bị loại khỏi nhánh nối reply rồi tạo một Intake mới cùng một primary message. Từ đó conversation có nhiều primary, khiến những reply sau tiếp tục không đạt điều kiện “đúng một primary”. Flow vẫn báo `Succeeded` vì các action kỹ thuật đều thành công; sai lệch nằm ở quyết định phân nhánh nghiệp vụ.
+
+### Trạng thái bàn giao
+
+| Hạng mục | Trạng thái |
+| --- | --- |
+| Xác định nguyên nhân bằng export, dữ liệu và run history | Hoàn tất |
+| Audit production read-only | Hoàn tất |
+| Quyết định nghiệp vụ Ticket đóng | Đã chốt |
+| Package production | Đã tạo, kiểm tra offline, đã import dạng Update |
+| Flow checker/Save/Turn on production | Chưa có bằng chứng xác nhận |
+| UAT production bằng reply mới | Chưa thực hiện/xác nhận |
+| Package staging | Đã tạo và kiểm tra offline |
+| Import/UAT staging | Chưa thực hiện/xác nhận |
+| Gộp hoặc xóa các Intake trùng đã tồn tại | Ngoài phạm vi, chưa thực hiện |
+
+Chi tiết hành vi, kiểm thử, giới hạn và cách import nằm tại [tài liệu release ngày 24/09/2026](releases/README.md).
+
 Cập nhật: **2026-09-17**. Trạng thái: **đã import và kiểm thử một phần trên `TestSite` với mailbox `flow.erp@ctin.vn`; chưa xác nhận triển khai production**.
 
 Tài liệu này mô tả thay đổi cần áp dụng thủ công (qua Power Automate Designer) cho flow **"TSS - Intake Email Ingestion"** đang chạy thật trên tenant, để khắc phục hiện tượng mỗi email trao đổi qua lại tạo ra một Intake card mới trên màn hình "Yêu cầu tiếp nhận". Không có bước nào ở đây được tự động deploy — cần người có quyền Power Automate mở flow, sửa theo hướng dẫn, lưu draft, rồi mới publish.

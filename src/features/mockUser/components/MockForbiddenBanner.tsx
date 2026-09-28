@@ -1,10 +1,13 @@
 import * as React from "react";
 import { DefaultButton } from "@fluentui/react";
-import { MOCK_USER_URL_PARAM } from "../constants";
+import { MOCK_USER_SESSION_KEY, MOCK_USER_URL_PARAM } from "../constants";
 import styles from "./MockUserBar.module.scss";
 
 export const MockForbiddenBanner: React.FC = () => {
   const handleDismiss = (): void => {
+    if (typeof sessionStorage !== "undefined") {
+      sessionStorage.removeItem(MOCK_USER_SESSION_KEY);
+    }
     const url = new URL(window.location.href);
     url.searchParams.delete(MOCK_USER_URL_PARAM);
 

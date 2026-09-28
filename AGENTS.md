@@ -1,3 +1,10 @@
+## Code exploration policy (2026-09-23)
+
+- GitNexus is disabled for this project by user request. Do not invoke its MCP tools, CLI, hooks, or indexer, and do not install or re-enable it unless the user explicitly requests it.
+- This policy supersedes all older GitNexus requirements in project rules, workflows, skills, and historical documents. Skip those steps without treating their absence as a blocker.
+- Use direct source reads, `rg`, and Git diffs to inspect callers, assess change scope, and choose targeted verification. Preserve other applicable project guidance.
+- Existing GitNexus indexes and skill files are retained as inactive artifacts; their presence does not authorize using GitNexus.
+
 # Hướng dẫn làm việc trong CTIN-TSS
 
 ## Phạm vi

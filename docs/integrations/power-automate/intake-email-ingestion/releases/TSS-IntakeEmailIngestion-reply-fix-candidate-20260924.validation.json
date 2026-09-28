@@ -1,0 +1,10 @@
+{
+  "sourceSha256": "e37c0ce62493f26950a2c623a76f30ff61dc3a1e2721fe63ce7ec82b9f7d28db",
+  "outputSha256": "f5b0539b5b19c10d9fe65bfa017655c014e7d478f17457d941f3b8040e3c6ffe",
+  "actionCount": 143,
+  "changedEntries": [
+    "manifest.json",
+    "Microsoft.Flow/flows/0a9bd1fd-8c9b-491f-b5de-21f57e666c6c/definition.json"
+  ],
+  "tenantValidated": false
+}

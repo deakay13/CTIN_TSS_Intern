@@ -1,0 +1,12 @@
+{
+  "sourceSha256": "24c4c752e8b3087d20cedadb400c2ee2b331045f2ccb8dac49292b41d57ae15c",
+  "outputSha256": "d0f02c0bb61b913bca1edfcf668b334522dcce8d6820d4aa65a95cd96bcde652",
+  "actionCount": 143,
+  "changedEntries": [
+    "manifest.json",
+    "Microsoft.Flow/flows/3cd4a2a8-c39c-4d42-86bf-36076bae1523/definition.json"
+  ],
+  "tenantValidated": false,
+  "siteUrl": "https://ctinhn.sharepoint.com/sites/TestSite",
+  "outlookConnectionMailbox": "flow.erp@ctin.vn"
+}
