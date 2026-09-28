@@ -2,6 +2,11 @@ import type {
   ITicketCommandErrorContext,
   TicketCommandErrorCode,
 } from "../contracts/ITicketContracts";
+import {
+  formatSupportDataAccessMessage,
+  inferSupportDataResourceName,
+  isSupportDataAccessError,
+} from "@features/supportCore";
 
 const VIETNAMESE_TEXT_PATTERN = /[À-ỹ]/;
 
@@ -111,8 +116,14 @@ const messageForCommandError = (
 export const toTicketUserMessage = (
   error: unknown,
   fallback = "Không thể thực hiện thao tác với phiếu yêu cầu.",
+  resourceName?: string,
 ): string => {
   const message = messageOf(error);
+  if (isSupportDataAccessError(error)) {
+    return formatSupportDataAccessMessage(
+      resourceName || inferSupportDataResourceName(fallback) || "Phiếu hỗ trợ kỹ thuật",
+    );
+  }
   const specificMessage = messageForCommandError(errorCodeOf(error), errorContextOf(error));
   if (specificMessage) return specificMessage;
   if (!message) return fallback;

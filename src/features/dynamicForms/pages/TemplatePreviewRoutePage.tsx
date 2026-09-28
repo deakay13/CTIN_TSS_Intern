@@ -2,6 +2,7 @@ import * as React from "react";
 import { Navigate, useNavigate, useParams } from "react-router-dom";
 import { DefaultButton } from "@fluentui/react";
 import { PageState } from "@core/ui/page/PageState";
+import { toSupportDataAccessMessage } from "@features/supportCore";
 import { DynamicFieldRenderer } from "../components/DynamicFieldRenderer/DynamicFieldRenderer";
 import { TicketSamplePicker } from "../components/TicketSamplePicker";
 import { TicketSampleContext } from "../components/TicketSampleContext";
@@ -88,7 +89,7 @@ export const TemplatePreviewRoutePage: React.FC<ITemplatePreviewRoutePageProps> 
         if (active) setDiagnostics(resolveRuntimeTemplateWithDiagnostics(templates, runtimeContext).diagnostics);
       })
       .catch((reason) => {
-        if (active) setDiagnosticsError(reason instanceof Error ? reason.message : String(reason));
+        if (active) setDiagnosticsError(toSupportDataAccessMessage(reason, "Không thể tải chẩn đoán biểu mẫu.", "Biểu mẫu"));
       });
     return () => { active = false; };
   }, [lifecycleService, runtimeContext, sample, ticketSamples]);
@@ -108,6 +109,7 @@ export const TemplatePreviewRoutePage: React.FC<ITemplatePreviewRoutePageProps> 
         setError(presentFrmError(
           reason,
           "Không thể tải bản xem trước. Vui lòng thử lại.",
+          "Biểu mẫu",
         ));
       }
     }).finally(() => {

@@ -11,6 +11,7 @@ import type {
   IAdmTechnologyUpdate,
 } from "../../domain/models/AdmTaxonomy";
 import { AdmTaxonomyService } from "../../services/AdmTaxonomyService";
+import { toSupportDataAccessMessage } from "@features/supportCore";
 
 export type AdmTaxonomyStatusFilter = "ALL" | "Active" | "Inactive";
 
@@ -162,6 +163,6 @@ export class AdmTaxonomyViewModel {
   }
 
   private messageOf(error: unknown): string {
-    return error instanceof Error ? error.message : String(error);
+    return toSupportDataAccessMessage(error, "Không thể tải danh mục chuyên môn.", "Danh mục chuyên môn");
   }
 }

@@ -4,6 +4,7 @@ import {
   createDeniedAdmAccessSnapshot,
   IAdmAccessSnapshot,
 } from '../services/AdmAccessService';
+import { toSupportDataAccessMessage } from '@features/supportCore';
 
 export interface IAdmAccessContextValue {
   isLoading: boolean;
@@ -45,7 +46,7 @@ export const AdmAccessProvider: React.FC<IAdmAccessProviderProps> = ({
       setAccess(resolvedAccess);
     } catch (caughtError) {
       setAccess(deniedAccess);
-      const message = caughtError instanceof Error ? caughtError.message : 'Không thể tải quyền ADM.';
+      const message = toSupportDataAccessMessage(caughtError, 'Không thể tải quyền ADM.', 'Quản trị hệ thống');
       console.error('[ADM_ACCESS_LOAD_FAILED]', JSON.stringify({
         timestamp: new Date().toISOString(),
         userEmail: userEmail.trim().toLowerCase(),

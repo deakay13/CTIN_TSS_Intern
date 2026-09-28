@@ -6,6 +6,7 @@ import { MdmRecordLink } from "../../ui/MdmRecordLink";
 import tableStyles from "../../styles/MdmTable.module.scss";
 import { CatalogMobileCardList } from "../CatalogMobileCardList";
 import { getVendorSupportStatusPresentation } from "../../helpers/VendorSupportStatus";
+import type { VendorSupportStatus } from "../../helpers/VendorSupportStatus";
 import type { IDeviceRmaHistoryNavigation } from "../../models/IDeviceRmaHistoryNavigation";
 
 const STATUS_LABELS: Record<string, string> = {
@@ -48,6 +49,34 @@ const renderTwoLines = (text?: string) => {
     >
       {text}
     </div>
+  );
+};
+
+const VendorSupportStatusBadge: React.FC<{ status: VendorSupportStatus }> = ({ status }) => {
+  const presentation = getVendorSupportStatusPresentation(status);
+
+  return (
+    <span
+      role="status"
+      aria-label={presentation.label}
+      style={{
+        display: "inline-flex",
+        alignItems: "center",
+        gap: "5px",
+        padding: "3px 8px",
+        borderRadius: "999px",
+        border: `1px solid ${presentation.borderColor}`,
+        fontSize: "12px",
+        fontWeight: 600,
+        color: presentation.color,
+        backgroundColor: presentation.backgroundColor,
+        lineHeight: 1.25,
+        whiteSpace: "nowrap",
+      }}
+    >
+      <span aria-hidden="true" style={{ width: 6, height: 6, borderRadius: "50%", backgroundColor: presentation.color }} />
+      {presentation.label}
+    </span>
   );
 };
 
@@ -165,25 +194,7 @@ export const AssetTable: React.FC<IAssetTableProps> = ({
       title: "Cảnh báo Hãng",
       width: "150px",
       sortAccessor: (item) => item.vendorSupportStatus || "",
-      render: (item) => {
-        const presentation = getVendorSupportStatusPresentation(item.vendorSupportStatus || "SERVICE NOT PURCHASED");
-        return (
-          <div style={{ textAlign: "center" }}>
-            <span style={{
-              display: "inline-block",
-              padding: "4px 10px",
-              borderRadius: "12px",
-              fontSize: "12px",
-              fontWeight: 600,
-              color: presentation.color,
-              backgroundColor: presentation.backgroundColor,
-              whiteSpace: "nowrap",
-            }}>
-              {presentation.label}
-            </span>
-          </div>
-        );
-      },
+      render: (item) => <div style={{ textAlign: "center" }}><VendorSupportStatusBadge status={item.vendorSupportStatus || "SERVICE NOT PURCHASED"} /></div>,
     },
     {
       id: "status",
@@ -298,7 +309,7 @@ export const AssetTable: React.FC<IAssetTableProps> = ({
         { label: "Serial Number", value: item.serialNumber || "—" },
         { label: "Bắt đầu hỗ trợ", value: formatDateDisplay(item.warrantyStartAt) || "—" },
         { label: "Kết thúc hỗ trợ", value: formatDateDisplay(item.warrantyEndAt) || "—" },
-        { label: "Cảnh báo Hãng", value: getVendorSupportStatusPresentation(item.vendorSupportStatus || "SERVICE NOT PURCHASED").label },
+        { label: "Cảnh báo Hãng", value: <VendorSupportStatusBadge status={item.vendorSupportStatus || "SERVICE NOT PURCHASED"} /> },
       ],
     };
   });

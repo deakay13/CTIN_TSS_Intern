@@ -10,6 +10,7 @@ import { MdmRecordLink } from "../../ui/MdmRecordLink";
 import { buildProjectPath, type IMdmListContextFilter } from "../../navigation/mdmNavigation";
 import type { MdmGuidedCreationIntent } from "../../navigation/mdmGuidedCreation";
 import { getVendorSupportStatusPresentation, getVendorSupportStatus } from "../../helpers/VendorSupportStatus";
+import type { VendorSupportStatus } from "../../helpers/VendorSupportStatus";
 import { formatRegionDisplay } from "@features/supportCore";
 import type { ISupportProject } from "../../models/ISupportProject";
 
@@ -51,6 +52,34 @@ const STATUS_COLORS: Record<AssetStatus, { color: string; bg: string }> = {
   Replaced: { color: "#0078d4", bg: "#deecf9" },
   Returned: { color: "#797775", bg: "#f3f2f1" },
   Retired: { color: "#a80000", bg: "#fde7e9" },
+};
+
+const VendorSupportStatusBadge: React.FC<{ status: VendorSupportStatus }> = ({ status }) => {
+  const presentation = getVendorSupportStatusPresentation(status);
+
+  return (
+    <span
+      role="status"
+      aria-label={presentation.label}
+      style={{
+        display: "inline-flex",
+        alignItems: "center",
+        gap: "5px",
+        padding: "3px 8px",
+        borderRadius: "999px",
+        border: `1px solid ${presentation.borderColor}`,
+        fontSize: "12px",
+        fontWeight: 600,
+        color: presentation.color,
+        backgroundColor: presentation.backgroundColor,
+        lineHeight: 1.25,
+        whiteSpace: "nowrap",
+      }}
+    >
+      <span aria-hidden="true" style={{ width: 6, height: 6, borderRadius: "50%", backgroundColor: presentation.color }} />
+      {presentation.label}
+    </span>
+  );
 };
 
 const normalizeSearchText = (str?: string): string => {
@@ -272,23 +301,7 @@ export const ReadOnlyAssets: React.FC<{
       width: "150px",
       sortAccessor: (item) => item.vendorSupportStatus || "",
       render: (item) => {
-        const presentation = getVendorSupportStatusPresentation(item.vendorSupportStatus || "SERVICE NOT PURCHASED");
-        return (
-          <span
-            style={{
-              display: "inline-block",
-              padding: "4px 10px",
-              borderRadius: "12px",
-              fontSize: "12px",
-              fontWeight: 600,
-              color: presentation.color,
-              backgroundColor: presentation.backgroundColor,
-              whiteSpace: "nowrap",
-            }}
-          >
-            {presentation.label}
-          </span>
-        );
+        return <div style={{ textAlign: "center" }}><VendorSupportStatusBadge status={item.vendorSupportStatus || "SERVICE NOT PURCHASED"} /></div>;
       },
     },
     {
@@ -421,7 +434,7 @@ export const ReadOnlyAssets: React.FC<{
                   { label: "Serial Number", value: item.serialNumber || "—" },
                   { label: "Bắt đầu hỗ trợ", value: formatDateDisplay(item.warrantyStartAt) },
                   { label: "Kết thúc hỗ trợ", value: formatDateDisplay(item.warrantyEndAt) },
-                  { label: "Cảnh báo Hãng", value: getVendorSupportStatusPresentation(item.vendorSupportStatus || "SERVICE NOT PURCHASED").label },
+                  { label: "Cảnh báo Hãng", value: <VendorSupportStatusBadge status={item.vendorSupportStatus || "SERVICE NOT PURCHASED"} /> },
                 ],
               };
             })}

@@ -111,7 +111,7 @@ describe("SupportCategoriesPage", () => {
     expect(JSON.stringify(renderer!.toJSON())).not.toContain("Import Excel");
   });
 
-  it("exposes customer import only when both customer-manage and import permissions are granted", async () => {
+  it("keeps customer import hidden when both customer-manage and import permissions are granted", async () => {
     const renderCustomerImport = jest.fn(() => null);
     mockAllowedActions.add("mdm.customer.manage");
     mockAllowedActions.add("mdm.import.execute");
@@ -126,7 +126,7 @@ describe("SupportCategoriesPage", () => {
       await Promise.resolve();
     });
 
-    expect(renderer!.root.findByProps({ "aria-label": "Import khách hàng" })).toBeDefined();
+    expect(renderer!.root.findAllByProps({ "aria-label": "Import khách hàng" })).toHaveLength(0);
     expect(renderCustomerImport).toHaveBeenCalledWith(expect.objectContaining({ isOpen: false }));
   });
 });

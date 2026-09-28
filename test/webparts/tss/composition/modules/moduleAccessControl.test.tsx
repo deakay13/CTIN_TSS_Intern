@@ -46,7 +46,7 @@ describe("TKT and FRM page access control", () => {
     const output = JSON.stringify(root.toJSON());
 
     expect(output).toContain("Không có quyền truy cập");
-    expect(output).toContain("quản lý phiếu yêu cầu");
+    expect(output).toContain("Bạn không có quyền truy cập vào Phiếu hỗ trợ kỹ thuật của hệ thống TSS.");
     expect(output).not.toContain("Nội dung được bảo vệ");
   });
 
@@ -70,11 +70,15 @@ describe("TKT and FRM page access control", () => {
     });
     const pages = useFrmPageModule(runtime).pages;
 
-    Object.values(pages).forEach((page) => {
+    Object.entries(pages).forEach(([pageKey, page]) => {
       const root = create(<TestHost page={page} />);
       const output = JSON.stringify(root.toJSON());
       expect(output).toContain("Không có quyền truy cập");
-      expect(output).toContain("quản trị biểu mẫu FRM");
+      expect(output).toContain(
+        pageKey === "frmEmailTemplates"
+          ? "Bạn không có quyền truy cập vào Mẫu email của hệ thống TSS."
+          : "Bạn không có quyền truy cập vào Biểu mẫu của hệ thống TSS.",
+      );
     });
   });
 

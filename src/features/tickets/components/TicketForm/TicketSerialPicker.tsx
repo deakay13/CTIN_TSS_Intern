@@ -3,6 +3,10 @@ import { Callout, DirectionalHint, Icon } from "@fluentui/react";
 
 import { cx } from "@core/helper/cx";
 import { useDebounce } from "@core/hooks";
+import {
+  isSupportDataAccessError,
+  toSupportDataAccessMessage,
+} from "@features/supportCore";
 import controlStyles from "@core/ui/styles/FormControls.module.scss";
 import type { ITicketDeviceOption } from "./TicketScopeFields";
 import styles from "../../styles/TicketForm.module.scss";
@@ -110,10 +114,12 @@ export const TicketSerialPicker: React.FC<ITicketSerialPickerProps> = ({
     setLoadError(undefined);
     void loadOptionsRef.current(keyword).then((loaded) => {
       if (requestRef.current === requestId) setOptions(loaded.slice(0, MAX_RESULT_COUNT));
-    }).catch(() => {
+    }).catch((error) => {
       if (requestRef.current === requestId) {
         setOptions([]);
-        setLoadError("Không thể tải danh sách số sê-ri. Vui lòng thử lại.");
+        setLoadError(isSupportDataAccessError(error)
+          ? toSupportDataAccessMessage(error, "Không thể tải danh sách số sê-ri. Vui lòng thử lại.", "Thiết bị")
+          : "Không thể tải danh sách số sê-ri. Vui lòng thử lại.");
       }
     }).finally(() => {
       if (requestRef.current === requestId) setIsLoading(false);

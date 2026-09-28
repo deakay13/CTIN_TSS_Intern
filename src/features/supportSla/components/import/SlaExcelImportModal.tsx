@@ -17,10 +17,12 @@ import type {
   SlaExcelImportMode,
 } from "../../services/SlaExcelImportSchema";
 import type { SlaAdministrationVM } from "../SlaAdministrationUiTypes";
+import { toSupportDataAccessMessage } from "@features/supportCore";
 import styles from "./SlaExcelImportModal.module.scss";
 
 interface IPreviewRow {
   key: string;
+  sheetName: string;
   rowNumber: number;
   code: string;
   outcome: "Create" | "Existing" | "Invalid";
@@ -31,6 +33,9 @@ interface IPreviewRow {
 }
 
 type SlaImportStep = 1 | 2 | 3;
+
+const getImportResourceName = (mode: SlaExcelImportMode): string =>
+  mode === "warnings" ? "Chính sách cảnh báo" : "Chính sách SLA";
 
 const IMPORT_STEPS: readonly { number: SlaImportStep; label: string }[] = [
   { number: 1, label: "Ánh xạ cột" },
@@ -126,7 +131,7 @@ const SlaExcelImportModal: React.FC<ISlaExcelImportModalProps> = ({
       setMapping(result.suggestedMapping);
     } catch (caught) {
       setInspection(undefined);
-      setError(caught instanceof Error ? caught.message : "Không thể đọc file Excel.");
+      setError(toSupportDataAccessMessage(caught, "Không thể đọc file Excel.", getImportResourceName(mode)));
     } finally {
       setIsReading(false);
     }
@@ -154,7 +159,7 @@ const SlaExcelImportModal: React.FC<ISlaExcelImportModalProps> = ({
       setSelectedKeys(new Set(previewRows.filter((row) => row.selectable).map((row) => row.key)));
       setCurrentStep(2);
     } catch (caught) {
-      setError(caught instanceof Error ? caught.message : "Không thể kiểm tra dữ liệu Excel.");
+      setError(toSupportDataAccessMessage(caught, "Không thể kiểm tra dữ liệu Excel.", getImportResourceName(mode)));
     } finally {
       setIsReading(false);
     }
@@ -186,7 +191,7 @@ const SlaExcelImportModal: React.FC<ISlaExcelImportModalProps> = ({
       onSuccess(message);
       onClose();
     } catch (caught) {
-      setError(caught instanceof Error ? caught.message : "Không thể nhập dữ liệu.");
+      setError(toSupportDataAccessMessage(caught, "Không thể nhập dữ liệu.", getImportResourceName(mode)));
     } finally {
       setIsSubmitting(false);
     }
@@ -195,9 +200,9 @@ const SlaExcelImportModal: React.FC<ISlaExcelImportModalProps> = ({
   const columns = React.useMemo<Column<IPreviewRow>[]>(() => [
     {
       id: "select", title: "Chọn", width: "64px", align: "center",
-      render: (row) => <CustomCheckbox ariaLabel={`Chọn dòng ${row.rowNumber}`} checked={selectedKeys.has(row.key)} disabled={!row.selectable} onChange={() => toggleRow(row.key)} />,
+      render: (row) => <CustomCheckbox ariaLabel={`Chọn dòng ${row.rowNumber} trong sheet ${row.sheetName}`} checked={selectedKeys.has(row.key)} disabled={!row.selectable} onChange={() => toggleRow(row.key)} />,
     },
-    { id: "row", title: "Dòng Excel", width: "105px", render: (row) => `Dòng ${row.rowNumber}` },
+    { id: "row", title: "Nguồn Excel", width: "180px", wrapText: true, render: (row) => `${row.sheetName} · Dòng ${row.rowNumber}` },
     { id: "code", title: "Mã SLA", width: "210px", wrapText: true, render: (row) => row.code || "—" },
     {
       id: "outcome", title: "Trạng thái", width: "150px",
@@ -271,7 +276,8 @@ const SlaExcelImportModal: React.FC<ISlaExcelImportModalProps> = ({
         {currentStep === 1 && inspection && !isReading && <section className={styles.mappingSection} aria-labelledby={`${mode}-mapping-title`}>
           <h3 id={`${mode}-mapping-title`} className={styles.sectionHeading}>Ánh xạ tất cả cột cần import</h3>
           <p className={styles.mappingSummary}>
-            Đã ánh xạ <strong>{mappedFieldCount}/{inspection.fields.length}</strong> trường. Mỗi dòng gồm trường nhận dữ liệu của hệ thống và cột nguồn trong Excel.
+            Hệ thống sẽ kiểm tra <strong>{inspection.sheetNames.length}</strong> sheet, bắt đầu ánh xạ theo sheet <strong>{inspection.sheetName}</strong>.
+            {" "}Đã ánh xạ <strong>{mappedFieldCount}/{inspection.fields.length}</strong> trường.
           </p>
           <div className={styles.mappingGrid}>
             <div className={styles.mappingHeader} aria-hidden="true">
@@ -324,12 +330,12 @@ const SlaExcelImportModal: React.FC<ISlaExcelImportModalProps> = ({
                   <div className={styles.mobilePreviewHeader}>
                     <div className={styles.mobilePreviewIdentity}>
                       <strong>{row.code || "—"}</strong>
-                      <span>Dòng Excel {row.rowNumber}</span>
+                      <span>{row.sheetName} · Dòng {row.rowNumber}</span>
                     </div>
                     <div className={styles.mobilePreviewActions}>
                       <div className={styles.mobilePreviewStatus}>{renderPreviewOutcome(row, mode)}</div>
                       <CustomCheckbox
-                        ariaLabel={`Chọn dòng ${row.rowNumber}`}
+                        ariaLabel={`Chọn dòng ${row.rowNumber} trong sheet ${row.sheetName}`}
                         checked={selectedKeys.has(row.key)}
                         className={styles.mobilePreviewCheckbox}
                         disabled={!row.selectable}
@@ -401,6 +407,7 @@ export const SlaDefinitionImportModal: React.FC<ISlaDefinitionImportModalProps> 
     onSuccess={onSuccess}
     preview={async (file, columnMapping) => (await vm.previewDefinitionImport(file, { ...options, columnMapping })).map((row: ISlaDefinitionImportPreviewRow) => ({
       key: row.key,
+      sheetName: row.sheetName,
       rowNumber: row.rowNumber,
       code: row.code,
       outcome: row.outcome,
@@ -410,7 +417,7 @@ export const SlaDefinitionImportModal: React.FC<ISlaDefinitionImportModalProps> 
       selectable: row.outcome !== "Invalid",
     }))}
     submit={async (file, columnMapping, keys) => {
-      const result = await vm.importDefinitions(file, { ...options, columnMapping, selectedRowNumbers: keys.map(Number) });
+      const result = await vm.importDefinitions(file, { ...options, columnMapping, selectedRowKeys: keys });
       return `Đã nhập ${result.imported.length} SLA, cập nhật ${result.updated.length} SLA và tạo ${result.importedMappings.length} liên kết dự án; bỏ qua ${result.skipped.length}, lỗi ${result.invalid.length}.`;
     }}
     confirmSummary={(selected) => `Bạn sắp xử lý ${selected.length} dòng SLA hợp lệ cùng các liên kết dự án tương ứng.`}
@@ -434,6 +441,7 @@ export const SlaWarningImportModal: React.FC<ISlaWarningImportModalProps> = ({ i
     onSuccess={onSuccess}
     preview={async (file, columnMapping) => (await vm.previewWarningImport(file, { columnMapping })).map((row: ISlaWarningImportPreviewRow): IPreviewRow => ({
       key: row.key,
+      sheetName: row.sheetName,
       rowNumber: row.rowNumber,
       code: row.slaCode,
       outcome: row.outcome,

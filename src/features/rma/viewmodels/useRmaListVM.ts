@@ -1,6 +1,7 @@
 import * as React from "react";
 
 import { useDebounce } from "@core/hooks";
+import { toSupportDataAccessMessage } from "@features/supportCore";
 import type { IRmaActor } from "../domain/RmaCommands";
 import type { IRmaCaseListItem, IRmaListQuery, RmaOutcome, RmaStatus } from "../domain/RmaTypes";
 import { getRmaSubmittedDays, type IRmaOperationalSummary } from "../policies/RmaOperationalSummaryPolicy";
@@ -89,7 +90,7 @@ export const useRmaListVM = ({ actor, service, pageSize: initialPageSize = 50, s
       setState("ready");
     } catch (caught) {
       if (requestId !== requestRef.current) return;
-      setError(caught instanceof Error ? caught.message : "Không thể tải danh sách RMA.");
+      setError(toSupportDataAccessMessage(caught, "Không thể tải danh sách RMA.", "RMA"));
       setState("error");
     }
   }, [actor, pageSize, service]);
@@ -109,7 +110,7 @@ export const useRmaListVM = ({ actor, service, pageSize: initialPageSize = 50, s
       setSummaryState("ready");
     } catch (caught) {
       if (requestId !== summaryRequestRef.current) return;
-      setSummaryError(caught instanceof Error ? caught.message : "Không thể tải thống kê vận hành RMA.");
+      setSummaryError(toSupportDataAccessMessage(caught, "Không thể tải thống kê vận hành RMA.", "RMA"));
       setSummaryState("error");
     }
   }, [actor, service]);

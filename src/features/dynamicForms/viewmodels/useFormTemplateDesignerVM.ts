@@ -68,6 +68,7 @@ export const useFormTemplateDesignerVM = ({
       setLoadError(presentFrmError(
         reason,
         "Không thể tải biểu mẫu. Vui lòng thử lại.",
+        "Biểu mẫu",
       ));
     } finally {
       setIsLoading(false);
@@ -93,6 +94,7 @@ export const useFormTemplateDesignerVM = ({
       showMutationError(presentFrmError(
         reason,
         "Không thể lưu cấu hình trường. Vui lòng thử lại.",
+        "Biểu mẫu",
       ));
       return false;
     } finally {
@@ -122,6 +124,7 @@ export const useFormTemplateDesignerVM = ({
       showMutationError(presentFrmError(
         reason,
         "Không thể phát hành biểu mẫu. Bản nháp vẫn được giữ nguyên.",
+        "Biểu mẫu",
       ));
       return false;
     } finally {
@@ -148,6 +151,7 @@ export const useFormTemplateDesignerVM = ({
         showMutationError(presentFrmError(
           reason,
           "Không thể chuyển biểu mẫu về bản nháp. Vui lòng thử lại.",
+          "Biểu mẫu",
         ));
         return undefined;
       } finally {
@@ -175,6 +179,7 @@ export const useFormTemplateDesignerVM = ({
       showMutationError(presentFrmError(
         reason,
         "Không thể lưu trữ biểu mẫu. Vui lòng thử lại.",
+        "Biểu mẫu",
       ));
       return false;
     } finally {
@@ -198,7 +203,11 @@ export const useFormTemplateDesignerVM = ({
     try {
       findings = await lifecycleService.getPublishFindingsAsync(template, fields);
     } catch (reason) {
-      showMutationError(presentFrmError(reason, "Không thể kiểm tra điều kiện phát hành từ SharePoint. Vui lòng thử lại."));
+      showMutationError(presentFrmError(
+        reason,
+        "Không thể kiểm tra điều kiện phát hành từ SharePoint. Vui lòng thử lại.",
+        "Biểu mẫu",
+      ));
       setPublishOpen(false);
       return;
     }

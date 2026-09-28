@@ -1,3 +1,9 @@
+import {
+  formatSupportDataAccessMessage,
+  inferSupportDataResourceName,
+  isSupportDataAccessError,
+} from "@features/supportCore";
+
 const TECHNICAL_ERROR_PATTERN =
   /https?:\/\/|odata|stack trace|correlation|request id|econn|typeerror|syntaxerror|\bjson\b/i;
 
@@ -34,7 +40,11 @@ const replaceContractTerms = (message: string): string => message
 export const presentFrmError = (
   reason: unknown,
   fallback: string,
+  resourceName?: string,
 ): string => {
+  if (isSupportDataAccessError(reason)) {
+    return formatSupportDataAccessMessage(resourceName || inferSupportDataResourceName(fallback));
+  }
   const rawMessage = reason instanceof Error ? reason.message.trim() : "";
   if (!rawMessage || TECHNICAL_ERROR_PATTERN.test(rawMessage)) {
     return fallback;

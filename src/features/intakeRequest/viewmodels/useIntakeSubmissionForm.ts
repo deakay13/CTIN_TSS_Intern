@@ -1,5 +1,5 @@
 import * as React from "react";
-import type { TicketSource } from "@features/supportCore";
+import { toSupportDataAccessMessage, type TicketSource } from "@features/supportCore";
 import type { IQuickIntakePayload } from "../models/IIntakeRequest";
 import CatalogLookupRepository from "@features/supportCatalog/repositories/CatalogLookupRepository";
 import type { WebPartContext } from "@microsoft/sp-webpart-base";
@@ -373,7 +373,7 @@ export function useIntakeSubmissionForm({ isOpen, onClose, context, onCheckDupli
       await onSubmit(payload);
       onClose();
     } catch (err) {
-      setErrorMsg(err instanceof Error ? err.message : "Tạo yêu cầu thất bại.");
+      setErrorMsg(toSupportDataAccessMessage(err, "Tạo yêu cầu thất bại.", "Yêu cầu tiếp nhận"));
     } finally {
       setIsSubmitting(false);
     }

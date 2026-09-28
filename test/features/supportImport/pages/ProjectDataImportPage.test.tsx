@@ -188,7 +188,7 @@ describe("ProjectDataImportPage", () => {
     });
 
     const rootText = JSON.stringify(renderer.toJSON());
-    expect(rootText).toContain("Bạn không có quyền nhập dữ liệu danh mục dự án");
+    expect(rootText).toContain("Bạn không có quyền truy cập vào Nhập dữ liệu của hệ thống TSS.");
   });
 
   it("renders Progress modal when isCheckingModalOpen is true", () => {

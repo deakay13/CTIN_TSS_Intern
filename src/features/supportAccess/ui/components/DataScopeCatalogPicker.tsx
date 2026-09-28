@@ -16,6 +16,10 @@ import type {
   IDataScopeCatalogSearchProvider,
   KeyedDataScopeType,
 } from '../../services/IDataScopeCatalogSearchProvider';
+import {
+  isSupportDataAccessError,
+  toSupportDataAccessMessage,
+} from '@features/supportCore';
 
 export interface IDataScopeCatalogPickerProps {
   scopeType: KeyedDataScopeType;
@@ -86,7 +90,11 @@ export const DataScopeCatalogPicker: React.FC<IDataScopeCatalogPickerProps> = ({
         .map(toTag);
     } catch (error) {
       if (requestId === requestIdRef.current && !controller.signal.aborted) {
-        setErrorMessage('Không thể tải dữ liệu. Vui lòng thử lại.');
+        setErrorMessage(
+          isSupportDataAccessError(error)
+            ? toSupportDataAccessMessage(error, 'Không thể tải dữ liệu. Vui lòng thử lại.', 'Phạm vi dữ liệu')
+            : 'Không thể tải dữ liệu. Vui lòng thử lại.',
+        );
       }
       return [];
     }

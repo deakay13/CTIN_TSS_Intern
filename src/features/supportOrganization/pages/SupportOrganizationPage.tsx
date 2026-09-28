@@ -3,7 +3,13 @@ import * as React from "react";
 import { PageLayout } from "@core/ui/page/PageLayout";
 import { PageState } from "@core/ui/page/PageState";
 import { canPerformSupportAction, type ISupportAccess } from "@features/supportAccess";
-import { SUPPORT_LEVELS, SUPPORT_REGIONS, type SupportLevel, type SupportRegion } from "@features/supportCore";
+import {
+  formatSupportDataAccessMessage,
+  SUPPORT_LEVELS,
+  SUPPORT_REGIONS,
+  type SupportLevel,
+  type SupportRegion,
+} from "@features/supportCore";
 
 import {
   SUPPORT_ORGANIZATION_ROLES,
@@ -74,7 +80,7 @@ export const SupportOrganizationPage: React.FC<ISupportOrganizationPageProps> = 
       actions={canManage ? <button type="button" aria-label="Đồng bộ nhân sự TTTK" disabled={vm.isSynchronizing} onClick={() => { void vm.synchronize(); }}>{vm.isSynchronizing ? "Đang đồng bộ..." : "Đồng bộ HRM"}</button> : undefined}
     >
       {vm.error && <PageState kind="error" message={vm.error} />}
-      {!canManage && <PageState kind="error" message="Bạn không có quyền phân bổ hoặc tổ chức HTKT." />}
+      {!canManage && <PageState kind="error" message={formatSupportDataAccessMessage("Tổ chức HTKT")} />}
       {vm.isLoading ? <PageState kind="loading" message="Đang tải tổ chức HTKT." /> : (
         <>
           <section aria-labelledby="hrm-directory-title">

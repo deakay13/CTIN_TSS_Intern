@@ -7,7 +7,7 @@ describe("toTicketSerialLookupMessage", () => {
     [new Error("Multiple active devices use serial number 'SN-1'."), "nhiều thiết bị đang hoạt động"],
     [new Error("SharePoint catalog row is missing Project.CustomerId Id."), "chưa có Khách hàng hợp lệ"],
     [new Error("Failed to fetch"), "Không thể kết nối SharePoint"],
-    [new Error("Mã lỗi 403. Forbidden"), "không có quyền đọc"],
+    [new Error("Mã lỗi 403. Forbidden"), "Bạn không có quyền truy cập vào Thiết bị"],
   ])("returns a specific Vietnamese message for %s", (error, expected) => {
     expect(toTicketSerialLookupMessage(error)).toContain(expected);
   });
@@ -23,6 +23,12 @@ const commandError = (code: string, ticketContext?: Record<string, unknown>): Er
   Object.assign(new Error("Raw SharePoint error must not be shown."), { code, ticketContext });
 
 describe("toTicketUserMessage", () => {
+  it("maps unauthorized SharePoint errors to the access message", () => {
+    expect(toTicketUserMessage(new Error("Mã lỗi 403. System.UnauthorizedAccessException"))).toBe(
+      "Bạn không có quyền truy cập vào Phiếu hỗ trợ kỹ thuật của hệ thống TSS.",
+    );
+  });
+
   it("maps Project expiry by code and formats an ISO date as a calendar date", () => {
     expect(toTicketUserMessage(commandError("ProjectServiceExpired", {
       scope: "Project",

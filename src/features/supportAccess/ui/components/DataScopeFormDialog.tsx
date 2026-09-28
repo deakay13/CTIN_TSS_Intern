@@ -20,6 +20,10 @@ import type {
   KeyedDataScopeType,
 } from '../../services/IDataScopeCatalogSearchProvider';
 import { DataScopeCatalogPicker } from './DataScopeCatalogPicker';
+import {
+  isSupportDataAccessError,
+  toSupportDataAccessMessage,
+} from '@features/supportCore';
 
 export interface IDataScopeFormDialogProps {
   isOpen: boolean;
@@ -146,8 +150,16 @@ export const DataScopeFormDialog: React.FC<IDataScopeFormDialogProps> = ({
             setErrorMsg(`${resolution.unavailableKeys.join(', ')} không còn khả dụng.`);
           }
         })
-        .catch(() => {
-          if (isCurrent) setErrorMsg('Không thể tải dữ liệu đã chọn. Vui lòng thử lại.');
+        .catch((error) => {
+          if (isCurrent) {
+            setErrorMsg(isSupportDataAccessError(error)
+              ? toSupportDataAccessMessage(
+                error,
+                'Không thể tải dữ liệu đã chọn. Vui lòng thử lại.',
+                'Phạm vi dữ liệu',
+              )
+              : 'Không thể tải dữ liệu đã chọn. Vui lòng thử lại.');
+          }
         });
     }
 

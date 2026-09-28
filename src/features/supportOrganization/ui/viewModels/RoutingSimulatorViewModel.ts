@@ -11,6 +11,10 @@ import type {
   ITeamScopeSpecializationOption,
 } from '../../domain/models/TeamScopeReference';
 import type { TeamScopeReferenceService } from '../../services/TeamScopeReferenceService';
+import {
+  isSupportDataAccessError,
+  toSupportDataAccessMessage,
+} from '@features/supportCore';
 
 const NO_MATCH_PROJECT_KEY = 'ADM_SIMULATOR_NO_MATCH';
 export const MANUAL_ROUTING_PRESET_KEY = 'preset-manual';
@@ -181,8 +185,10 @@ export class RoutingSimulatorViewModel {
         .filter((preset): preset is IRoutingSimulationPreset => preset !== null);
 
       this.presets = [...this.presets, ...scopePresets];
-    } catch (_error) {
-      this.presetErrorMessage = 'Không thể tải mẫu kiểm tra từ phạm vi nhận Ticket.';
+    } catch (error) {
+      this.presetErrorMessage = isSupportDataAccessError(error)
+        ? toSupportDataAccessMessage(error, 'Không thể tải mẫu kiểm tra từ phạm vi nhận Ticket.', 'Mô phỏng định tuyến')
+        : 'Không thể tải mẫu kiểm tra từ phạm vi nhận Ticket.';
     } finally {
       this.isPresetLoading = false;
     }
@@ -210,12 +216,14 @@ export class RoutingSimulatorViewModel {
       this.specializationTaxonomy = taxonomy.specializations;
       this.specializationOptions = taxonomy.specializations;
       this.technologyOptions = taxonomy.technologies;
-    } catch (_error) {
+    } catch (error) {
       this.specializationOptions = [];
       this.domainOptions = [];
       this.specializationTaxonomy = [];
       this.technologyOptions = [];
-      this.referenceErrorMessage = 'Không thể tải danh mục Lĩnh vực/Chuyên môn/Công nghệ đang hoạt động.';
+      this.referenceErrorMessage = isSupportDataAccessError(error)
+        ? toSupportDataAccessMessage(error, 'Không thể tải danh mục Lĩnh vực/Chuyên môn/Công nghệ đang hoạt động.', 'Danh mục chuyên môn')
+        : 'Không thể tải danh mục Lĩnh vực/Chuyên môn/Công nghệ đang hoạt động.';
     } finally {
       this.isReferenceLoading = false;
     }
@@ -284,7 +292,7 @@ export class RoutingSimulatorViewModel {
 
       return this.result;
     } catch (err) {
-      this.errorMessage = err instanceof Error ? err.message : String(err);
+      this.errorMessage = toSupportDataAccessMessage(err, 'Không thể mô phỏng định tuyến.', 'Mô phỏng định tuyến');
       this.result = null;
       console.error(
         '[ROUTING_SIMULATOR_ERROR]',

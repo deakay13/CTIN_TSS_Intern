@@ -67,6 +67,15 @@ const getSlaTone = (
   return "success";
 };
 
+const getRegionTone = (region?: string | null): BadgeTone => {
+  const label = region ? formatRegionDisplay(region) : "";
+  if (label === "Miền Bắc") return "purple";
+  if (label === "Miền Trung") return "warning";
+  if (label === "Miền Nam") return "success";
+  if (label === "Toàn quốc") return "info";
+  return "neutral";
+};
+
 const Badge: React.FC<{ label: string; tone: BadgeTone; iconName: string }> = ({
   label,
   tone,
@@ -78,14 +87,28 @@ const Badge: React.FC<{ label: string; tone: BadgeTone; iconName: string }> = ({
   </span>
 );
 
+const RegionBadge: React.FC<{ region?: string | null }> = ({ region }) => {
+  const label = region ? formatRegionDisplay(region) || "—" : "—";
+
+  return <Badge label={label} tone={getRegionTone(region)} iconName="Globe" />;
+};
+
 const SlaBadge: React.FC<{ label: string; tone: BadgeTone }> = ({ label, tone }) => {
-  if (tone === "success") {
-    return <span className={styles.slaNormal}>{label}</span>;
-  }
-  if (tone === "neutral") {
-    return <span className={styles.slaNeutral}>{label}</span>;
-  }
-  return <Badge label={label} tone={tone} iconName={tone === "warning" ? "Warning" : "ErrorBadge"} />;
+  return (
+    <Badge
+      label={label}
+      tone={tone}
+      iconName={
+        tone === "success"
+          ? "CheckMark"
+          : tone === "warning"
+            ? "Warning"
+            : tone === "neutral"
+              ? "Info"
+              : "ErrorBadge"
+      }
+    />
+  );
 };
 
 const getSlaLabel = (
@@ -515,11 +538,7 @@ export const TicketQueue: React.FC<ITicketQueueProps> = ({
         title: "Khu vực",
         width: "120px",
         sortAccessor: (ticket) => ticket.region || "",
-        render: (ticket) => (
-          <span className={styles.scopeText}>
-            {ticket.region ? formatRegionDisplay(ticket.region) : "—"}
-          </span>
-        ),
+        render: (ticket) => <RegionBadge region={ticket.region} />,
       },
       {
         id: "assignee",
@@ -651,7 +670,7 @@ export const TicketQueue: React.FC<ITicketQueueProps> = ({
           const presentation = getTicketStatusPresentation(ticket.status);
           const scopeCustomer = ticket.customerSnapshot?.name || (ticket.customerId ? `KH #${ticket.customerId}` : "");
           const scopeProject = ticket.projectSnapshot?.name || ticket.projectSnapshot?.code || "";
-          const hasScope = Boolean(scopeCustomer || scopeProject);
+          const hasScope = Boolean(scopeCustomer || scopeProject || ticket.region);
 
           return (
             <article
@@ -702,7 +721,7 @@ export const TicketQueue: React.FC<ITicketQueueProps> = ({
                   {scopeCustomer && scopeProject && <span className={styles.scopeDivider}> • </span>}
                   {scopeProject && <span className={styles.scopeProject}>{scopeProject}</span>}
                   {ticket.region && <span className={styles.scopeDivider}> • </span>}
-                  {ticket.region && <span className={styles.scopeProject}>{formatRegionDisplay(ticket.region)}</span>}
+                  {ticket.region && <RegionBadge region={ticket.region} />}
                 </div>
               )}
               <div className={styles.cardMeta}>

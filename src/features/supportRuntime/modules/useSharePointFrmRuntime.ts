@@ -3,6 +3,7 @@ import type { WebPartContext } from "@microsoft/sp-webpart-base";
 
 import type { ICurrentUser } from "@core/models";
 import { ENV_TSS_FRM_AUTH_MODE } from "@config/EnvConfig";
+import { formatSupportDataAccessMessage } from "@features/supportCore";
 import {
   EmailTemplateService,
   FieldDefinitionService,
@@ -106,7 +107,7 @@ export const useSharePointFrmRuntime = (
         if (!active) return;
         setState({
           status: "error",
-          error: "Không thể xác minh quyền truy cập FRM từ SharePoint.",
+          error: formatSupportDataAccessMessage("Biểu mẫu"),
         });
       });
     return () => {

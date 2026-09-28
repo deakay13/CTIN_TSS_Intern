@@ -1,4 +1,5 @@
 import * as React from "react";
+import { toSupportDataAccessMessage } from "@features/supportCore";
 import { Icon } from "@fluentui/react";
 import ActionButton from "@core/ui/buttons/ActionButton";
 import DropdownField from "@core/ui/fields/DropdownField";
@@ -103,7 +104,7 @@ export const IntakeRejectModal: React.FC<IIntakeRejectModalProps> = ({
       });
       onClose();
     } catch (err) {
-      setErrorMsg(err instanceof Error ? err.message : "Xử lý từ chối / trùng lặp thất bại.");
+      setErrorMsg(toSupportDataAccessMessage(err, "Xử lý từ chối / trùng lặp thất bại.", "Yêu cầu tiếp nhận"));
     } finally {
       setIsSubmitting(false);
     }

@@ -1,6 +1,7 @@
 import * as React from 'react';
 import { AccessDenied } from '@core/ui/AccessDenied';
 import { PageState } from '@core/ui/page/PageState';
+import { formatSupportDataAccessMessage, toSupportDataAccessMessage } from '@features/supportCore';
 import {
   IntakeAccessService,
   createDeniedIntakeAccessSnapshot,
@@ -46,7 +47,7 @@ export const IntakeAccessProvider: React.FC<IIntakeAccessProviderProps> = ({
       setAccess(await service.resolve(userEmail, isSiteAdminFallback));
     } catch (caughtError) {
       setAccess(deniedAccess);
-      const message = caughtError instanceof Error ? caughtError.message : 'Không thể tải quyền Intake.';
+      const message = toSupportDataAccessMessage(caughtError, 'Không thể tải quyền Intake.', 'Yêu cầu tiếp nhận');
       console.error('[INTAKE_ACCESS_LOAD_FAILED]', JSON.stringify({
         timestamp: new Date().toISOString(),
         userEmail: userEmail.trim().toLowerCase(),
@@ -91,7 +92,7 @@ export const IntakeRouteGuard: React.FC<{ children: React.ReactNode }> = ({ chil
     return (
       <AccessDenied
         resourceCode="INTAKE"
-        message="Bạn không có quyền truy cập chức năng này."
+        message={formatSupportDataAccessMessage("Yêu cầu tiếp nhận")}
       />
     );
   }

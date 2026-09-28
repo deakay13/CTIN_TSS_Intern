@@ -25,6 +25,7 @@ import { TeamScopeTaxonomyPolicy } from '../../domain/policies/TeamScopeTaxonomy
 import { useTeamScopeReferenceData } from '../hooks/useTeamScopeReferenceData';
 import { TeamScopeTaxonomyFields } from './TeamScopeTaxonomyFields';
 import type { TeamScopeReferenceService } from '../../services/TeamScopeReferenceService';
+import { toSupportDataAccessMessage } from '@features/supportCore';
 
 export interface ITeamScopeFormDialogProps {
   isOpen: boolean;
@@ -464,7 +465,7 @@ export const TeamScopeFormDialog: React.FC<ITeamScopeFormDialogProps> = ({
       });
     } catch (err) {
       if (openGenerationRef.current !== savingGeneration) return;
-      const msg = err instanceof Error ? err.message : String(err);
+      const msg = toSupportDataAccessMessage(err, 'Không thể lưu phạm vi nhóm hỗ trợ.', 'Nhóm và năng lực');
       setSaveError(msg);
       toast.error(msg, { title: 'Lỗi' });
     } finally {

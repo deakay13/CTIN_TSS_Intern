@@ -1,6 +1,10 @@
 import * as React from "react";
 import { Callout, DirectionalHint, Icon } from "@fluentui/react";
 import { useDebounce } from "@core/hooks";
+import {
+  isSupportDataAccessError,
+  toSupportDataAccessMessage,
+} from "@features/supportCore";
 
 export interface IAdmProjectPickerItem {
   readonly id: number;
@@ -118,11 +122,13 @@ export const AdmProjectPicker: React.FC<IAdmProjectPickerProps> = ({
       if (requestVersion !== requestVersionRef.current) return;
       setOptions(page.items.slice());
       setNextLink(page.nextLink);
-    } catch {
+    } catch (error) {
       if (requestVersion !== requestVersionRef.current) return;
       setOptions([]);
       setNextLink(undefined);
-      setLoadError("Không thể tải danh sách dự án. Vui lòng thử lại.");
+      setLoadError(isSupportDataAccessError(error)
+        ? toSupportDataAccessMessage(error, "Không thể tải danh sách dự án. Vui lòng thử lại.", "Dự án")
+        : "Không thể tải danh sách dự án. Vui lòng thử lại.");
     } finally {
       if (requestVersion === requestVersionRef.current) setIsLoading(false);
     }
@@ -143,9 +149,11 @@ export const AdmProjectPicker: React.FC<IAdmProjectPickerProps> = ({
       if (requestVersion !== requestVersionRef.current) return;
       setOptions((current) => mergeOptions(current, page.items));
       setNextLink(page.nextLink);
-    } catch {
+    } catch (error) {
       if (requestVersion === requestVersionRef.current) {
-        setLoadError("Không thể tải thêm dự án. Vui lòng thử lại.");
+        setLoadError(isSupportDataAccessError(error)
+          ? toSupportDataAccessMessage(error, "Không thể tải thêm dự án. Vui lòng thử lại.", "Dự án")
+          : "Không thể tải thêm dự án. Vui lòng thử lại.");
       }
     } finally {
       isLoadingMoreRef.current = false;

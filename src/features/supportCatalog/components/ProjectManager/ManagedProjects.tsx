@@ -25,7 +25,12 @@ import { ProjectFormModal } from "./ProjectFormModal";
 import { ProjectDetailPanel } from "./ProjectDetailPanel";
 import { ProjectMetricCards } from "./ProjectMetricCards";
 import { parseDateFilter, formatDateDisplay } from "../../helpers/utils";
-import { SUPPORT_REGIONS, formatRegionDisplay } from "@features/supportCore";
+import {
+  SUPPORT_REGIONS,
+  formatRegionDisplay,
+  isSupportDataAccessError,
+  toSupportDataAccessMessage,
+} from "@features/supportCore";
 import { useRegisterMobileActions } from "@features/layout/dynamicActions";
 import type { IMobileActionItem } from "@features/layout/dynamicActions";
 import type { IProjectNavigationProps } from "./types";
@@ -88,6 +93,7 @@ export const ManagedProjects: React.FC<
   const vm = useCatalogCursorPagedEditorVM(
     editor,
     "Không thể tải danh sách Dự án.",
+    "Dự án",
   );
 
   const loadCategories = React.useCallback(async (): Promise<boolean> => {
@@ -96,8 +102,14 @@ export const ManagedProjects: React.FC<
     try {
       setDynamicCategories((await catalog.listCategories()) || []);
       return true;
-    } catch {
-      setCategoriesError("Không thể tải danh sách Khách hàng để tạo Dự án.");
+    } catch (error) {
+      setCategoriesError(isSupportDataAccessError(error)
+        ? toSupportDataAccessMessage(
+          error,
+          "Không thể tải danh sách Khách hàng để tạo Dự án.",
+          "Khách hàng",
+        )
+        : "Không thể tải danh sách Khách hàng để tạo Dự án.");
       return false;
     } finally {
       setIsCategoriesLoading(false);
@@ -113,8 +125,14 @@ export const ManagedProjects: React.FC<
     setSlaOptionsError(undefined);
     try {
       setDynamicSlaOptions(await catalog.getSlaOptions());
-    } catch {
-      setSlaOptionsError("Không thể tải danh sách SLA mặc định. Vui lòng thử lại.");
+    } catch (error) {
+      setSlaOptionsError(isSupportDataAccessError(error)
+        ? toSupportDataAccessMessage(
+          error,
+          "Không thể tải danh sách SLA mặc định. Vui lòng thử lại.",
+          "Chính sách SLA",
+        )
+        : "Không thể tải danh sách SLA mặc định. Vui lòng thử lại.");
     } finally {
       setIsSlaOptionsLoading(false);
     }

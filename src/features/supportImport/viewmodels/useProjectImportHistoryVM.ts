@@ -1,4 +1,5 @@
 import * as React from "react";
+import { toSupportDataAccessMessage } from "@features/supportCore";
 import type { IProjectImportHistoryEntry, IProjectImportHistoryService } from "../models/IProjectImportHistory";
 
 export function useProjectImportHistoryVM(service: IProjectImportHistoryService) {
@@ -31,7 +32,9 @@ export function useProjectImportHistoryVM(service: IProjectImportHistoryService)
       setEntries(merged);
       setNextLink(page.nextLink);
     } catch (failure) {
-      if (mounted.current && request === listRequest.current) setError(failure instanceof Error ? failure.message : String(failure));
+      if (mounted.current && request === listRequest.current) {
+        setError(toSupportDataAccessMessage(failure, "Không thể tải lịch sử nhập dữ liệu.", "Nhập dữ liệu"));
+      }
     } finally {
       if (mounted.current && request === listRequest.current) { listBusy.current = false; setLoading(false); }
     }

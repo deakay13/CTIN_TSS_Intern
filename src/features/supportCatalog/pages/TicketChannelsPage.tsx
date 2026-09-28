@@ -33,6 +33,36 @@ export interface ITicketChannelsPageProps {
 
 const statusText = (active: boolean): string => active ? "Đang áp dụng" : "Ngừng áp dụng";
 
+const ChannelStatusBadge: React.FC<{ isActive: boolean }> = ({ isActive }) => {
+  const color = isActive ? "#107c41" : "#a80000";
+  const backgroundColor = isActive ? "#dff6dd" : "#fde7e9";
+  const borderColor = isActive ? "#b7dfb5" : "#efb6bb";
+
+  return (
+    <span
+      role="status"
+      aria-label={statusText(isActive)}
+      style={{
+        display: "inline-flex",
+        alignItems: "center",
+        gap: "5px",
+        padding: "3px 8px",
+        borderRadius: "999px",
+        border: `1px solid ${borderColor}`,
+        backgroundColor,
+        color,
+        fontSize: "12px",
+        fontWeight: 600,
+        lineHeight: 1.25,
+        whiteSpace: "nowrap",
+      }}
+    >
+      <span aria-hidden="true" style={{ width: 6, height: 6, borderRadius: "50%", backgroundColor: color }} />
+      {statusText(isActive)}
+    </span>
+  );
+};
+
 const STATUS_OPTIONS = [
   { value: "all", label: "Tất cả trạng thái" },
   { value: "active", label: "Đang áp dụng" },
@@ -104,7 +134,7 @@ export const TicketChannelsPage: React.FC<ITicketChannelsPageProps> = ({ reposit
       { id: "label", title: "Tên hiển thị", width: "220px", sortAccessor: (item) => item.label, render: (item) => item.label },
       { id: "system", title: "Loại", width: "110px", align: "center", render: (item) => item.isSystem ? "Hệ thống" : "Nghiệp vụ" },
       { id: "order", title: "Thứ tự", width: "90px", align: "center", sortAccessor: (item) => item.sortOrder, render: (item) => item.sortOrder },
-      { id: "status", title: "Trạng thái", width: "140px", align: "center", sortAccessor: (item) => statusText(item.isActive), render: (item) => statusText(item.isActive) },
+      { id: "status", title: "Trạng thái", width: "140px", align: "center", sortAccessor: (item) => statusText(item.isActive), render: (item) => <ChannelStatusBadge isActive={item.isActive} /> },
     ];
     if (vm.canManage) {
       result.push({
@@ -121,7 +151,7 @@ export const TicketChannelsPage: React.FC<ITicketChannelsPageProps> = ({ reposit
     key: String(item.id),
     title: item.label,
     subtitle: item.code,
-    status: statusText(item.isActive),
+    status: <ChannelStatusBadge isActive={item.isActive} />,
     fields: [
       { label: "Loại", value: item.isSystem ? "Hệ thống" : "Nghiệp vụ" },
       { label: "Thứ tự", value: item.sortOrder },

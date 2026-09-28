@@ -10,6 +10,7 @@ import { useNavigate } from "react-router-dom";
 import { useIsMobile } from "@core/hooks";
 import { useRegisterMobileActions } from "@features/layout/dynamicActions";
 import type { IMobileActionItem } from "@features/layout/dynamicActions";
+import { formatSupportDataAccessMessage, isSupportDataAccessError } from "@features/supportCore";
 
 import ReportBuildStatus from "../components/ReportBuildStatus";
 import ReportEmptyState from "../components/ReportEmptyState";
@@ -104,6 +105,7 @@ const formatGeneratedAt = (value: string): string => {
 
 const errorMessage = (error: string | undefined): string => {
   if (!error) return "Không thể cập nhật báo cáo. Vui lòng thử lại.";
+  if (isSupportDataAccessError(error)) return formatSupportDataAccessMessage("Tổng quan & Báo cáo");
   if (error === "REPORT_WORK_BUDGET_EXCEEDED") {
     return "Khối lượng dữ liệu vượt giới hạn an toàn. Vui lòng thử lại sau.";
   }

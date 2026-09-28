@@ -19,6 +19,7 @@ import {
   ITeamMemberEligibilityFilter,
 } from '../../domain/policies/TeamMemberEligibilityPolicy';
 import { TeamRoutingCoveragePolicy } from '../../domain/policies/TeamRoutingCoveragePolicy';
+import { toSupportDataAccessMessage } from '@features/supportCore';
 
 export interface ISupportTeamFormData {
   teamCode: string;
@@ -101,7 +102,7 @@ export class SupportTeamViewModel {
     try {
       const capabilityPromise = this.capabilityService
         ? this.capabilityService.getSnapshot().catch((error) => {
-          this.capabilityErrorMessage = error instanceof Error ? error.message : String(error);
+          this.capabilityErrorMessage = toSupportDataAccessMessage(error, 'Không thể tải ma trận năng lực.', 'Nhóm và năng lực');
           return undefined;
         })
         : Promise.resolve(undefined);
@@ -122,7 +123,7 @@ export class SupportTeamViewModel {
         await this.selectTeam(this.selectedTeamId);
       }
     } catch (error) {
-      this.errorMessage = error instanceof Error ? error.message : String(error);
+      this.errorMessage = toSupportDataAccessMessage(error, 'Không thể tải danh sách nhóm hỗ trợ.', 'Nhóm và năng lực');
     } finally {
       this.isLoading = false;
       this.isCapabilityLoading = false;
@@ -143,7 +144,7 @@ export class SupportTeamViewModel {
       return true;
     } catch (error) {
       this.capabilitySnapshot = undefined;
-      this.capabilityErrorMessage = error instanceof Error ? error.message : String(error);
+      this.capabilityErrorMessage = toSupportDataAccessMessage(error, 'Không thể tải ma trận năng lực.', 'Nhóm và năng lực');
       return false;
     } finally {
       this.isCapabilityLoading = false;
@@ -255,7 +256,7 @@ export class SupportTeamViewModel {
         this.errorMessage = 'Không tìm thấy nhóm hỗ trợ';
       }
     } catch (error) {
-      this.errorMessage = error instanceof Error ? error.message : String(error);
+      this.errorMessage = toSupportDataAccessMessage(error, 'Không thể tải nhóm hỗ trợ.', 'Nhóm và năng lực');
     }
   }
 
@@ -517,7 +518,7 @@ export class SupportTeamViewModel {
           2
         )
       );
-      this.errorMessage = error instanceof Error ? error.message : String(error);
+      this.errorMessage = toSupportDataAccessMessage(error, 'Không thể lưu nhóm hỗ trợ.', 'Nhóm và năng lực');
       return false;
     } finally {
       this.isSaving = false;
@@ -590,7 +591,7 @@ export class SupportTeamViewModel {
       await this.loadData();
       this.successMessage = 'Đã vô hiệu hóa nhóm hỗ trợ.';
     } catch (error) {
-      this.errorMessage = error instanceof Error ? error.message : String(error);
+      this.errorMessage = toSupportDataAccessMessage(error, 'Không thể cập nhật nhóm hỗ trợ.', 'Nhóm và năng lực');
     } finally {
       this.isSaving = false;
     }
@@ -651,7 +652,7 @@ export class SupportTeamViewModel {
     try {
       this.currentTeamScopes = await this.routingService.getTeamScopes(teamId);
     } catch (error) {
-      this.scopeErrorMessage = error instanceof Error ? error.message : String(error);
+      this.scopeErrorMessage = toSupportDataAccessMessage(error, 'Không thể tải phạm vi nhóm hỗ trợ.', 'Nhóm và năng lực');
     }
   }
 
@@ -680,7 +681,7 @@ export class SupportTeamViewModel {
       }
       return resultScope;
     } catch (error) {
-      const msg = error instanceof Error ? error.message : String(error);
+      const msg = toSupportDataAccessMessage(error, 'Không thể lưu phạm vi nhóm hỗ trợ.', 'Nhóm và năng lực');
       this.scopeErrorMessage = msg;
       throw error;
     }
@@ -705,7 +706,7 @@ export class SupportTeamViewModel {
       }
       return result;
     } catch (error) {
-      const msg = error instanceof Error ? error.message : String(error);
+      const msg = toSupportDataAccessMessage(error, 'Không thể xóa phạm vi nhóm hỗ trợ.', 'Nhóm và năng lực');
       this.scopeErrorMessage = msg;
       throw error;
     }

@@ -3,6 +3,10 @@ import { Callout, DirectionalHint, Icon } from "@fluentui/react";
 
 import { cx } from "@core/helper/cx";
 import { useDebounce } from "@core/hooks";
+import {
+  isSupportDataAccessError,
+  toSupportDataAccessMessage,
+} from "@features/supportCore";
 import styles from "@core/ui/styles/FormControls.module.scss";
 
 export interface IProjectDeviceOption {
@@ -69,11 +73,13 @@ export const ProjectDevicePicker: React.FC<IProjectDevicePickerProps> = ({
       if (requestVersion !== requestVersionRef.current) return;
       setOptions(page.options);
       setNextLink(page.nextLink);
-    } catch {
+    } catch (error) {
       if (requestVersion === requestVersionRef.current) {
         setOptions([]);
         setNextLink(undefined);
-        setError("Không thể tải danh sách thiết bị. Vui lòng thử lại.");
+        setError(isSupportDataAccessError(error)
+          ? toSupportDataAccessMessage(error, "Không thể tải danh sách thiết bị. Vui lòng thử lại.", "Thiết bị")
+          : "Không thể tải danh sách thiết bị. Vui lòng thử lại.");
       }
     } finally {
       if (requestVersion === requestVersionRef.current) setIsLoading(false);
@@ -108,9 +114,11 @@ export const ProjectDevicePicker: React.FC<IProjectDevicePickerProps> = ({
       if (requestVersion !== requestVersionRef.current) return;
       setOptions((current) => mergeOptions(current, page.options));
       setNextLink(page.nextLink);
-    } catch {
+    } catch (error) {
       if (requestVersion === requestVersionRef.current) {
-        setError("Không thể tải thêm thiết bị. Vui lòng thử lại.");
+        setError(isSupportDataAccessError(error)
+          ? toSupportDataAccessMessage(error, "Không thể tải thêm thiết bị. Vui lòng thử lại.", "Thiết bị")
+          : "Không thể tải thêm thiết bị. Vui lòng thử lại.");
       }
     } finally {
       if (requestVersion === requestVersionRef.current) setIsLoadingMore(false);

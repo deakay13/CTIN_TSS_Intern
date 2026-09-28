@@ -3,6 +3,10 @@ import { Callout, DirectionalHint, Icon } from "@fluentui/react";
 import styles from "@core/ui/styles/FormControls.module.scss";
 import { cx } from "@core/helper/cx";
 import { useDebounce } from "@core/hooks";
+import {
+  isSupportDataAccessError,
+  toSupportDataAccessMessage,
+} from "@features/supportCore";
 import { removeVietnameseTones } from "../useFeatureDropdown";
 import { DropdownMenuSearchInput } from "../DropdownMenuSearchInput";
 
@@ -101,9 +105,11 @@ export const ProjectDevicePicker: React.FC<IProjectDevicePickerProps> = ({
         setLoadedOptions(mapped);
         setNextLink(page.nextLink);
       })
-      .catch(() => {
+      .catch((error) => {
         if (requestId === searchRequestRef.current) {
-          setLoadError("Không thể tải danh sách thiết bị.");
+          setLoadError(isSupportDataAccessError(error)
+            ? toSupportDataAccessMessage(error, "Không thể tải danh sách thiết bị.", "Thiết bị")
+            : "Không thể tải danh sách thiết bị.");
         }
       })
       .finally(() => {
@@ -126,9 +132,11 @@ export const ProjectDevicePicker: React.FC<IProjectDevicePickerProps> = ({
         });
         setNextLink(page.nextLink);
       })
-      .catch(() => {
+      .catch((error) => {
         if (requestId === searchRequestRef.current) {
-          setLoadError("Không thể tải thêm thiết bị.");
+          setLoadError(isSupportDataAccessError(error)
+            ? toSupportDataAccessMessage(error, "Không thể tải thêm thiết bị.", "Thiết bị")
+            : "Không thể tải thêm thiết bị.");
         }
       })
       .finally(() => setIsLoadingMore(false));

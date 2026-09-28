@@ -18,6 +18,7 @@ import type { IProjectPo } from "../../models/IProjectPo";
 import ProjectPoList from "./ProjectPoList";
 import { ProjectDeviceSupportPeriodList } from "./ProjectDeviceSupportPeriodList";
 import type { IProjectDeviceSupportPeriod } from "../../models/IProjectPo";
+import { toSupportDataAccessMessage } from "@features/supportCore";
 
 const formatProjectNameForTable = (value?: string): string => {
   const normalized = (value || "").trim().toLocaleLowerCase("vi-VN");
@@ -165,7 +166,11 @@ export const ProjectDetailPanel: React.FC<IProjectDetailPanelProps> = ({
     if (!isOpen || !project || !loadSupportPeriods) return;
     setPeriodLoading(true);
     loadSupportPeriods(project.id).then(items => { if (active) setPeriods(items); })
-      .catch(error => { if (active) setPeriodError(error instanceof Error ? error.message : "Không thể tải khoảng hỗ trợ."); })
+      .catch(error => {
+        if (active) {
+          setPeriodError(toSupportDataAccessMessage(error, "Không thể tải khoảng hỗ trợ.", "Dự án"));
+        }
+      })
       .finally(() => { if (active) setPeriodLoading(false); });
     return () => { active = false; };
   }, [isOpen, project?.id, loadSupportPeriods, periodRetry]);
@@ -175,7 +180,7 @@ export const ProjectDetailPanel: React.FC<IProjectDetailPanelProps> = ({
     if (!project || !loadProjectPos) return;
     setIsLoadingPos(true); setPoError(undefined);
     try { setProjectPos(await loadProjectPos(project.id)); }
-    catch (error) { setPoError(error instanceof Error ? error.message : "Không thể tải PO của dự án."); }
+    catch (error) { setPoError(toSupportDataAccessMessage(error, "Không thể tải PO của dự án.", "Dự án")); }
     finally { setIsLoadingPos(false); }
   }, [project?.id, loadProjectPos]);
   

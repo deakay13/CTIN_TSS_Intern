@@ -386,6 +386,14 @@ describe("mapSharePointTicket", () => {
     expect(serializeTicketUpdate({ subject: "Updated" })).not.toHaveProperty("TechnologyKey");
   });
 
+  it("updates SharePoint title aliases and description together", () => {
+    expect(serializeTicketUpdate({ subject: "Updated subject", description: "Updated description" })).toMatchObject({
+      Title: "Updated subject",
+      Subject: "Updated subject",
+      Description: "Updated description",
+    });
+  });
+
   it("persists Pending approval state together with PendingApproval status", () => {
     expect(serializeTicketUpdate({ status: "PendingApproval" })).toMatchObject({
       Status: "PendingApproval",

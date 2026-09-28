@@ -5,6 +5,10 @@ import type { PlatformRouteKey } from "@core/config/tssRoutes/modules/platformRo
 import type { ICurrentUser } from "@core/models";
 import { AccessDenied } from "@core/ui/AccessDenied";
 import { PageState } from "@core/ui/page/PageState";
+import {
+  formatSupportDataAccessMessage,
+  isSupportDataAccessError,
+} from "@features/supportCore";
 import { IntakeRoutePage } from "@features/intakeRequest";
 import {
   IntakeEmailExclusionService,
@@ -45,8 +49,12 @@ export const ReportDashboardRoute: React.FC<IReportDashboardRouteProps> = ({ con
       .then((resolved) => {
         if (active) setAccess(resolved);
       })
-      .catch(() => {
-        if (active) setError("REPORT_PERMISSION_UNAVAILABLE");
+      .catch((caught) => {
+        if (active) {
+          setError(isSupportDataAccessError(caught)
+            ? formatSupportDataAccessMessage("Tổng quan & Báo cáo")
+            : "REPORT_PERMISSION_UNAVAILABLE");
+        }
       });
     return () => { active = false; };
   }, [resolver, userEmail]);
@@ -65,7 +73,7 @@ export const ReportDashboardRoute: React.FC<IReportDashboardRouteProps> = ({ con
     return (
       <AccessDenied
         resourceCode="REP"
-        message="Bạn không có quyền truy cập chức năng Báo cáo."
+        message={formatSupportDataAccessMessage("Tổng quan & Báo cáo")}
       />
     );
   }

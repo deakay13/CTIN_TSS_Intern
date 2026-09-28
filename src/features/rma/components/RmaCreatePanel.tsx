@@ -5,6 +5,7 @@ import { InlineAlert } from "@core/ui/InlineAlert";
 import { SidePanel } from "@core/ui/SidePanel";
 import { Spinner } from "@core/ui/Spinner";
 import SearchBox from "@core/ui/SearchBox/SearchBox";
+import { formatSupportDataAccessMessage } from "@features/supportCore";
 
 import type { IRmaActor } from "../domain/RmaCommands";
 import type { RmaOutcome } from "../domain/RmaTypes";
@@ -54,7 +55,7 @@ const backfillRank = (status: IRmaBackfillCommand["targetStatus"]): number => ({
 })[status];
 
 const disabledMessages: Readonly<Record<string, string>> = {
-  RMA_PERMISSION_DENIED: "Bạn không có quyền tạo RMA.",
+  RMA_PERMISSION_DENIED: formatSupportDataAccessMessage("RMA"),
   RMA_TICKET_TYPE_NOT_SUPPORTED: "Phiếu này không hỗ trợ tạo RMA. Chỉ phiếu loại Sự cố (Incident) mới được tạo RMA.",
   RMA_TICKET_TERMINAL: "Ticket đã kết thúc nên không thể tạo RMA.",
   RMA_TICKET_NOT_IN_PROGRESS: "Ticket chưa bắt đầu xử lý nên chưa thể tạo RMA.",

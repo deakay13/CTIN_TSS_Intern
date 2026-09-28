@@ -1,5 +1,6 @@
 import * as React from "react";
 import { useIsMobile } from "@core/hooks";
+import { toSupportDataAccessMessage } from "@features/supportCore";
 
 export interface ICatalogCursorPage<TRecord> {
   readonly items: readonly TRecord[];
@@ -37,6 +38,7 @@ const normalizePageSize = (pageSize: number): number =>
 export const useCatalogCursorPagedEditorVM = <TRecord extends { id: number }, TDraft>(
   editor: ICatalogCursorPagedEditor<TRecord, TDraft>,
   fallbackErrorMessage: string,
+  resourceName?: string,
   initialPageSize = 10,
 ): ICatalogCursorPagedEditorVM<TRecord, TDraft> => {
   const isMobile = useIsMobile(768);
@@ -68,12 +70,12 @@ export const useCatalogCursorPagedEditorVM = <TRecord extends { id: number }, TD
       setPreviousPageLinks([]);
     } catch (loadError) {
       if (requestId.current === activeRequestId) {
-        setError(loadError instanceof Error ? loadError.message : fallbackErrorMessage);
+        setError(toSupportDataAccessMessage(loadError, fallbackErrorMessage, resourceName));
       }
     } finally {
       if (requestId.current === activeRequestId) setIsLoading(false);
     }
-  }, [editor, fallbackErrorMessage]);
+  }, [editor, fallbackErrorMessage, resourceName]);
 
   const loadCursorPage = React.useCallback(async (
     cursor: string | undefined,
@@ -99,12 +101,12 @@ export const useCatalogCursorPagedEditorVM = <TRecord extends { id: number }, TD
       setPreviousPageLinks(pageHistory);
     } catch (loadError) {
       if (requestId.current === activeRequestId) {
-        setError(loadError instanceof Error ? loadError.message : fallbackErrorMessage);
+        setError(toSupportDataAccessMessage(loadError, fallbackErrorMessage, resourceName));
       }
     } finally {
       if (requestId.current === activeRequestId) setIsLoading(false);
     }
-  }, [editor, fallbackErrorMessage, loadAll]);
+  }, [editor, fallbackErrorMessage, loadAll, resourceName]);
 
   const loadFirstPage = React.useCallback(async (): Promise<void> => {
     await loadCursorPage(undefined, 1, [], pageSize);
@@ -175,13 +177,13 @@ export const useCatalogCursorPagedEditorVM = <TRecord extends { id: number }, TD
       }
       return saved;
     } catch (saveError) {
-      const message = saveError instanceof Error ? saveError.message : fallbackErrorMessage;
+      const message = toSupportDataAccessMessage(saveError, fallbackErrorMessage, resourceName);
       setError(message);
       throw new Error(message);
     } finally {
       setIsSaving(false);
     }
-  }, [editor, fallbackErrorMessage, loadFirstPage]);
+  }, [editor, fallbackErrorMessage, loadFirstPage, resourceName]);
 
   return {
     records,

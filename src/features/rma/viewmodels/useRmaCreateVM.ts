@@ -1,4 +1,5 @@
 import * as React from "react";
+import { formatSupportDataAccessMessage, isSupportDataAccessError } from "@features/supportCore";
 
 import type { IRmaActor } from "../domain/RmaCommands";
 import {
@@ -620,6 +621,7 @@ export const useRmaCreateVM = (options: IRmaCreateVMOptions) => {
 };
 
 const toMessage = (caught: unknown): string => {
+  if (isSupportDataAccessError(caught)) return formatSupportDataAccessMessage("RMA");
   if (caught instanceof RmaDomainError) return errorMessages[caught.code] || caught.message;
   return caught instanceof Error ? caught.message : "Không thể xử lý RMA.";
 };

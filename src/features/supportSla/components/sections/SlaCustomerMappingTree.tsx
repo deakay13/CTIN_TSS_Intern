@@ -301,13 +301,20 @@ export const SlaCustomerMappingTree: React.FC<ISlaCustomerMappingTreeProps> = ({
                             {getEffectiveTo(mapping) || "Không giới hạn"}
                           </td>
                         )}
-                        <td className={styles.treeCell}>
-                          <div className={styles.cellStack}>
+                        <td className={styles.treeCell} style={{ textAlign: "center" }}>
+                          <div className={styles.cellStack} style={{ justifyItems: "center", textAlign: "center" }}>
                             <span
                               aria-label={title}
                               className={styles.statusBadge}
                               data-status={status}
                               title={title}
+                              style={{
+                                width: "fit-content",
+                                justifySelf: "center",
+                                minHeight: "20px",
+                                padding: "1px 8px",
+                                fontSize: "10px",
+                              }}
                             >
                               {LINK_STATUS_LABELS[status]}
                             </span>

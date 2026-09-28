@@ -3,6 +3,7 @@ import * as React from "react";
 import { AccessDenied } from "@core/ui/AccessDenied";
 import { PageState } from "@core/ui/page/PageState";
 import { useAdmAccess } from "@features/supportAccess/ui";
+import { formatSupportDataAccessMessage } from "@features/supportCore";
 
 export interface IAdmRouteGuardProps {
   readonly children: React.ReactNode;
@@ -29,7 +30,7 @@ export const AdmRouteGuard: React.FC<IAdmRouteGuardProps> = ({ children }) => {
     return (
       <AccessDenied
         resourceCode="ADM"
-        message="Bạn không có quyền truy cập chức năng Quản trị hệ thống."
+        message={formatSupportDataAccessMessage("Quản trị hệ thống")}
       />
     );
   }

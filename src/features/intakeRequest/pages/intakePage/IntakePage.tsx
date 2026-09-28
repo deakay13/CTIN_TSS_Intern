@@ -1,4 +1,5 @@
 import * as React from "react";
+import { toSupportDataAccessMessage } from "@features/supportCore";
 import { useNavigate } from "react-router-dom";
 
 import type { WebPartContext } from "@microsoft/sp-webpart-base";
@@ -98,7 +99,7 @@ export const IntakePage: React.FC<IIntakePageProps> = ({
       await vm.updateIntake(payload);
       toast.success("Cập nhật thông tin Yêu cầu tiếp nhận thành công!", { title: "Thành công" });
     } catch (err) {
-      const msg = err instanceof Error ? err.message : "Không thể cập nhật Yêu cầu tiếp nhận.";
+      const msg = toSupportDataAccessMessage(err, "Không thể cập nhật Yêu cầu tiếp nhận.", "Yêu cầu tiếp nhận");
       toast.error(msg, { title: "Lỗi cập nhật" });
       throw err;
     }
@@ -109,7 +110,7 @@ export const IntakePage: React.FC<IIntakePageProps> = ({
       await vm.submitQuickIntake(payload);
       toast.success("Đã tiếp nhận và tự động xác nhận Yêu cầu thành công!", { title: "Thành công" });
     } catch (err) {
-      const msg = err instanceof Error ? err.message : "Không thể tạo Tiếp nhận mới.";
+      const msg = toSupportDataAccessMessage(err, "Không thể tạo Tiếp nhận mới.", "Yêu cầu tiếp nhận");
       toast.error(msg, { title: "Lỗi tiếp nhận" });
       throw err;
     }
@@ -127,7 +128,7 @@ export const IntakePage: React.FC<IIntakePageProps> = ({
         { title: "Thành công" }
       );
     } catch (err) {
-      const msg = err instanceof Error ? err.message : "Không thể từ chối / xử lý Yêu cầu.";
+      const msg = toSupportDataAccessMessage(err, "Không thể từ chối / xử lý Yêu cầu.", "Yêu cầu tiếp nhận");
       toast.error(msg, { title: "Lỗi xử lý" });
       throw err;
     }
@@ -138,7 +139,7 @@ export const IntakePage: React.FC<IIntakePageProps> = ({
       await vm.retrySync(channelId);
       toast.success("Đã thực hiện đồng bộ lại kênh tiếp nhận!", { title: "Thành công" });
     } catch (err) {
-      const msg = err instanceof Error ? err.message : "Thử lại đồng bộ kênh thất bại.";
+      const msg = toSupportDataAccessMessage(err, "Thử lại đồng bộ kênh thất bại.", "Kênh tiếp nhận");
       toast.error(msg, { title: "Lỗi đồng bộ" });
     }
   };

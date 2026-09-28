@@ -24,6 +24,7 @@ import { MockAuditRepository } from '../../../../core/audit/repositories/mock/Mo
 import { SharePointAuditRepository } from '../../../../core/audit/repositories/sharepoint/SharePointAuditRepository';
 import { ConfirmDialog } from '@core/ui/fields';
 import type { TeamScopeReferenceService } from '../../services/TeamScopeReferenceService';
+import { toSupportDataAccessMessage } from '@features/supportCore';
 
 export interface ITeamScopeListPanelProps {
   context?: WebPartContext;
@@ -396,7 +397,7 @@ export const TeamScopeListPanel: React.FC<ITeamScopeListPanelProps> = ({
       setIsDialogOpen(false);
       setEditingScope(undefined);
     } catch (error) {
-      const msg = error instanceof Error ? error.message : String(error);
+      const msg = toSupportDataAccessMessage(error, 'Không thể lưu phạm vi nhóm hỗ trợ.', 'Nhóm và năng lực');
       setConflictWarning(msg);
       throw error;
     }
@@ -410,7 +411,7 @@ export const TeamScopeListPanel: React.FC<ITeamScopeListPanelProps> = ({
       await onDeleteScope(deletingScope.id);
       setDeletingScope(undefined);
     } catch (error) {
-      const msg = error instanceof Error ? error.message : String(error);
+      const msg = toSupportDataAccessMessage(error, 'Không thể xóa phạm vi nhóm hỗ trợ.', 'Nhóm và năng lực');
       setConflictWarning(msg);
     } finally {
       setIsDeleting(false);

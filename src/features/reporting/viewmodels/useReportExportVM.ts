@@ -6,6 +6,7 @@ import type {
   ReportExportResult,
 } from "../services/ReportExportService";
 import type ReportExportService from "../services/ReportExportService";
+import { formatSupportDataAccessMessage, isSupportDataAccessError } from "@features/supportCore";
 
 export type ReportExportVMState = "idle" | "counting" | "confirm" | "exporting" | "ready" | "print-ready" | "limit" | "error";
 
@@ -40,6 +41,7 @@ interface IReportExportSnapshot {
 const isAbortError = (error: unknown): boolean => error instanceof Error && error.name === "AbortError";
 
 const toSafeError = (error: unknown): string => {
+  if (isSupportDataAccessError(error)) return formatSupportDataAccessMessage("Tổng quan & Báo cáo");
   if (error instanceof Error && (error.message === "FORBIDDEN" || error.message === "REPORT_PERMISSION_DENIED")) return "Bạn không có quyền xuất báo cáo.";
   if (error instanceof Error && error.message === "REPORT_EXPORT_LIMIT_UNAVAILABLE") return "Xuất báo cáo tạm thời chưa được cấu hình.";
   if (error instanceof Error && /REPORT_EXPORT_(COUNT|LOAD|DATA)_/.test(error.message)) return "Dữ liệu báo cáo hiện không khả dụng. Vui lòng thử lại.";

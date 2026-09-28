@@ -11,6 +11,7 @@ import { useIsMobile } from "@core/hooks";
 import { useRegisterMobileActions } from "@features/layout/dynamicActions";
 import type { IMobileActionItem } from "@features/layout/dynamicActions";
 import { useAdmAccess } from "../../supportAccess/ui/AdmAccessContext";
+import { formatSupportDataAccessMessage } from "@features/supportCore";
 
 import { RoutingService } from "../services/RoutingService";
 import { MockTeamScopeRepository } from "../repositories/MockTeamScopeRepository";
@@ -531,7 +532,7 @@ export const AdmHubPage: React.FC<IAdmHubPageProps> = ({ runtime, context, intak
     return (
       <AccessDenied
         resourceCode="ADM"
-        message="Bạn không có quyền truy cập chức năng Quản trị hệ thống."
+        message={formatSupportDataAccessMessage("Quản trị hệ thống")}
       />
     );
   }

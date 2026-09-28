@@ -6,6 +6,7 @@ import type {
   IEmployeeCapabilitySnapshot,
 } from "../../domain/models/EmployeeCapability";
 import { EmployeeCapabilityService } from "../../services/EmployeeCapabilityService";
+import { toSupportDataAccessMessage } from "@features/supportCore";
 
 export type EmployeeCapabilityStatusFilter = "ALL" | "Active" | "Inactive";
 
@@ -175,6 +176,6 @@ export class EmployeeCapabilityViewModel {
   }
 
   private messageOf(error: unknown, fallback: string): string {
-    return error instanceof Error && error.message ? error.message : fallback;
+    return toSupportDataAccessMessage(error, fallback, "Nhóm và năng lực");
   }
 }

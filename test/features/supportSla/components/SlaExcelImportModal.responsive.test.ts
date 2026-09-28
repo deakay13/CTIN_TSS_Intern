@@ -27,7 +27,7 @@ describe("SLA Excel import modal delivery checkpoints", () => {
     expect(component).toContain("Đã có cảnh báo");
     expect(component).toContain('currentStep === 3');
     expect(component).toContain("Bắt đầu import");
-    expect(component).toContain("selectedRowNumbers");
+    expect(component).toContain("selectedRowKeys");
     expect(component).toContain("selectedWarningKeys");
   });
 

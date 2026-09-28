@@ -3,6 +3,7 @@ import type {
   IIntakeEmailExclusionRule,
   IntakeEmailExclusionMatchType,
 } from "../../domain/models/IntakeEmailExclusion";
+import { toSupportDataAccessMessage } from "@features/supportCore";
 import { IntakeEmailExclusionService } from "../../services/IntakeEmailExclusionService";
 
 export type IntakeEmailExclusionTypeFilter =
@@ -109,6 +110,6 @@ export class IntakeEmailExclusionViewModel {
   }
 
   private messageOf(error: unknown): string {
-    return error instanceof Error ? error.message : String(error);
+    return toSupportDataAccessMessage(error, "Không thể tải quy tắc loại trừ email.", "Quy tắc loại trừ email");
   }
 }

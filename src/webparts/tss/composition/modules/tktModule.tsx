@@ -5,6 +5,7 @@ import type { PlatformRouteKey } from "@core/config/tssRoutes/modules/platformRo
 import type { ICurrentUser } from "@core/models";
 import { AccessDenied } from "@core/ui/AccessDenied";
 import { PageState } from "@core/ui/page/PageState";
+import { formatSupportDataAccessMessage, toSupportDataAccessMessage } from "@features/supportCore";
 import type { TssRuntime } from "@features/supportRuntime/useTssRuntime";
 import type {
   ITicketCommandResult,
@@ -52,13 +53,22 @@ interface ITicketAccessGateProps {
 export const TicketAccessGate: React.FC<ITicketAccessGateProps> = ({ access, loading, error, action, children }) => {
   if (loading || !access) {
     if (loading) return <PageState kind="loading" message="Đang kiểm tra quyền truy cập phiếu yêu cầu..." />;
-    return <PageState kind="error" message={error || "Không thể xác định quyền truy cập phiếu yêu cầu."} />;
+    return (
+      <PageState
+        kind="error"
+        message={toSupportDataAccessMessage(
+          error,
+          "Không thể xác định quyền truy cập phiếu yêu cầu.",
+          "Phiếu hỗ trợ kỹ thuật",
+        )}
+      />
+    );
   }
   if (!access.canAction(action)) {
     return (
       <AccessDenied
         resourceCode="TKT"
-        message="Bạn không có quyền truy cập chức năng quản lý phiếu yêu cầu. Vui lòng liên hệ quản trị viên để được cấp quyền."
+        message={formatSupportDataAccessMessage("Phiếu hỗ trợ kỹ thuật")}
       />
     );
   }

@@ -4,6 +4,7 @@ import { useNavigate, useSearchParams } from "react-router-dom";
 import { AccessDenied } from "@core/ui/AccessDenied";
 import { PageLayout } from "@core/ui/page/PageLayout";
 import { PageState } from "@core/ui/page/PageState";
+import { formatSupportDataAccessMessage } from "@features/supportCore";
 import {
   RMA_PERMISSION_ACTION_CODES,
   RmaRoutePage,
@@ -58,7 +59,7 @@ export const RmaAssetsRoute: React.FC<IRmaAssetsRouteProps> = ({ runtime, assets
     );
   }
   if (!access?.can(RMA_PERMISSION_ACTION_CODES.read)) {
-    return <AccessDenied resourceCode="RMA" message="Bạn không có quyền xem hồ sơ RMA." />;
+    return <AccessDenied resourceCode="RMA" message={formatSupportDataAccessMessage("RMA")} />;
   }
 
   const rawRmaId = searchParams.get("rmaId");

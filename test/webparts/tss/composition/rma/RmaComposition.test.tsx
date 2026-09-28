@@ -63,7 +63,7 @@ describe("RMA assets query composition", () => {
       reload: jest.fn(),
     });
     const renderer = renderAt("/assets?section=rma");
-    expect(JSON.stringify(renderer.toJSON())).toContain("Bạn không có quyền xem hồ sơ RMA");
+    expect(JSON.stringify(renderer.toJSON())).toContain("Bạn không có quyền truy cập vào RMA của hệ thống TSS.");
   });
 
   test("renders unified page loading state while checking access", () => {

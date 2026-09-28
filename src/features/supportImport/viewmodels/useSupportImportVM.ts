@@ -1,4 +1,5 @@
 import * as React from "react";
+import { toSupportDataAccessMessage } from "@features/supportCore";
 
 import type { ISupportImportDataSource } from "../models/ISupportImportDataSource";
 import type { IImportPreview, IImportReconciliation } from "../models/IImportValidation";
@@ -28,7 +29,7 @@ export const useSupportImportVM = ({ dataSource }: IUseSupportImportVMOptions) =
     } catch (error) {
       setState((current) => ({
         ...current,
-        error: error instanceof Error ? error.message : "Không thể xử lý lô dữ liệu.",
+        error: toSupportDataAccessMessage(error, "Không thể xử lý lô dữ liệu.", "Nhập dữ liệu"),
       }));
     } finally {
       setState((current) => ({ ...current, isWorking: false }));

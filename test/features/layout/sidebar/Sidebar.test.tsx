@@ -1,10 +1,74 @@
 import * as React from "react";
-import { create } from "react-test-renderer";
+import { readFileSync } from "fs";
+import { join } from "path";
+import { act, create } from "react-test-renderer";
 import { MemoryRouter } from "react-router-dom";
 
 import { Sidebar } from "../../../../src/features/layout/sidebar/Sidebar";
 
 describe("Sidebar", () => {
+  const stylesheet = readFileSync(
+    join(process.cwd(), "src/features/layout/sidebar/Sidebar.module.scss"),
+    "utf8",
+  );
+
+  it("groups navigation destinations in the requested order", () => {
+    const renderer = create(
+      <MemoryRouter initialEntries={["/"]}>
+        <Sidebar />
+      </MemoryRouter>,
+    );
+
+    const renderedMenu = JSON.stringify(renderer.toJSON());
+    const operationsHeading = renderedMenu.indexOf("DANH MỤC & VẬN HÀNH");
+    const rmaPosition = renderedMenu.indexOf("RMA");
+    const catalogPosition = renderedMenu.indexOf("Danh mục hỗ trợ");
+    const slaPosition = renderedMenu.indexOf("Quản lý SLA");
+    const importPosition = renderedMenu.indexOf("Nhập dữ liệu");
+    const utilitiesHeading = renderedMenu.indexOf("THIẾT LẬP & TIỆN ÍCH");
+    const formPosition = renderedMenu.indexOf("Biểu mẫu");
+    const administrationPosition = renderedMenu.indexOf("Quản trị hệ thống");
+
+    expect(renderedMenu).not.toContain("NGHIỆP VỤ");
+    expect(operationsHeading).toBeGreaterThan(rmaPosition);
+    expect(catalogPosition).toBeGreaterThan(operationsHeading);
+    expect(slaPosition).toBeGreaterThan(catalogPosition);
+    expect(importPosition).toBeGreaterThan(slaPosition);
+    expect(utilitiesHeading).toBeGreaterThan(importPosition);
+    expect(formPosition).toBeGreaterThan(utilitiesHeading);
+    expect(administrationPosition).toBeGreaterThan(formPosition);
+  });
+
+  it("hides section headings when the sidebar is collapsed", () => {
+    const renderer = create(
+      <MemoryRouter initialEntries={["/"]}>
+        <Sidebar />
+      </MemoryRouter>,
+    );
+
+    act(() => {
+      renderer.root.findByProps({ "aria-label": "Thu gọn menu" }).props.onClick();
+    });
+
+    const renderedMenu = JSON.stringify(renderer.toJSON());
+    expect(renderedMenu).not.toContain("DANH MỤC & VẬN HÀNH");
+    expect(renderedMenu).not.toContain("THIẾT LẬP & TIỆN ÍCH");
+  });
+
+  it.each([
+    { width: 375, label: "mobile" },
+    { width: 900, label: "tablet" },
+    { width: 1280, label: "desktop" },
+  ])("keeps grouped navigation usable at $width px ($label)", ({ width }) => {
+    expect(stylesheet).toContain(".sidebarSectionTitle");
+    expect(stylesheet).toContain("@media (max-width: 768px)");
+    if (width <= 768) {
+      expect(stylesheet).toContain("width: min(300px, calc(100vw - 48px))");
+    } else {
+      expect(stylesheet).toMatch(/\.sidebar\.expanded\s*\{[\s\S]*?width:\s*300px/);
+    }
+  });
+
   it("shows Support Catalog items in the Customer-to-Device-to-Project order", () => {
     const renderer = create(
       <MemoryRouter initialEntries={["/support-categories"]}>

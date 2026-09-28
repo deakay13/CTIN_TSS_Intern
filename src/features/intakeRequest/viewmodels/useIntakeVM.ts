@@ -21,6 +21,7 @@ import { useIntakeModals } from "./useIntakeModals";
 
 
 import { useAutoMapIntakes } from "./useAutoMapIntakes";
+import { toSupportDataAccessMessage } from "@features/supportCore";
 
 export interface IUseIntakeVMOptions {
   context?: WebPartContext;
@@ -106,7 +107,7 @@ export function useIntakeVM(options?: IUseIntakeVMOptions) {
       await service.markIntakeAsReplied(id);
       void list.loadData();
     } catch (err) {
-      list.setError(err instanceof Error ? err.message : "Lỗi đánh dấu phản hồi.");
+      list.setError(toSupportDataAccessMessage(err, "Lỗi đánh dấu phản hồi.", "Yêu cầu tiếp nhận"));
     }
   };
 
