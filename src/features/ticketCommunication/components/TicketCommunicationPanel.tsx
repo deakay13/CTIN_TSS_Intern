@@ -11,6 +11,7 @@ import {
 } from "@fluentui/react";
 
 import type { ITicketCommunicationUiRuntime } from "../contracts/TicketCommunicationUiRuntime";
+import { formatSupportDataAccessMessage } from "@features/supportCore";
 import { useTicketCommunicationVM } from "../viewmodels/useTicketCommunicationVM";
 import { CommunicationComposeForm, type ICommunicationComposeDraft } from "./CommunicationComposeForm";
 import { CommunicationThreadList } from "./CommunicationThreadList";
@@ -30,7 +31,7 @@ export const TicketCommunicationPanel: React.FC<ITicketCommunicationPanelProps> 
   const [drafts, setDrafts] = React.useState<Record<string, ICommunicationComposeDraft>>({});
 
   if (vm.state === "loading") return <section className={styles.surface}><Spinner label="Đang tải trao đổi email..." /></section>;
-  if (vm.state === "forbidden") return <section className={styles.surface}><MessageBar messageBarType={MessageBarType.blocked}>Bạn không có quyền xem trao đổi email của phiếu này.</MessageBar></section>;
+  if (vm.state === "forbidden") return <section className={styles.surface}><MessageBar messageBarType={MessageBarType.blocked}>{formatSupportDataAccessMessage("Phiếu hỗ trợ kỹ thuật")}</MessageBar></section>;
   if (vm.state === "unavailable") return <section className={styles.surface}><MessageBar messageBarType={MessageBarType.info}>{vm.error || "Chức năng trao đổi email chưa được cấu hình."}</MessageBar></section>;
   if (vm.state === "error") return <section className={styles.surface}><MessageBar messageBarType={MessageBarType.error} actions={<DefaultButton text="Thử lại" onClick={() => void vm.reload()} />}>{vm.error || "Không thể tải trao đổi email."}</MessageBar></section>;
 

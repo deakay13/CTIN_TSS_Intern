@@ -1,4 +1,5 @@
 import * as React from "react";
+import { toSupportDataAccessMessage } from "@features/supportCore";
 
 import type { IIntakeRequest } from "../../models/IIntakeRequest";
 import type {
@@ -157,7 +158,7 @@ export const useIntakeEmailNeedsReviewVM = ({
         setConfirmPending(false);
       }
     } catch (caught) {
-      setError(caught instanceof Error ? caught.message : "Đã xảy ra lỗi khi thực hiện xử lý.");
+      setError(toSupportDataAccessMessage(caught, "Đã xảy ra lỗi khi thực hiện xử lý.", "Quy tắc loại trừ email"));
       setConfirmPending(false);
     } finally {
       setSubmitting(false);

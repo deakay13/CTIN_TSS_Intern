@@ -1,4 +1,5 @@
 import * as React from "react";
+import { toSupportDataAccessMessage } from "@features/supportCore";
 import type { RmaPermissionActionCode } from "../domain/RmaPermissions";
 import type { IRmaAccessSnapshot, RmaAccessService } from "./RmaAccessService";
 
@@ -22,7 +23,7 @@ export const RmaAccessProvider: React.FC<{
     try {
       setState({ isLoading: false, access: await service.resolve(userEmail) });
     } catch (caught) {
-      const message = caught instanceof Error ? caught.message : "Không thể tải quyền RMA.";
+      const message = toSupportDataAccessMessage(caught, "Không thể tải quyền RMA.", "RMA");
       setState({ isLoading: false, error: message });
     }
   }, [service, userEmail]);

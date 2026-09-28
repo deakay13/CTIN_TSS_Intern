@@ -20,6 +20,7 @@ export interface ISlaExcelColumn {
 
 export interface ISlaExcelInspection {
   sheetName: string;
+  sheetNames: readonly string[];
   columns: readonly ISlaExcelColumn[];
   fields: readonly ISlaExcelImportField[];
   suggestedMapping: SlaExcelColumnMapping;
@@ -71,8 +72,17 @@ export const inspectSlaExcelFile = async (
 ): Promise<ISlaExcelInspection> => {
   const workbook = new ExcelJS.Workbook();
   await workbook.xlsx.load(await file.arrayBuffer());
-  const worksheet = workbook.getWorksheet("SLA");
-  if (!worksheet) throw new Error("Không tìm thấy sheet 'SLA'.");
+  const worksheets = workbook.worksheets.filter((item) => item.rowCount > 0);
+  if (!worksheets.length) throw new Error("File Excel không có sheet dữ liệu.");
+
+  const fields = getSlaExcelImportFields(mode);
+  const worksheet = [...worksheets].sort((left, right) => {
+    const matchedFieldCount = (item: ExcelJSModule.Worksheet): number => {
+      const headers = resolveSlaExcelHeaders(item);
+      return fields.filter((field) => headers.has(field.key)).length;
+    };
+    return matchedFieldCount(right) - matchedFieldCount(left);
+  })[0];
 
   const columns: ISlaExcelColumn[] = [];
   worksheet.getRow(1).eachCell({ includeEmpty: true }, (cell, columnNumber) => {
@@ -80,12 +90,17 @@ export const inspectSlaExcelFile = async (
     if (label.trim()) columns.push({ columnNumber, label: label.trim() });
   });
 
-  const fields = getSlaExcelImportFields(mode);
   const suggestedMapping: SlaExcelColumnMapping = {};
   fields.forEach((field) => {
     suggestedMapping[field.key] = columns.find((column) => matchesField(column.label, field))?.columnNumber;
   });
-  return { sheetName: worksheet.name, columns, fields, suggestedMapping };
+  return {
+    sheetName: worksheet.name,
+    sheetNames: worksheets.map((item) => item.name),
+    columns,
+    fields,
+    suggestedMapping,
+  };
 };
 
 export const resolveSlaExcelHeaders = (

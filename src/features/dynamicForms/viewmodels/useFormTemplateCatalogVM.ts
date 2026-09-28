@@ -45,6 +45,7 @@ export const useFormTemplateCatalogVM = ({
       setLoadError(presentFrmError(
         reason,
         "Không thể tải danh sách biểu mẫu. Vui lòng thử lại.",
+        "Biểu mẫu",
       ));
     } finally {
       setIsLoading(false);
@@ -71,6 +72,7 @@ export const useFormTemplateCatalogVM = ({
       setHistoryError(presentFrmError(
         reason,
         "Không thể tải lịch sử biểu mẫu. Vui lòng thử lại.",
+        "Biểu mẫu",
       ));
     } finally {
       if (!controller.signal.aborted) setIsHistoryLoading(false);
@@ -138,6 +140,7 @@ export const useFormTemplateCatalogVM = ({
       showMutationError(presentFrmError(
         reason,
         "Không thể tạo bản nháp. Kiểm tra thông tin và thử lại.",
+        "Biểu mẫu",
       ));
       return undefined;
     } finally {
@@ -158,6 +161,7 @@ export const useFormTemplateCatalogVM = ({
       showMutationError(presentFrmError(
         reason,
         "Không thể lưu trữ biểu mẫu. Vui lòng thử lại.",
+        "Biểu mẫu",
       ));
       return false;
     } finally {
@@ -178,6 +182,7 @@ export const useFormTemplateCatalogVM = ({
       showMutationError(presentFrmError(
         reason,
         "Không thể chuyển biểu mẫu về bản nháp.",
+        "Biểu mẫu",
       ));
       return undefined;
     } finally {

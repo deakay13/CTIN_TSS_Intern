@@ -78,6 +78,7 @@ export const ManagedCategories: React.FC<
     const vm = useCatalogCursorPagedEditorVM(
       editor,
       "Không thể tải danh sách Khách hàng.",
+      "Khách hàng",
     );
 
     const [isMetricsLoading, setIsMetricsLoading] = React.useState(true);
@@ -152,7 +153,6 @@ export const ManagedCategories: React.FC<
     categoryReloadRef.current = vm.reload;
     const mobileCreateCategory = React.useCallback(() => categoryAddRef.current(), []);
     const mobileRefreshCategories = React.useCallback(() => categoryReloadRef.current(), []);
-    const openCustomerImport = React.useCallback(() => setIsCustomerImportOpen(true), []);
 
     const mobileActions = React.useMemo<readonly IMobileActionItem[]>(() => [
       {
@@ -165,15 +165,6 @@ export const ManagedCategories: React.FC<
         ariaLabel: "Thêm khách hàng mới",
       },
       {
-        id: "support-categories:import",
-        label: "Import khách hàng",
-        iconName: "ExcelDocument",
-        intent: "primary",
-        visible: canImportCustomers,
-        onInvoke: openCustomerImport,
-        ariaLabel: "Import khách hàng",
-      },
-      {
         id: "support-categories:refresh",
         label: "Làm mới",
         iconName: "Refresh",
@@ -182,7 +173,7 @@ export const ManagedCategories: React.FC<
         onInvoke: mobileRefreshCategories,
         ariaLabel: "Làm mới danh mục khách hàng",
       },
-    ], [canImportCustomers, hasManageRole, mobileCreateCategory, mobileRefreshCategories, openCustomerImport, vm.isLoading]);
+    ], [hasManageRole, mobileCreateCategory, mobileRefreshCategories, vm.isLoading]);
     useRegisterMobileActions("support-categories", mobileActions);
 
     const continueToDevice = React.useCallback(() => {
@@ -218,7 +209,6 @@ export const ManagedCategories: React.FC<
 
     return (
       <PageLayout title="Danh mục Khách hàng" description="Quản lý chi tiết Mã Khách hàng, Tên Khách hàng, Khu vực, Nhóm dịch vụ và Trạng thái.">
-        <style>{`.excel-import-btn{background-color:#107c41!important;border-color:#107c41!important;color:#fff!important}.excel-import-btn:hover:not(:disabled){background-color:#0b6a36!important;border-color:#0b6a36!important}.excel-import-btn:focus-visible{outline:2px solid #fff;outline-offset:-4px;box-shadow:0 0 0 2px #107c41}`}</style>
         <ToastContainer toasts={toasts} position="top-right" onRemoveToast={removeToast} />
         {isInitialLoading ? (
           <PageState kind="loading" message="Đang tải danh mục Khách hàng..." />
@@ -277,12 +267,7 @@ export const ManagedCategories: React.FC<
                 : undefined
             }
             actionButtons={isMobile ? undefined : (
-              (hasManageRole || canImportCustomers) ? (
-                <>
-                  {canImportCustomers && <ActionButton className="excel-import-btn" variant="full" iconName="ExcelDocument" label="Import khách hàng" onClick={openCustomerImport} />}
-                  {hasManageRole && <ActionButton variant="full" iconName="Add" label="Thêm khách hàng mới" onClick={formVM.openAddModal} />}
-                </>
-              ) : undefined
+              hasManageRole ? <ActionButton variant="full" iconName="Add" label="Thêm khách hàng mới" onClick={formVM.openAddModal} /> : undefined
             )}
           />
           <CategoryTable

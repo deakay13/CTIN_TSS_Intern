@@ -4,6 +4,7 @@ import type {
   INavigationReadAccess,
   NavigationAccessService,
 } from "./NavigationAccessService";
+import { toSupportDataAccessMessage } from "@features/supportCore";
 
 export interface INavigationAccessContextValue {
   readonly isLoading: boolean;
@@ -28,7 +29,7 @@ export const NavigationAccessProvider: React.FC<{
     try {
       setState({ isLoading: false, access: await service.resolve(userEmail) });
     } catch (caught) {
-      const message = caught instanceof Error ? caught.message : "Không thể tải quyền điều hướng.";
+      const message = toSupportDataAccessMessage(caught, "Không thể tải quyền điều hướng.");
       setState({ isLoading: false, error: message });
     }
   }, [service, userEmail]);

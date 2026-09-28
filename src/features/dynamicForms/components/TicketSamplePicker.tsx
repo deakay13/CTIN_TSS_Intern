@@ -2,6 +2,7 @@ import * as React from "react";
 import { DefaultButton, Dropdown, Icon, MessageBar, MessageBarType, Spinner, SpinnerSize, TextField } from "@fluentui/react";
 import type { ICalloutProps, IDropdownStyles } from "@fluentui/react";
 import { useDebounce } from "@core/hooks";
+import { toSupportDataAccessMessage } from "@features/supportCore";
 import type { IFrmTicketSample, ITicketSampleQueryPort } from "../contracts/ITicketSampleQueryPort";
 import styles from "../styles/DynamicForms.module.scss";
 
@@ -59,7 +60,7 @@ export const TicketSamplePicker: React.FC<ITicketSamplePickerProps> = ({
         }
       })
       .catch((reason) => {
-        if (active) setError(reason instanceof Error ? reason.message : String(reason));
+        if (active) setError(toSupportDataAccessMessage(reason, "Không thể tải phiếu yêu cầu mẫu.", "Phiếu hỗ trợ kỹ thuật"));
       })
       .finally(() => {
         if (active) setIsLoading(false);
@@ -82,7 +83,7 @@ export const TicketSamplePicker: React.FC<ITicketSamplePickerProps> = ({
       }
       onChange(detail);
     } catch (reason) {
-      setError(reason instanceof Error ? reason.message : String(reason));
+      setError(toSupportDataAccessMessage(reason, "Không thể tải phiếu yêu cầu mẫu.", "Phiếu hỗ trợ kỹ thuật"));
     } finally {
       setIsLoadingDetail(false);
     }

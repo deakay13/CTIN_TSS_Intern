@@ -1,6 +1,7 @@
 import * as React from "react";
 
 import type { ISupportAccess } from "@features/supportAccess";
+import { toSupportDataAccessMessage } from "@features/supportCore";
 
 import type {
   IHrmCenterEmployee,
@@ -45,7 +46,7 @@ export const useSupportOrganizationVM = ({ actor, repository }: IUseSupportOrgan
       setState((current) => ({
         ...current,
         isLoading: false,
-        error: error instanceof Error ? error.message : "Không thể tải tổ chức HTKT.",
+        error: toSupportDataAccessMessage(error, "Không thể tải tổ chức HTKT.", "Nhóm và năng lực"),
       }));
     }
   }, [repository]);
@@ -58,7 +59,7 @@ export const useSupportOrganizationVM = ({ actor, repository }: IUseSupportOrgan
       await service.synchronize(actor);
       await reload();
     } catch (error) {
-      setState((current) => ({ ...current, error: error instanceof Error ? error.message : "Không thể đồng bộ HRM." }));
+      setState((current) => ({ ...current, error: toSupportDataAccessMessage(error, "Không thể đồng bộ HRM.", "Nhân sự TSS") }));
     } finally {
       setState((current) => ({ ...current, isSynchronizing: false }));
     }
@@ -71,7 +72,7 @@ export const useSupportOrganizationVM = ({ actor, repository }: IUseSupportOrgan
       await reload();
       return true;
     } catch (error) {
-      setState((current) => ({ ...current, error: error instanceof Error ? error.message : "Không thể lưu phân bổ HTKT." }));
+      setState((current) => ({ ...current, error: toSupportDataAccessMessage(error, "Không thể lưu phân bổ HTKT.", "Nhóm và năng lực") }));
       return false;
     } finally {
       setState((current) => ({ ...current, isSaving: false }));

@@ -1,5 +1,6 @@
 import * as React from "react";
 import { useDebounce } from "@core/hooks/useDebounce";
+import { toSupportDataAccessMessage } from "@features/supportCore";
 import type { TicketSeverity, TicketSource } from "@features/supportCore";
 import type { IIntakeFilter, IIntakeIntegrationLog, IIntakeRequest, IntakeRequestFilterStatus } from "../models/IIntakeRequest";
 import type IntakeService from "../services/IntakeService";
@@ -92,7 +93,7 @@ export function useIntakeList(service: IntakeService, emailExclusionGateway?: II
       }));
     } catch (error) {
       setEmailExclusionError(
-        error instanceof Error ? error.message : "Không thể tải quy tắc email không tiếp nhận.",
+        toSupportDataAccessMessage(error, "Không thể tải quy tắc email không tiếp nhận.", "Quy tắc loại trừ email"),
       );
       return cleared;
     }
@@ -127,7 +128,7 @@ export function useIntakeList(service: IntakeService, emailExclusionGateway?: II
         integrationLogCount: logs.length, durationMs: Date.now() - startedAt });
     } catch (err) {
       logIntakeDiagnostic("view_load_failure", { viewLoadId, error: intakeDiagnosticError(err), durationMs: Date.now() - startedAt });
-      setError(err instanceof Error ? err.message : "Không thể tải danh sách tiếp nhận.");
+      setError(toSupportDataAccessMessage(err, "Không thể tải danh sách tiếp nhận.", "Yêu cầu tiếp nhận"));
     } finally {
       setIsLoading(false);
     }

@@ -11,6 +11,7 @@ import { useIsMobile } from "@core/hooks";
 import { useProjectDataImportVM } from "../viewmodels/useProjectDataImportVM";
 import { ProjectImportProgressModal } from "../components/ProjectImportProgressModal";
 import { useMdmAccess, MDM_PERMISSION_ACTION_CODES } from "@features/supportCatalog";
+import { formatSupportDataAccessMessage } from "@features/supportCore";
 import { saveAs } from "file-saver";
 import type { IProjectDataImportDependencies } from "../models/IProjectDataImportDependencies";
 import { ProjectImportComparisonTable } from "../components/ProjectImportComparisonTable";
@@ -517,7 +518,7 @@ const ProjectDataImportPage: React.FC<IProjectDataImportPageProps> = ({ dependen
         {isAccessLoading ? (
           <PageState kind="loading" message="Đang xác minh quyền hạn..." />
         ) : !canImport ? (
-          <PageState kind="error" message="Bạn không có quyền nhập dữ liệu danh mục dự án. (Mã quyền yêu cầu: mdm.import.execute)" />
+          <PageState kind="error" message={formatSupportDataAccessMessage("Nhập dữ liệu")} />
         ) : (
           <>
             <div className="tss-import-main-card">

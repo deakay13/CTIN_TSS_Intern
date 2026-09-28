@@ -10,6 +10,7 @@ import type {
   ReportType,
 } from "../domain/models/ReportSavedView";
 import type ReportSavedViewService from "../services/ReportSavedViewService";
+import { formatSupportDataAccessMessage, isSupportDataAccessError } from "@features/supportCore";
 
 export interface IReportSavedViewsServices {
   readonly savedViews: Pick<ReportSavedViewService, "list" | "create" | "update" | "restore" | "delete">;
@@ -73,6 +74,7 @@ const SAVED_VIEW_ERROR_MESSAGES: Readonly<Record<string, string>> = Object.freez
 });
 
 const safeErrorMessage = (error: unknown, fallback: string): string => {
+  if (isSupportDataAccessError(error)) return formatSupportDataAccessMessage("Tổng quan & Báo cáo");
   if (!(error instanceof Error)) return fallback;
   return SAVED_VIEW_ERROR_MESSAGES[error.message] || fallback;
 };

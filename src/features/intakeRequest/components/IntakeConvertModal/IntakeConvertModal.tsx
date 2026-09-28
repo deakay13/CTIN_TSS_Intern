@@ -1,4 +1,5 @@
 import * as React from "react";
+import { toSupportDataAccessMessage } from "@features/supportCore";
 import ActionButton from "@core/ui/buttons/ActionButton";
 import CustomTextField from "@core/ui/fields/CustomTextField";
 import Textarea from "@core/ui/fields/Textarea";
@@ -30,7 +31,7 @@ export const IntakeConvertModal: React.FC<IIntakeConvertModalProps> = ({
       await onConvert({ intakeId: item.id, note: note.trim() || undefined });
       onClose();
     } catch (err) {
-      setErrorMsg(err instanceof Error ? err.message : "Chuyển đổi yêu cầu thất bại.");
+      setErrorMsg(toSupportDataAccessMessage(err, "Chuyển đổi yêu cầu thất bại.", "Yêu cầu tiếp nhận"));
     } finally {
       setIsSubmitting(false);
     }

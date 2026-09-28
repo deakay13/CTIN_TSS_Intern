@@ -4,6 +4,7 @@ import type { WebPartContext } from "@microsoft/sp-webpart-base";
 import type { MdmRouteKey } from "@core/config/tssRoutes/modules/mdmRoutes";
 import { AccessDenied } from "@core/ui/AccessDenied";
 import { PageState } from "@core/ui/page/PageState";
+import { formatSupportDataAccessMessage, toSupportDataAccessMessage } from "@features/supportCore";
 import {
   AssetsPage,
   MdmPageShell,
@@ -50,7 +51,7 @@ export const MdmRouteGate: React.FC<IMdmRouteGateProps> = ({
     return (
       <PageState
         kind="error"
-        message={error}
+        message={toSupportDataAccessMessage(error, message)}
         action={{ label: "Thử lại", onClick: reload }}
       />
     );
@@ -110,7 +111,7 @@ export const useMdmPageModule = (
           <MdmRouteGate
             action={MDM_PERMISSION_ACTION_CODES.MDM_PROJECT_VIEW}
             resourceCode="MDM_PROJECT"
-            message="Bạn không có quyền xem danh mục Dự án hỗ trợ."
+            message={formatSupportDataAccessMessage("Dự án")}
           >
             <MdmPageShell>
               <SupportProjectsPage catalog={catalog} access={runtime.adm.access} />
@@ -125,7 +126,7 @@ export const useMdmPageModule = (
                 <MdmRouteGate
                   action={MDM_PERMISSION_ACTION_CODES.MDM_DEVICE_VIEW}
                   resourceCode="MDM_DEVICE"
-                  message="Bạn không có quyền xem danh mục Thiết bị."
+                  message={formatSupportDataAccessMessage("Thiết bị")}
                 >
                   <MdmPageShell>
                     <AssetsPage
@@ -141,7 +142,7 @@ export const useMdmPageModule = (
             <MdmRouteGate
               action={MDM_PERMISSION_ACTION_CODES.MDM_DEVICE_VIEW}
               resourceCode="MDM_DEVICE"
-              message="Bạn không có quyền xem danh mục Thiết bị."
+              message={formatSupportDataAccessMessage("Thiết bị")}
             >
               <MdmPageShell>
                 <AssetsPage catalog={catalog} access={runtime.adm.access} />
@@ -153,7 +154,7 @@ export const useMdmPageModule = (
           <MdmRouteGate
             action={MDM_PERMISSION_ACTION_CODES.MDM_CUSTOMER_VIEW}
             resourceCode="MDM_CUSTOMER"
-            message="Bạn không có quyền xem danh mục Khách hàng."
+            message={formatSupportDataAccessMessage("Khách hàng")}
           >
             <MdmPageShell>
               <SupportCategoriesPage
@@ -168,7 +169,7 @@ export const useMdmPageModule = (
           <MdmRouteGate
             action={MDM_PERMISSION_ACTION_CODES.MDM_TICKET_CHANNEL_VIEW}
             resourceCode="MDM_TICKET_CHANNEL"
-            message="Bạn không có quyền xem danh mục Kênh tiếp nhận."
+            message={formatSupportDataAccessMessage("Kênh tiếp nhận")}
           >
             <MdmPageShell>
               <TicketChannelsPage repository={runtime.mdm.ticketChannelRepository} />
@@ -179,7 +180,7 @@ export const useMdmPageModule = (
           <MdmRouteGate
             action={MDM_PERMISSION_ACTION_CODES.MDM_IMPORT_EXECUTE}
             resourceCode="MDM_DATA_IMPORT"
-            message="Bạn không có quyền thực hiện import dữ liệu."
+            message={formatSupportDataAccessMessage("Nhập dữ liệu")}
           >
             <MdmPageShell>
               {context && projectImportDependencies ? (

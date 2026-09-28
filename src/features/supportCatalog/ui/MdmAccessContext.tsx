@@ -5,6 +5,10 @@ import {
   createDeniedMdmAccessSnapshot,
   IMdmAccessSnapshot,
 } from '../services/MdmAccessService';
+import {
+  formatSupportDataAccessMessage,
+  toSupportDataAccessMessage,
+} from '@features/supportCore';
 
 export interface IMdmAccessContextValue {
   isLoading: boolean;
@@ -45,7 +49,7 @@ export const MdmAccessProvider: React.FC<IMdmAccessProviderProps> = ({
       setAccess(await service.resolve(userEmail, isSiteAdminFallback));
     } catch (caughtError) {
       setAccess(deniedAccess);
-      const message = caughtError instanceof Error ? caughtError.message : 'Không thể tải quyền MDM.';
+      const message = toSupportDataAccessMessage(caughtError, 'Không thể tải quyền MDM.', 'Danh mục hỗ trợ');
       console.error('[MDM_ACCESS_LOAD_FAILED]', JSON.stringify({
         timestamp: new Date().toISOString(),
         userEmail: userEmail.trim().toLowerCase(),
@@ -80,7 +84,7 @@ export const MdmRouteGuard: React.FC<{ children: React.ReactNode; actionCode?: M
   }
 
   if (error || !access.hasAnyAccess || !access.can(actionCode)) {
-    return <AccessDenied message={error || "Bạn không có quyền truy cập danh mục Quản lý Master Data (MDM). Vui lòng liên hệ quản trị viên để được cấp quyền."} />;
+    return <AccessDenied message={error || formatSupportDataAccessMessage("Danh mục hỗ trợ")} />;
   }
 
   return <>{children}</>;

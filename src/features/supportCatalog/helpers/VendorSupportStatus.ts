@@ -8,6 +8,7 @@ export interface IVendorSupportStatusPresentation {
   label: string;
   color: string;
   backgroundColor: string;
+  borderColor: string;
 }
 
 const DAY_IN_MS = 24 * 60 * 60 * 1000;
@@ -17,21 +18,25 @@ const STATUS_PRESENTATIONS: Record<VendorSupportStatus, IVendorSupportStatusPres
     label: "Chưa mua dịch vụ",
     color: "#605e5c",
     backgroundColor: "#f3f2f1",
+    borderColor: "#d2d0ce",
   },
   EXPIRED: {
     label: "Đã hết hạn",
     color: "#a80000",
     backgroundColor: "#fde7e9",
+    borderColor: "#efb6bb",
   },
   WARNING: {
     label: "Sắp hết hạn",
     color: "#8a6100",
     backgroundColor: "#fff4ce",
+    borderColor: "#f5d87a",
   },
   ACTIVE: {
     label: "Đang hiệu lực",
     color: "#107c41",
     backgroundColor: "#dff6dd",
+    borderColor: "#b7dfb5",
   },
 };
 

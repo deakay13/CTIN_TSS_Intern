@@ -1,4 +1,5 @@
 import * as React from "react";
+import { toSupportDataAccessMessage } from "@features/supportCore";
 
 import type {
   IRmaAuthorizationPort,
@@ -170,7 +171,7 @@ export const useRmaDetailVM = (options: IRmaDetailVMOptions) => {
       void loadCommunication(current);
     } catch (caught) {
       if (requestId !== requestRef.current) return;
-      setError(caught instanceof Error ? caught.message : "Không thể tải hồ sơ RMA."); setState("error");
+      setError(toSupportDataAccessMessage(caught, "Không thể tải hồ sơ RMA.", "RMA")); setState("error");
     }
   }, [actor, loadCommunication, options.attachments, options.authorization, options.caseService, options.events, options.mdm, options.rmaCaseId, options.tickets]);
 
@@ -201,7 +202,7 @@ export const useRmaDetailVM = (options: IRmaDetailVMOptions) => {
     try {
       await action(); await load(); return true;
     } catch (caught) {
-      const message = caught instanceof Error ? caught.message : "Không thể cập nhật hồ sơ RMA.";
+      const message = toSupportDataAccessMessage(caught, "Không thể cập nhật hồ sơ RMA.", "RMA");
       // Reload the authoritative state so a failed external step exposes the
       // retryable consistency state without requiring a second manual reload.
       await load();

@@ -1,6 +1,7 @@
 import * as React from "react";
 
 import type { IAuditHistoryState } from "@core/ui/AuditHistoryPanel";
+import { toSupportDataAccessMessage } from "@features/supportCore";
 import type { TicketSeverity } from "@features/supportCore";
 
 import type { IBusinessCalendar } from "../models/IBusinessCalendar";
@@ -1275,5 +1276,5 @@ export const useSlaAdministrationVM = (
 
 export type ISlaAdministrationViewModel = ReturnType<typeof useSlaAdministrationVM>;
 
-const thisError = (caught: unknown, fallback: string): string =>
-  caught instanceof Error ? caught.message : fallback;
+const thisError = (caught: unknown, fallback: string, resourceName?: string): string =>
+  toSupportDataAccessMessage(caught, fallback, resourceName);

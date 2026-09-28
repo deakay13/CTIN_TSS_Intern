@@ -4,6 +4,7 @@ import { ScopeType } from '../../domain/models/TeamScope';
 import type { ITeamScopeTaxonomySnapshot } from '../../domain/models/TeamScopeReference';
 import { TeamScopeTaxonomyPolicy } from '../../domain/policies/TeamScopeTaxonomyPolicy';
 import type { TeamScopeReferenceService } from '../../services/TeamScopeReferenceService';
+import { toSupportDataAccessMessage } from '@features/supportCore';
 
 export interface ITeamScopeReferenceDataResult {
   options: IDropdownOption[];
@@ -78,7 +79,13 @@ export const useTeamScopeReferenceData = (
           }
         }
       } catch (err) {
-        if (isMounted) setError(err instanceof Error ? err : new Error(String(err)));
+        if (isMounted) {
+          setError(new Error(toSupportDataAccessMessage(
+            err,
+            'Không thể tải dữ liệu tham chiếu phạm vi.',
+            isTechnicalMode ? 'Danh mục chuyên môn' : 'Nhóm và năng lực',
+          )));
+        }
       } finally {
         if (isMounted) setIsLoading(false);
       }

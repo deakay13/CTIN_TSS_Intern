@@ -14,6 +14,17 @@ const createFile = async (headers: string[], rows: Array<Array<string | number |
   return { name: "sla.xlsx", arrayBuffer: async () => buffer } as unknown as File;
 };
 
+const createMultiSheetFile = async (): Promise<File> => {
+  const workbook = new ExcelJS.Workbook();
+  ["Miền Bắc", "Miền Nam"].forEach((name, index) => {
+    const worksheet = workbook.addWorksheet(name);
+    worksheet.addRow(["Mã SLA", "Project Code", "Priority", "Thời gian phản hồi (Phút)"]);
+    worksheet.addRow([`SLA-0${index + 1}`, "", "Critical", 15 + index]);
+  });
+  const buffer = await workbook.xlsx.writeBuffer();
+  return { name: "sla-multi-sheet.xlsx", arrayBuffer: async () => buffer } as unknown as File;
+};
+
 const policy = (id: number, code: string): ISlaPolicyAdministrationRecord => ({
   id,
   code,
@@ -27,6 +38,29 @@ const policy = (id: number, code: string): ISlaPolicyAdministrationRecord => ({
 } as ISlaPolicyAdministrationRecord);
 
 describe("SLA Excel import preflight workflow", () => {
+  it("inspects and parses every worksheet without requiring an SLA sheet name", async () => {
+    const file = await createMultiSheetFile();
+
+    const inspection = await SlaDatabaseImportService.inspectFile(file, "definitions");
+    const rows = await SlaDatabaseImportService.parseFile(file, { calendarId: 1 });
+
+    expect(inspection.sheetNames).toEqual(["Miền Bắc", "Miền Nam"]);
+    expect(rows.map((row) => [row.key, row.sheetName, row.draft?.code])).toEqual([
+      ["Miền Bắc:2", "Miền Bắc", "SLA-01"],
+      ["Miền Nam:2", "Miền Nam", "SLA-02"],
+    ]);
+
+    const publishPolicyCommand = jest.fn(async ({ draft }) => policy(2, draft.code));
+    const service = new SlaDatabaseImportService({ publishPolicyCommand } as unknown as ISlaAdministrationDataSource);
+    const result = await service.importFile(file, {
+      calendarId: 1,
+      selectedRowKeys: ["Miền Nam:2"],
+    });
+
+    expect(result.imported.map((item) => item.code)).toEqual(["SLA-02"]);
+    expect(publishPolicyCommand).toHaveBeenCalledTimes(1);
+  });
+
   it("suggests aliases but keeps the mapping editable before parsing", async () => {
     const file = await createFile(
       ["SLA Code", "Mã dự án", "Severity", "Response Minutes"],

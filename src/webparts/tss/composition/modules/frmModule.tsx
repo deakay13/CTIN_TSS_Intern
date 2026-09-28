@@ -4,6 +4,7 @@ import type { WebPartContext } from "@microsoft/sp-webpart-base";
 import { ENV_TSS_DATA_SOURCE } from "@config/EnvConfig";
 import { AccessDenied } from "@core/ui/AccessDenied";
 import { PageState } from "@core/ui/page/PageState";
+import { formatSupportDataAccessMessage } from "@features/supportCore";
 import SharePointFrmTicketSampleQueryAdapter from "@features/supportRuntime/modules/SharePointFrmTicketSampleQueryAdapter";
 import {
   EmailTemplatePage,
@@ -61,7 +62,13 @@ export const useFrmPageModule = (
     const accessDenied = (
       <AccessDenied
         resourceCode="FRM"
-        message="Bạn không có quyền truy cập khu vực quản trị biểu mẫu FRM. Vui lòng liên hệ quản trị viên để được cấp quyền."
+        message={formatSupportDataAccessMessage("Biểu mẫu")}
+      />
+    );
+    const emailAccessDenied = (
+      <AccessDenied
+        resourceCode="FRM_EMAIL"
+        message={formatSupportDataAccessMessage("Mẫu email")}
       />
     );
     return {
@@ -69,7 +76,7 @@ export const useFrmPageModule = (
       pages: {
         frmTemplates: accessDenied,
         frmTemplateDesigner: accessDenied,
-        frmEmailTemplates: accessDenied,
+        frmEmailTemplates: emailAccessDenied,
         frmTemplatePreview: accessDenied,
       },
     };

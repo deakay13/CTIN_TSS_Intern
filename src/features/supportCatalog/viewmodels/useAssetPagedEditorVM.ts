@@ -1,5 +1,6 @@
 import * as React from "react";
 import { useIsMobile } from "@core/hooks";
+import { toSupportDataAccessMessage } from "@features/supportCore";
 
 import type { IAsset } from "../models/IAsset";
 import type {
@@ -72,7 +73,7 @@ export const useAssetPagedEditorVM = (
       setPreviousPageLinks([]);
     } catch (loadError) {
       if (requestId.current === activeRequestId) {
-        setError(loadError instanceof Error ? loadError.message : "Không thể tải danh sách thiết bị.");
+        setError(toSupportDataAccessMessage(loadError, "Không thể tải danh sách thiết bị.", "Thiết bị"));
       }
     } finally {
       if (requestId.current === activeRequestId) setIsLoading(false);
@@ -104,7 +105,7 @@ export const useAssetPagedEditorVM = (
       setPreviousPageLinks(pageHistory);
     } catch (loadError) {
       if (requestId.current === activeRequestId) {
-        setError(loadError instanceof Error ? loadError.message : "Không thể tải danh sách thiết bị.");
+        setError(toSupportDataAccessMessage(loadError, "Không thể tải danh sách thiết bị.", "Thiết bị"));
       }
     } finally {
       if (requestId.current === activeRequestId) setIsLoading(false);
@@ -179,7 +180,7 @@ export const useAssetPagedEditorVM = (
       }
       return saved;
     } catch (saveError) {
-      const message = saveError instanceof Error ? saveError.message : "Không thể lưu dữ liệu thiết bị.";
+      const message = toSupportDataAccessMessage(saveError, "Không thể lưu dữ liệu thiết bị.", "Thiết bị");
       setError(message);
       throw new Error(message);
     } finally {

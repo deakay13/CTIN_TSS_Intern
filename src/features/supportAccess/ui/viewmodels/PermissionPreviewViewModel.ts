@@ -1,5 +1,6 @@
 import type { IPermissionPreviewResult } from '../../domain/models';
 import { PermissionPreviewError, PermissionPreviewService } from '../../services';
+import { toSupportDataAccessMessage } from '@features/supportCore';
 
 export class PermissionPreviewViewModel {
   public targetUserEmail: string = '';
@@ -23,7 +24,11 @@ export class PermissionPreviewViewModel {
         isSiteAdminFallback,
       });
     } catch (error) {
-      this.errorMessage = error instanceof Error ? error.message : 'Không thể tải dữ liệu phân quyền.';
+      this.errorMessage = toSupportDataAccessMessage(
+        error,
+        'Không thể tải dữ liệu phân quyền.',
+        'Ma trận phân quyền',
+      );
       this.errorCode = error instanceof PermissionPreviewError ? error.code : 'UNKNOWN';
     } finally {
       this.isLoading = false;

@@ -1,4 +1,5 @@
 import * as React from "react";
+import { toSupportDataAccessMessage } from "@features/supportCore";
 import {
   isValidIntakeEmailAddress,
   resolveIntakeEmailReplyRecipients,
@@ -34,7 +35,7 @@ const isValidRecipientList = (value: string): boolean => {
 };
 
 const getErrorMessage = (error: unknown, fallback: string): string =>
-  error instanceof Error && error.message ? error.message : fallback;
+  toSupportDataAccessMessage(error, fallback, "Mẫu email");
 
 export const useIntakeEmailReplyVM = ({
   isOpen,

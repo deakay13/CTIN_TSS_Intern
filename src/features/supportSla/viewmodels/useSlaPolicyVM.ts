@@ -1,6 +1,7 @@
 import * as React from "react";
 
 import type { ISupportAccess } from "@features/supportAccess";
+import { toSupportDataAccessMessage } from "@features/supportCore";
 
 import type { ISlaPolicy } from "../models/ISlaPolicy";
 import type { IPublishSlaPolicyInput, ISlaPolicyCatalog } from "../models/ISlaPolicyCatalog";
@@ -23,7 +24,7 @@ export const useSlaPolicyVM = ({ actor, catalog, service }: IUseSlaPolicyVMOptio
       setPolicies(await catalog.getAll());
       setError(undefined);
     } catch (caught) {
-      setError(caught instanceof Error ? caught.message : "Không thể tải chính sách SLA.");
+      setError(toSupportDataAccessMessage(caught, "Không thể tải chính sách SLA.", "Chính sách SLA"));
     } finally {
       setIsLoading(false);
     }

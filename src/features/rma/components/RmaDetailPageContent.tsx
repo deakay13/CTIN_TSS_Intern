@@ -16,6 +16,7 @@ import { useRegisterMobileActions } from "@features/layout/dynamicActions";
 import type { IMobileActionItem } from "@features/layout/dynamicActions";
 import { getVendorSupportStatus, getVendorSupportStatusPresentation } from "@features/supportCatalog/helpers/VendorSupportStatus";
 import { CustomerServiceWarningPolicy } from "@features/supportCatalog/policies/CustomerServiceWarningPolicy";
+import { formatSupportDataAccessMessage } from "@features/supportCore";
 import type { IRmaRuntime } from "../contracts/IRmaRuntime";
 import type { IRmaCase, IRmaEvent } from "../domain/RmaTypes";
 import { useRmaDetailVM } from "../viewmodels/useRmaDetailVM";
@@ -148,7 +149,7 @@ const CommunicationCard: React.FC<{
     </div>
     {vm.communicationState === "loading" && <PageState kind="loading" message="Đang tải trao đổi với hãng..." />}
     {vm.communicationState === "empty" && <PageState kind="empty" message="Chưa liên kết luồng trao đổi với hãng." />}
-    {vm.communicationState === "forbidden" && <MessageBar messageBarType={MessageBarType.warning}>Bạn không có quyền xem trao đổi với hãng.</MessageBar>}
+    {vm.communicationState === "forbidden" && <MessageBar messageBarType={MessageBarType.warning}>{formatSupportDataAccessMessage("RMA")}</MessageBar>}
     {vm.communicationState === "unavailable" && <MessageBar messageBarType={MessageBarType.info}>Dịch vụ Trao đổi với hãng tạm thời không khả dụng. Hồ sơ RMA vẫn có thể xem và xử lý.</MessageBar>}
     {vm.communicationState === "available" && vm.communicationSummary && (
       <div className={styles.detailGrid} style={{ marginTop: 12 }}>

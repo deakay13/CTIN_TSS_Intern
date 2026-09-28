@@ -75,6 +75,7 @@ export const useEmailTemplateVM = ({
       setLoadError(presentFrmError(
         reason,
         "Không thể tải danh sách mẫu email. Vui lòng thử lại.",
+        "Mẫu email",
       ));
     } finally {
       setIsLoading(false);
@@ -149,6 +150,7 @@ export const useEmailTemplateVM = ({
       showMutationError(presentFrmError(
         reason,
         "Không thể cập nhật mẫu email. Vui lòng thử lại.",
+        "Mẫu email",
       ));
       return undefined;
     } finally {
@@ -215,6 +217,7 @@ export const useEmailTemplateVM = ({
       showMutationError(presentFrmError(
         reason,
         "Không thể tạo bản nháp chỉnh sửa. Vui lòng thử lại.",
+        "Mẫu email",
       ));
     }
   }, [dismissMutationError, selected, service, showMutationError]);

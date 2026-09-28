@@ -9,6 +9,24 @@ interface IRecord {
 }
 
 describe("useCatalogCursorPagedEditorVM", () => {
+  it("maps access failures to the user-facing access message", async () => {
+    const editor = {
+      list: jest.fn(),
+      listPage: jest.fn().mockRejectedValue(new Error("Mã lỗi 403. UnauthorizedAccessException")),
+      save: jest.fn(),
+    };
+
+    const rendered = await renderHook(
+      () => useCatalogCursorPagedEditorVM<IRecord, Record<string, never>>(editor, "Không thể tải dữ liệu.", "Khách hàng"),
+      {},
+    );
+
+    expect(rendered.getResult().error).toBe(
+      "Bạn không có quyền truy cập vào Khách hàng của hệ thống TSS.",
+    );
+    rendered.unmount();
+  });
+
   it("follows nextLink and returns to the cached previous cursor", async () => {
     const list = jest.fn().mockResolvedValue([] as IRecord[]);
     const listPage = jest.fn()

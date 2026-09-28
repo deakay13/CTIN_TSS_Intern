@@ -8,6 +8,7 @@ import {
 } from '../../domain/policies/PermissionAssignmentDuplicatePolicy';
 import { PERMISSION_ACTION_CODES } from '../../constants';
 import type { IAdmActionAuthorizer } from '../../services/AdmAccessService';
+import { toSupportDataAccessMessage } from '@features/supportCore';
 
 export interface ICreatePermissionAssignmentParams {
   principalKey: string;
@@ -63,7 +64,11 @@ export class PermissionAssignmentViewModel {
       this.assignments = assignments;
       this.permissionSets = sets;
     } catch (err: any) {
-      this.errorMessage = err?.message || 'Không thể tải danh sách gán phân quyền';
+      this.errorMessage = toSupportDataAccessMessage(
+        err,
+        'Không thể tải danh sách gán phân quyền',
+        'Ma trận phân quyền',
+      );
     } finally {
       this.isLoading = false;
     }
@@ -74,7 +79,11 @@ export class PermissionAssignmentViewModel {
     try {
       this.permissionSets = await this.setRepo.getPermissionSets();
     } catch (err: any) {
-      this.errorMessage = err?.message || 'Không thể tải danh sách tập quyền';
+      this.errorMessage = toSupportDataAccessMessage(
+        err,
+        'Không thể tải danh sách tập quyền',
+        'Ma trận phân quyền',
+      );
     } finally {
       this.isLoading = false;
     }
@@ -128,7 +137,7 @@ export class PermissionAssignmentViewModel {
       this.isCreateDialogOpen = false;
       return true;
     } catch (err: any) {
-      this.errorMessage = err?.message || 'Không thể tạo gán quyền mới';
+      this.errorMessage = toSupportDataAccessMessage(err, 'Không thể tạo gán quyền mới', 'Ma trận phân quyền');
       return false;
     } finally {
       this.isCreateInFlight = false;
@@ -175,7 +184,7 @@ export class PermissionAssignmentViewModel {
           if (outcome === 'created') result.createdCount += 1;
           if (outcome === 'reactivated') result.reactivatedCount += 1;
         } catch (err: any) {
-          const message = err?.message || 'Không thể tạo gán quyền mới';
+          const message = toSupportDataAccessMessage(err, 'Không thể tạo gán quyền mới', 'Ma trận phân quyền');
           if (message === PERMISSION_ASSIGNMENT_DUPLICATE_MESSAGE) {
             result.skippedCount += 1;
           } else {
@@ -194,7 +203,7 @@ export class PermissionAssignmentViewModel {
       }
       return result;
     } catch (err: any) {
-      this.errorMessage = err?.message || 'Không thể tạo gán quyền mới';
+      this.errorMessage = toSupportDataAccessMessage(err, 'Không thể tạo gán quyền mới', 'Ma trận phân quyền');
       return result;
     } finally {
       this.isCreateInFlight = false;
@@ -252,7 +261,11 @@ export class PermissionAssignmentViewModel {
       this.editingAssignment = null;
       return true;
     } catch (err: any) {
-      this.errorMessage = err?.message || 'Không thể cập nhật bản ghi gán quyền';
+      this.errorMessage = toSupportDataAccessMessage(
+        err,
+        'Không thể cập nhật bản ghi gán quyền',
+        'Ma trận phân quyền',
+      );
       return false;
     } finally {
       this.isLoading = false;
@@ -273,7 +286,11 @@ export class PermissionAssignmentViewModel {
       this.successMessage = 'Đã hủy kích hoạt bản ghi gán quyền thành công';
       return true;
     } catch (err: any) {
-      this.errorMessage = err?.message || 'Không thể hủy kích hoạt bản ghi gán quyền';
+      this.errorMessage = toSupportDataAccessMessage(
+        err,
+        'Không thể hủy kích hoạt bản ghi gán quyền',
+        'Ma trận phân quyền',
+      );
       return false;
     } finally {
       this.isLoading = false;

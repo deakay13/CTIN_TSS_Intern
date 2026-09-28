@@ -17,6 +17,7 @@ export interface SidebarItem {
   icon: string;
   iconFilled: string;
   path: string;
+  section?: string;
   resourceCode?: string;
   activePaths?: string[];
   children?: SidebarSubItem[];
@@ -30,6 +31,7 @@ const sidebarItems: readonly SidebarItem[] = [
   {
     id: "supportCatalog",
     title: "Danh mục hỗ trợ",
+    section: "DANH MỤC & VẬN HÀNH",
     icon: "FolderOpen",
     iconFilled: "FolderOpen",
     path: "/support-categories",
@@ -40,10 +42,10 @@ const sidebarItems: readonly SidebarItem[] = [
       { id: "ticketChannels", title: "Kênh tiếp nhận", icon: "ContactInfo", path: "/ticket-channels" },
     ],
   },
-  { id: "projectDataImport", title: "Nhập dữ liệu", icon: "Upload", iconFilled: "Upload", path: "/import-project-data" },
   {
     id: "slaPolicies",
     title: "Quản lý SLA",
+    section: "DANH MỤC & VẬN HÀNH",
     icon: "Timer",
     iconFilled: "Timer",
     path: "/sla-policies?section=definitions",
@@ -56,9 +58,11 @@ const sidebarItems: readonly SidebarItem[] = [
       { id: "slaEvents", title: "Sự kiện SLA", icon: "Event", path: "/sla-policies?section=events" },
     ],
   },
+  { id: "projectDataImport", title: "Nhập dữ liệu", icon: "Upload", iconFilled: "Upload", path: "/import-project-data", section: "DANH MỤC & VẬN HÀNH" },
   {
     id: "formManagement",
     title: "Biểu mẫu",
+    section: "THIẾT LẬP & TIỆN ÍCH",
     icon: "FormLibrary",
     iconFilled: "FormLibrary",
     path: "/admin/form-templates",
@@ -70,6 +74,7 @@ const sidebarItems: readonly SidebarItem[] = [
   {
     id: "admHub",
     title: "Quản trị hệ thống",
+    section: "THIẾT LẬP & TIỆN ÍCH",
     icon: "Shield",
     iconFilled: "Shield",
     path: "/adm?tab=employees",
@@ -371,32 +376,35 @@ export const Sidebar: React.FC<SidebarProps> = ({
 
       <nav className={`${styles.sidebarNav} custom-scrollbar`} aria-label="Menu chính">
         <ul className={styles.sidebarList}>
-          {visibleItems.map((item, index) =>
-            item.children ? (
-              <SidebarExpandableMenuItem
-                key={item.id}
-                item={item}
-                isActive={isItemActive(item)}
-                collapsed={collapsed}
-                collapsedExpanded={collapsedExpandedItemId === item.id}
-                onCollapsedToggle={() => setCollapsedExpandedItemId((prev) => prev === item.id ? undefined : item.id)}
-                onNavigate={handleNavigate}
-                currentPath={location.pathname}
-                currentSearch={location.search}
-                querySpecificPathIsActive={querySpecificPathIsActive}
-                index={index}
-              />
-            ) : (
-              <SidebarMenuItem
-                key={item.id}
-                item={item}
-                isActive={isItemActive(item)}
-                onClick={() => handleItemClick(item)}
-                collapsed={collapsed}
-                index={index}
-              />
-            ),
-          )}
+          {visibleItems.map((item, index) => (
+            <React.Fragment key={item.id}>
+              {!collapsed && item.section && item.section !== visibleItems[index - 1]?.section && (
+                <li className={styles.sidebarSectionTitle}>{item.section}</li>
+              )}
+              {item.children ? (
+                <SidebarExpandableMenuItem
+                  item={item}
+                  isActive={isItemActive(item)}
+                  collapsed={collapsed}
+                  collapsedExpanded={collapsedExpandedItemId === item.id}
+                  onCollapsedToggle={() => setCollapsedExpandedItemId((prev) => prev === item.id ? undefined : item.id)}
+                  onNavigate={handleNavigate}
+                  currentPath={location.pathname}
+                  currentSearch={location.search}
+                  querySpecificPathIsActive={querySpecificPathIsActive}
+                  index={index}
+                />
+              ) : (
+                <SidebarMenuItem
+                  item={item}
+                  isActive={isItemActive(item)}
+                  onClick={() => handleItemClick(item)}
+                  collapsed={collapsed}
+                  index={index}
+                />
+              )}
+            </React.Fragment>
+          ))}
         </ul>
       </nav>
     </aside>

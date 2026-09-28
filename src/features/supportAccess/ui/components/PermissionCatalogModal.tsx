@@ -28,6 +28,7 @@ import { PermissionSet, PermissionAction } from "../../domain/models";
 import { inferCategoryFromActionCode } from "../../domain/policies";
 import { IPermissionSetRepository, IPermissionActionRepository } from "../../repositories/interfaces";
 import { PermissionActionPickerPanel } from "./PermissionActionPickerPanel";
+import { toSupportDataAccessMessage } from "@features/supportCore";
 
 export interface IPermissionCatalogModalProps {
   isOpen: boolean;
@@ -300,7 +301,7 @@ export const PermissionCatalogModal: React.FC<IPermissionCatalogModalProps> = ({
     } catch (err: any) {
       setStatusMessage({
         type: MessageBarType.error,
-        text: err?.message || "Không thể tải danh mục phân quyền",
+        text: toSupportDataAccessMessage(err, "Không thể tải danh mục phân quyền", "Ma trận phân quyền"),
       });
     } finally {
       setIsLoading(false);
@@ -430,7 +431,7 @@ export const PermissionCatalogModal: React.FC<IPermissionCatalogModalProps> = ({
     } catch (err: any) {
       setStatusMessage({
         type: MessageBarType.error,
-        text: err?.message || "Lỗi khi lưu Tập quyền",
+        text: toSupportDataAccessMessage(err, "Lỗi khi lưu Tập quyền", "Ma trận phân quyền"),
       });
     } finally {
       setIsLoading(false);
@@ -465,7 +466,11 @@ export const PermissionCatalogModal: React.FC<IPermissionCatalogModalProps> = ({
     } catch (err: any) {
       setStatusMessage({
         type: MessageBarType.error,
-        text: err?.message || `Lỗi khi xóa ${type === 'SET' ? 'Tập quyền' : 'Mã Hành động'}`,
+        text: toSupportDataAccessMessage(
+          err,
+          `Lỗi khi xóa ${type === 'SET' ? 'Tập quyền' : 'Mã Hành động'}`,
+          "Ma trận phân quyền",
+        ),
       });
     } finally {
       setIsLoading(false);
@@ -523,7 +528,7 @@ export const PermissionCatalogModal: React.FC<IPermissionCatalogModalProps> = ({
     } catch (err: any) {
       setStatusMessage({
         type: MessageBarType.error,
-        text: err?.message || "Lỗi khi lưu Mã Hành động",
+        text: toSupportDataAccessMessage(err, "Lỗi khi lưu Mã Hành động", "Ma trận phân quyền"),
       });
     } finally {
       setIsLoading(false);

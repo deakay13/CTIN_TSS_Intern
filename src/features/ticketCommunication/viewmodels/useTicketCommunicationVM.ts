@@ -1,6 +1,7 @@
 import * as React from "react";
 
 import type { ITicketCommunicationUiRuntime } from "../contracts/TicketCommunicationUiRuntime";
+import { toSupportDataAccessMessage } from "@features/supportCore";
 import type {
   ICommunicationUploadInput,
   ITicketCommunicationMessage,
@@ -59,7 +60,7 @@ export const useTicketCommunicationVM = (ticketId: number, runtime: ITicketCommu
         }
       }
     } catch (caught) {
-      setMessagesError(caught instanceof Error ? caught.message : "Không thể tải lịch sử email.");
+      setMessagesError(toSupportDataAccessMessage(caught, "Không thể tải lịch sử email.", "Phiếu hỗ trợ kỹ thuật"));
     } finally {
       setMessagesLoading(false);
     }
@@ -93,7 +94,7 @@ export const useTicketCommunicationVM = (ticketId: number, runtime: ITicketCommu
         : undefined) || (audience === "Customer" ? overview.customerThread : overview.vendorThreads[0]);
       await loadMessages(preferred);
     } catch (caught) {
-      setError(caught instanceof Error ? caught.message : "Không thể tải trao đổi email.");
+      setError(toSupportDataAccessMessage(caught, "Không thể tải trao đổi email.", "Phiếu hỗ trợ kỹ thuật"));
       setState("error");
     }
   }, [audience, loadMessages, runtime, selectedThread, ticketId]);
@@ -192,7 +193,13 @@ export const useTicketCommunicationVM = (ticketId: number, runtime: ITicketCommu
       if (isCurrent()) setReconciliationNotice(result.deliveryStatus === "Sent"
         ? "Đã xác nhận email đã gửi." : result.warning || "Chưa xác nhận được email đã gửi. Vui lòng kiểm tra lại sau.");
     } catch (caught) {
-      if (isCurrent()) setReconciliationError(caught instanceof Error ? caught.message : "Không thể kiểm tra kết quả gửi. Vui lòng thử lại.");
+      if (isCurrent()) {
+        setReconciliationError(toSupportDataAccessMessage(
+          caught,
+          "Không thể kiểm tra kết quả gửi. Vui lòng thử lại.",
+          "Phiếu hỗ trợ kỹ thuật",
+        ));
+      }
     } finally {
       if (isCurrent()) {
         try {

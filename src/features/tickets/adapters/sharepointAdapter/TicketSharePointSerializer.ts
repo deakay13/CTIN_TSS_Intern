@@ -95,7 +95,11 @@ export function serializeTicketUpdate(
   }
   if (changes.waitingReason !== undefined) result[TICKET_FIELDS.waitingReason] = changes.waitingReason || null;
   if (changes.approvalStatus !== undefined) result[TICKET_FIELDS.approvalStatus] = changes.approvalStatus;
-  if (changes.subject !== undefined) result[TICKET_FIELDS.subject] = changes.subject;
+  if (changes.subject !== undefined) {
+    result[TICKET_FIELDS.title] = changes.subject;
+    result[TICKET_FIELDS.subject] = changes.subject;
+  }
+  if (changes.description !== undefined) result[TICKET_FIELDS.description] = changes.description;
   if (changes.priority !== undefined) result[TICKET_FIELDS.priority] = changes.priority;
   if (changes.ticketType !== undefined) result[TICKET_FIELDS.ticketType] = changes.ticketType;
   if (changes.assignedTeamId !== undefined) {

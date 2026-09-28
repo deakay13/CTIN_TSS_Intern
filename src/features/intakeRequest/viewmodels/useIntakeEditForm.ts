@@ -1,5 +1,5 @@
 import * as React from "react";
-import type { TicketSource } from "@features/supportCore";
+import { toSupportDataAccessMessage, type TicketSource } from "@features/supportCore";
 import type { IIntakeUpdatePayload, IIntakeRequest, IIntakeAttachment } from "../models/IIntakeRequest";
 import CatalogLookupRepository from "@features/supportCatalog/repositories/CatalogLookupRepository";
 import type { WebPartContext } from "@microsoft/sp-webpart-base";
@@ -458,7 +458,7 @@ export function useIntakeEditForm({ isOpen, onClose, context, item, onUpdate }: 
         errorName: err instanceof Error ? err.name : "UnknownError",
         errorMessage: err instanceof Error ? err.message : String(err),
       }));
-      setErrorMsg(err instanceof Error ? err.message : "Cập nhật yêu cầu thất bại.");
+      setErrorMsg(toSupportDataAccessMessage(err, "Cập nhật yêu cầu thất bại.", "Yêu cầu tiếp nhận"));
     } finally {
       setIsSubmitting(false);
     }

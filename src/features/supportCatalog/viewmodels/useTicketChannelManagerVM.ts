@@ -1,4 +1,5 @@
 import * as React from "react";
+import { toSupportDataAccessMessage } from "@features/supportCore";
 
 import { MDM_PERMISSION_ACTION_CODES } from "../constants";
 import type { ITicketChannel, ITicketChannelDraft } from "../models/ITicketChannel";
@@ -48,7 +49,7 @@ export const useTicketChannelManagerVM = (repository: ITicketChannelRepository) 
     try {
       setRecords(await service.list());
     } catch (caught) {
-      setError(caught instanceof Error ? caught.message : "Không thể tải danh mục kênh tiếp nhận.");
+      setError(toSupportDataAccessMessage(caught, "Không thể tải danh mục kênh tiếp nhận.", "Kênh tiếp nhận"));
     } finally {
       setIsLoading(false);
     }
@@ -109,7 +110,7 @@ export const useTicketChannelManagerVM = (repository: ITicketChannelRepository) 
       setEditing(undefined);
       setConfirmation(undefined);
     } catch (caught) {
-      setFormError(caught instanceof Error ? caught.message : "Không thể lưu kênh tiếp nhận.");
+      setFormError(toSupportDataAccessMessage(caught, "Không thể lưu kênh tiếp nhận.", "Kênh tiếp nhận"));
     } finally {
       setIsSaving(false);
     }

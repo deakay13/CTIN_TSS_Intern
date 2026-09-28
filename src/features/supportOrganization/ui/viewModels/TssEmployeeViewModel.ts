@@ -3,7 +3,7 @@ import { ITssEmployee, IHrmEmployeeSnapshot } from '../../domain/models';
 import type { ITssEmployeeSynchronizationResult } from '../../domain/models/TssEmployeeSynchronization';
 import type { PermissionAssignment } from '../../../supportAccess/domain/models';
 import { TssRole } from '../../constants';
-import { extractSharePointErrorMessage } from '../../../../core/helper';
+import { toSupportDataAccessMessage } from '@features/supportCore';
 
 export class TssEmployeeViewModel {
   public employees: ITssEmployee[] = [];
@@ -46,7 +46,7 @@ export class TssEmployeeViewModel {
         )
       );
     } catch (error) {
-      this.errorMessage = error instanceof Error ? error.message : String(error);
+      this.errorMessage = toSupportDataAccessMessage(error, 'Không thể tải danh sách Nhân sự TSS.', 'Nhân sự TSS');
     } finally {
       this.isLoading = false;
     }
@@ -82,7 +82,7 @@ export class TssEmployeeViewModel {
         emp => emp.employmentStatus === 'Active' || emp.employmentStatus === 'Probation'
       );
     } catch (error) {
-      this.hrmSearchError = error instanceof Error ? error.message : String(error);
+      this.hrmSearchError = toSupportDataAccessMessage(error, 'Không thể tìm kiếm nhân sự HRM.', 'Nhân sự TSS');
     } finally {
       this.isSearchingHrm = false;
     }
@@ -106,7 +106,7 @@ export class TssEmployeeViewModel {
       await this.service.allocateEmployee(employeeId, tssRole);
       await this.loadEmployees();
     } catch (error) {
-      capturedError = extractSharePointErrorMessage(error);
+      capturedError = toSupportDataAccessMessage(error, 'Không thể phân bổ Nhân sự TSS.', 'Nhân sự TSS');
       this.errorMessage = capturedError;
       console.error(
         '[TssEmployeeViewModel] allocateHrmEmployee:ERROR',
@@ -178,7 +178,7 @@ export class TssEmployeeViewModel {
           successCount++;
         } catch (err) {
           failCount++;
-          lastError = extractSharePointErrorMessage(err);
+          lastError = toSupportDataAccessMessage(err, 'Không thể phân bổ Nhân sự TSS.', 'Nhân sự TSS');
           this.errorMessage = lastError;
           console.error(
             '[TssEmployeeViewModel] bulkAllocateHrmEmployees:ITEM_ERROR',
@@ -196,7 +196,7 @@ export class TssEmployeeViewModel {
         this.errorMessage = lastError;
       }
     } catch (error) {
-      lastError = extractSharePointErrorMessage(error);
+      lastError = toSupportDataAccessMessage(error, 'Không thể phân bổ Nhân sự TSS.', 'Nhân sự TSS');
       this.errorMessage = lastError;
     } finally {
       if (lastError) {
@@ -230,7 +230,7 @@ export class TssEmployeeViewModel {
       console.log('[DEBUG_SYNC_RESULT]', JSON.stringify(this.synchronizationResult, null, 2));
       await this.loadEmployees();
     } catch (error) {
-      this.synchronizationError = extractSharePointErrorMessage(error);
+      this.synchronizationError = toSupportDataAccessMessage(error, 'Không thể đồng bộ Nhân sự TSS.', 'Nhân sự TSS');
     } finally {
       this.isSynchronizing = false;
     }
@@ -271,7 +271,7 @@ export class TssEmployeeViewModel {
       await this.service.updateEmployeeStatus(emp.id || emp.employeeId, nextStatus);
       await this.loadEmployees();
     } catch (error) {
-      this.errorMessage = error instanceof Error ? error.message : String(error);
+      this.errorMessage = toSupportDataAccessMessage(error, 'Không thể cập nhật Nhân sự TSS.', 'Nhân sự TSS');
       console.error(
         '[TssEmployeeViewModel] toggleEmployeeStatus:ERROR',
         JSON.stringify({

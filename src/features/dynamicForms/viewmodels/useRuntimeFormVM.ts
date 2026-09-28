@@ -1,4 +1,5 @@
 import * as React from "react";
+import { toSupportDataAccessMessage } from "@features/supportCore";
 import type { FormAnswers } from "../models/formResponse";
 import type {
   IFormValidationFinding,
@@ -42,7 +43,7 @@ export const useRuntimeFormVM = ({
         setError(undefined);
       }
     }).catch((reason) => {
-      if (active) setError(reason instanceof Error ? reason.message : "Không thể xác định biểu mẫu phù hợp.");
+      if (active) setError(toSupportDataAccessMessage(reason, "Không thể xác định biểu mẫu phù hợp.", "Biểu mẫu"));
     }).finally(() => {
       if (active) setIsLoading(false);
     });
@@ -69,7 +70,7 @@ export const useRuntimeFormVM = ({
       setFindings(result.findings);
       return !!result.response;
     } catch (reason) {
-      setError(reason instanceof Error ? reason.message : "Không thể gửi biểu mẫu.");
+      setError(toSupportDataAccessMessage(reason, "Không thể gửi biểu mẫu.", "Biểu mẫu"));
       return false;
     } finally {
       setIsSubmitting(false);

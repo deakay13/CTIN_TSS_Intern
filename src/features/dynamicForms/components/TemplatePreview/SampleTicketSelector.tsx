@@ -6,6 +6,7 @@ import {
   type IDropdownOption,
 } from "@fluentui/react";
 import type { FormTemplateAction } from "../../models/formTemplate";
+import { formatSupportDataAccessMessage, isSupportDataAccessError } from "@features/supportCore";
 import type { IRuntimeFormContext } from "../../models/runtimeForm";
 import type {
   IFrmScopeCatalogPort,
@@ -79,9 +80,11 @@ export const SampleTicketSelector: React.FC<ISampleTicketSelectorProps> = ({
       .then((fetched) => {
         if (active) setTicketList(fetched);
       })
-      .catch(() => {
+      .catch((reason) => {
         if (active) {
-          setTicketLoadError("Không thể tải phiếu yêu cầu mẫu từ SharePoint.");
+          setTicketLoadError(isSupportDataAccessError(reason)
+            ? formatSupportDataAccessMessage("Phiếu hỗ trợ kỹ thuật")
+            : "Không thể tải phiếu yêu cầu mẫu từ SharePoint.");
         }
       })
       .then(() => {

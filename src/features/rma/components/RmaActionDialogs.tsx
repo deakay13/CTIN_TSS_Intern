@@ -10,6 +10,7 @@ import {
 import { ActionButton } from "@core/ui/buttons";
 import { CustomTextField, DropdownField } from "@core/ui/fields";
 import { SidePanel } from "@core/ui/SidePanel";
+import { toSupportDataAccessMessage } from "@features/supportCore";
 
 import type { IRmaCommunicationEvidenceCandidate } from "../contracts/IRmaIntegrationPorts";
 import type { IRmaCase, IRmaCasePatch, RmaOutcome, RmaStatus } from "../domain/RmaTypes";
@@ -145,7 +146,7 @@ export const RmaActionDialogs: React.FC<IRmaActionDialogsProps> = (props) => {
       const ok = await props.submitAction(submission);
       if (ok) props.onDismiss();
     } catch (caught) {
-      setError(caught instanceof Error ? caught.message : "Không thể cập nhật hồ sơ RMA.");
+      setError(toSupportDataAccessMessage(caught, "Không thể cập nhật hồ sơ RMA.", "RMA"));
     } finally {
       setSubmitting(false);
     }

@@ -1,3 +1,5 @@
+import { formatSupportDataAccessMessage } from "@features/supportCore";
+
 const errorMessage = (error: unknown): string => {
   if (error instanceof Error) return error.message;
   if (error && typeof error === "object" && typeof (error as { message?: unknown }).message === "string") {
@@ -27,7 +29,7 @@ export const toTicketSerialLookupMessage = (error: unknown): string => {
     return "Không thể kết nối SharePoint để tra cứu số sê-ri. Vui lòng kiểm tra kết nối mạng và thử lại.";
   }
   if (/Mã lỗi 401|Mã lỗi 403|Unauthorized|Forbidden/i.test(message)) {
-    return "Bạn không có quyền đọc danh mục Thiết bị hoặc Dự án trên SharePoint. Vui lòng liên hệ quản trị viên cấp quyền.";
+    return formatSupportDataAccessMessage("Thiết bị");
   }
   return "Không thể tra cứu số sê-ri do dữ liệu liên kết chưa hợp lệ. Vui lòng thử lại; nếu lỗi tiếp diễn, liên hệ quản trị viên.";
 };

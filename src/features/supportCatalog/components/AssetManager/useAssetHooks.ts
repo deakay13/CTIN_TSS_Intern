@@ -4,6 +4,10 @@ import type { ISupportCatalogManagement } from "../../models/ISupportCatalogMana
 import type { ISupportProject } from "../../models/ISupportProject";
 import type { VendorOption } from "../AssetCatalogManager";
 import { useRegisterMobileActions } from "@features/layout/dynamicActions";
+import {
+  isSupportDataAccessError,
+  toSupportDataAccessMessage,
+} from "@features/supportCore";
 
 export function useAssetDependencies(
   catalog: ISupportCatalogManagement,
@@ -33,8 +37,14 @@ export function useAssetDependencies(
       } else {
         setProjects((await catalog.listProjects()) || []);
       }
-    } catch {
-      setProjectsError("Không thể tải danh sách Dự án để tạo Thiết bị.");
+    } catch (error) {
+      setProjectsError(isSupportDataAccessError(error)
+        ? toSupportDataAccessMessage(
+          error,
+          "Không thể tải danh sách Dự án để tạo Thiết bị.",
+          "Dự án",
+        )
+        : "Không thể tải danh sách Dự án để tạo Thiết bị.");
     } finally {
       setIsProjectsLoading(false);
     }

@@ -4,6 +4,7 @@ import type { IDataScopePreviewTicket } from '../../domain/evaluators/TicketData
 import type { PermissionAssignment } from '../../domain/models';
 import type { IDataScopePreviewEvaluation } from '../../services/DataScopePreviewService';
 import { DataScopePreviewService } from '../../services/DataScopePreviewService';
+import { formatSupportDataAccessMessage, isSupportDataAccessError } from '@features/supportCore';
 
 export interface IDataScopePreviewVM {
   evaluation?: IDataScopePreviewEvaluation;
@@ -28,6 +29,9 @@ const isAbortError = (error: unknown): boolean =>
   error instanceof Error && error.name === 'AbortError';
 
 const getErrorMessage = (error: unknown): string => {
+  if (isSupportDataAccessError(error)) {
+    return formatSupportDataAccessMessage('Phạm vi dữ liệu');
+  }
   const code = error instanceof Error ? error.message : '';
   if (code === 'DATA_SCOPE_PREVIEW_PARTICIPANT_LIMIT' || code === 'DATA_SCOPE_PREVIEW_FILTER_LIMIT') {
     return 'Phạm vi có quá nhiều điều kiện để truy vấn an toàn. Vui lòng thu hẹp phạm vi dữ liệu.';

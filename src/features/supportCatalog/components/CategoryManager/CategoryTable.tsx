@@ -26,6 +26,46 @@ const renderTwoLines = (text?: string) => {
   );
 };
 
+const REGION_BADGE_STYLES: Record<string, { color: string; backgroundColor: string; borderColor: string }> = {
+  "Toàn quốc": { color: "#1d4ed8", backgroundColor: "#eff6ff", borderColor: "#bfdbfe" },
+  "Miền Bắc": { color: "#6d28d9", backgroundColor: "#f5f3ff", borderColor: "#ddd6fe" },
+  "Miền Trung": { color: "#b45309", backgroundColor: "#fffbeb", borderColor: "#fde68a" },
+  "Miền Nam": { color: "#047857", backgroundColor: "#ecfdf5", borderColor: "#a7f3d0" },
+};
+
+const RegionBadge: React.FC<{ region?: string | null }> = ({ region }) => {
+  const label = formatRegionDisplay(region as any) || "—";
+  const style = REGION_BADGE_STYLES[label] || {
+    color: "#475569",
+    backgroundColor: "#f8fafc",
+    borderColor: "#cbd5e1",
+  };
+
+  return (
+    <span
+      aria-label={label}
+      title={label}
+      style={{
+        display: "inline-flex",
+        alignItems: "center",
+        gap: "5px",
+        padding: "3px 9px",
+        borderRadius: "999px",
+        border: `1px solid ${style.borderColor}`,
+        backgroundColor: style.backgroundColor,
+        color: style.color,
+        fontSize: "12px",
+        fontWeight: 600,
+        lineHeight: 1.25,
+        whiteSpace: "nowrap",
+      }}
+    >
+      <span aria-hidden="true" style={{ width: 6, height: 6, borderRadius: "50%", backgroundColor: style.color }} />
+      {label}
+    </span>
+  );
+};
+
 export interface ICategoryTableProps {
   categories: readonly ISupportCategory[];
   hasManageRole: boolean;
@@ -88,7 +128,7 @@ export const CategoryTable: React.FC<ICategoryTableProps> = ({
     },
     {
       id: "region", title: "Khu vực", width: "140px", sortAccessor: (item) => formatRegionDisplay(item.region as any),
-      render: (item) => <div style={{ textAlign: "center" }}><span style={{ padding: "4px 8px", borderRadius: "4px", backgroundColor: "#f3f2f1", fontSize: "13px" }}>{formatRegionDisplay(item.region as any) || "—"}</span></div>,
+      render: (item) => <div style={{ textAlign: "center" }}><RegionBadge region={item.region} /></div>,
     },
     {
       id: "serviceGroup", title: "Nhóm dịch vụ", width: "180px", sortAccessor: (item) => item.serviceGroup || "",
@@ -165,7 +205,7 @@ export const CategoryTable: React.FC<ICategoryTableProps> = ({
       fields: [
         { label: "Số điện thoại", value: item.phone || "—" },
         { label: "Email", value: item.email || "—" },
-        { label: "Khu vực", value: formatRegionDisplay(item.region as any) },
+        { label: "Khu vực", value: <RegionBadge region={item.region} /> },
         { label: "Nhóm dịch vụ", value: item.serviceGroup || "Bảo hành" },
       ],
     };

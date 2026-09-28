@@ -1,5 +1,6 @@
 import * as React from "react";
 import { saveAs } from "file-saver";
+import { toSupportDataAccessMessage } from "@features/supportCore";
 import { PROJECT_IMPORT_MAX_FILE_SIZE_MB } from "../constants";
 import { ProjectDataParser, IParsedProjectRecord, IColumnMapping } from "../services/ProjectDataParser";
 import type { IProjectDataImportResult } from "../services/ProjectDataImportService";
@@ -146,8 +147,8 @@ export function useProjectDataImportVM(options: IProjectDataImportVMOptions) {
       setIsCheckingModalOpen(false);
     } catch (failure) {
       if (!active()) return;
-      const message = failure instanceof Error ? failure.message : String(failure);
-      setError("Không thể đọc hoặc đối soát tập tin. " + message);
+      const message = toSupportDataAccessMessage(failure, "Không thể đọc hoặc đối soát tập tin.", "Nhập dữ liệu");
+      setError(message);
       setCheckSteps(prev => prev.map(step => step.id === activeStep ? { ...step, status: "error", detail: message } : step));
     } finally {
       busy.current = false;
@@ -179,8 +180,8 @@ export function useProjectDataImportVM(options: IProjectDataImportVMOptions) {
         setStatusMessage(importResult.failedRows.length ? "Đã nhập xong, có dòng cần kiểm tra." : "Đã nhập dữ liệu thành công.");
       }
     } catch (failure) {
-      errorMessage = failure instanceof Error ? failure.message : String(failure);
-      if (mounted.current) setError("Không thể nhập dữ liệu. " + errorMessage);
+      errorMessage = toSupportDataAccessMessage(failure, "Không thể nhập dữ liệu.", "Nhập dữ liệu");
+      if (mounted.current) setError(errorMessage);
     }
     try {
       await options.dependencies.historyService.save({
@@ -193,7 +194,10 @@ export function useProjectDataImportVM(options: IProjectDataImportVMOptions) {
       });
     } catch (failure) {
       console.error(JSON.stringify({ event: "project-data-import-batch-log-failed", error: failure instanceof Error ? failure.message : String(failure) }));
-      if (mounted.current) setHistoryWarning(`Không lưu đầy đủ lịch sử nhập: ${failure instanceof Error ? failure.message : "Không nhận được phản hồi hợp lệ từ hệ thống."} Kết quả nhập ở trên không thay đổi.`);
+      if (mounted.current) {
+        const historyError = toSupportDataAccessMessage(failure, "Không nhận được phản hồi hợp lệ từ hệ thống.", "Nhập dữ liệu");
+        setHistoryWarning(`Không lưu đầy đủ lịch sử nhập: ${historyError} Kết quả nhập ở trên không thay đổi.`);
+      }
     } finally {
       busy.current = false;
       if (mounted.current) setIsWorking(false);

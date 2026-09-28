@@ -1,4 +1,5 @@
 import * as React from "react";
+import { toSupportDataAccessMessage } from "@features/supportCore";
 
 export interface ICatalogEditor<TRecord, TDraft> {
   list(): Promise<readonly TRecord[]>;
@@ -16,6 +17,7 @@ export interface ICatalogEditorVM<TRecord, TDraft> {
 
 export const useCatalogEditorVM = <TRecord extends { id: number }, TDraft>(
   editor: ICatalogEditor<TRecord, TDraft>,
+  resourceName?: string,
 ): ICatalogEditorVM<TRecord, TDraft> => {
   const [records, setRecords] = React.useState<readonly TRecord[]>([]);
   const [isLoading, setIsLoading] = React.useState(true);
@@ -26,7 +28,7 @@ export const useCatalogEditorVM = <TRecord extends { id: number }, TDraft>(
     setIsLoading(true);
     setError(undefined);
     try { setRecords(await editor.list()); }
-    catch (loadError) { setError(loadError instanceof Error ? loadError.message : "Không thể tải dữ liệu danh mục."); }
+    catch (loadError) { setError(toSupportDataAccessMessage(loadError, "Không thể tải dữ liệu danh mục.", resourceName)); }
     finally { setIsLoading(false); }
   }, [editor]);
 
@@ -44,7 +46,7 @@ export const useCatalogEditorVM = <TRecord extends { id: number }, TDraft>(
       });
       return saved;
     } catch (saveError) {
-      const msg = saveError instanceof Error ? saveError.message : "Không thể lưu dữ liệu danh mục.";
+      const msg = toSupportDataAccessMessage(saveError, "Không thể lưu dữ liệu danh mục.", resourceName);
       setError(msg);
       throw new Error(msg);
     } finally { setIsSaving(false); }

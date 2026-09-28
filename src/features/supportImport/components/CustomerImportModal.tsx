@@ -5,6 +5,7 @@ import { useIsMobile } from "@core/hooks";
 import ActionButton from "@core/ui/buttons/ActionButton";
 import { InlineAlert } from "@core/ui/InlineAlert";
 import { Modal } from "@core/ui/Modal";
+import { toSupportDataAccessMessage } from "@features/supportCore";
 import type {
   CustomerImportPreviewStatus,
   ICustomerImportPreview,
@@ -184,7 +185,7 @@ export const CustomerImportModal: React.FC<ICustomerImportModalProps> = ({
     try {
       setPreview(await service.preview(selected));
     } catch (caught) {
-      setError(caught instanceof Error ? caught.message : String(caught));
+      setError(toSupportDataAccessMessage(caught, "Không thể đọc dữ liệu Khách hàng.", "Khách hàng"));
     } finally {
       setIsPreparing(false);
     }
@@ -226,7 +227,7 @@ export const CustomerImportModal: React.FC<ICustomerImportModalProps> = ({
       setResult(nextResult);
       if (nextResult.successCount > 0) await onImported();
     } catch (caught) {
-      setError(caught instanceof Error ? caught.message : String(caught));
+      setError(toSupportDataAccessMessage(caught, "Không thể nhập dữ liệu Khách hàng.", "Khách hàng"));
     } finally {
       setIsRunning(false);
     }
