@@ -1189,6 +1189,7 @@ describe("TicketCommandService", () => {
     });
     const inProgress = await store.update(created.value!.id, {
       status: "InProgress",
+      severityId: 3,
       assignedTeamId: 7,
       primaryAssigneeId: "agent@example.com",
     });
@@ -1222,6 +1223,30 @@ describe("TicketCommandService", () => {
 
   });
 
+  it("cancels an untriaged New Ticket without signalling SLA it never started", async () => {
+    const { service, sla, store } = createService();
+    const signalled: string[] = [];
+    sla.signalMilestone = async (_ticketId, milestone) => {
+      signalled.push(milestone);
+      throw new Error("Ticket has an invalid SeverityId lookup.");
+    };
+    const created = await service.create({
+      actor, occurredAt: new Date(), correlationId: "corr-cancel-new", subject: "A", description: "B", source: "Manual",
+      requesterEmail: actor.email, customerId: 1, projectId: 2,
+    });
+    expect(created.value?.severityId).toBeUndefined();
+
+    const result = await service.cancel({
+      actor, occurredAt: new Date(), correlationId: "corr-cancel-new-2", ticketId: created.value!.id,
+      reason: "Duplicate", expectedVersion: created.value!.version,
+    });
+
+    expect(result).toMatchObject({ ok: true });
+    expect(signalled).toEqual([]);
+    expect((await store.getById(created.value!.id))?.status).toBe("Cancelled");
+    expect(store.activities.filter((item) => item.persistenceState === "Pending")).toHaveLength(0);
+  });
+
   it("reconciles a committed Waiting transition without replaying SLA or creating another journal", async () => {
     const { service, sla, store } = createService();
     const created = await service.create({
@@ -1241,6 +1266,7 @@ describe("TicketCommandService", () => {
     });
     const inProgress = await store.update(created.value!.id, {
       status: "InProgress",
+      severityId: 3,
       assignedTeamId: 7,
       primaryAssigneeId: "agent@example.com",
     });

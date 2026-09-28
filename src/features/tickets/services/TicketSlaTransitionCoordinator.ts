@@ -443,6 +443,9 @@ export class TicketSlaTransitionCoordinator {
         Number.isNaN(occurredAt.getTime()) ? command.occurredAt : occurredAt,
       ).then(() => undefined);
     }
+    // SLA starts only once a Severity exists (triage or OutOfScope). An
+    // untriaged Ticket (e.g. cancelled while New) has no SLA to signal.
+    if (!ticket.severityId) return Promise.resolve();
     if (step.kind === "pause") return this.options.sla.pause(ticket.id, step.reason, command.occurredAt, key, command.correlationId);
     if (step.kind === "resume") return this.options.sla.resume(ticket.id, command.occurredAt, key, command.correlationId);
     return this.options.sla.signalMilestone(ticket.id, step.milestone, command.occurredAt, key, command.correlationId);
