@@ -10,6 +10,8 @@ export interface IAssignmentFormValues {
   teamChangeReason?: string;
   /** Transient routing selection; persistence awaits the approved Ticket schema. */
   routingRegion?: string;
+  /** Resolved support region of the selected assignee. */
+  assigneeRegion?: string;
   routingProjectKey?: string;
   routingDomainKey?: string;
   routingSpecializationKey?: string;

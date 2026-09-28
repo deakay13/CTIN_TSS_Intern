@@ -1,5 +1,5 @@
 import * as React from "react";
-import { create } from "react-test-renderer";
+import { act, create } from "react-test-renderer";
 
 jest.mock("@core", () => ({
   ListEmptyState: () => null,
@@ -212,6 +212,7 @@ describe("TicketQueue", () => {
 
   it("only exposes workflow actions valid for the current Ticket status", () => {
     const assigned = create(React.createElement(TicketQueue, {
+      availableActions: { assign: true, close: true, status: true },
       isLoading: false,
       items: [{
         ...ticket,
@@ -223,16 +224,17 @@ describe("TicketQueue", () => {
       onOpenTicket: jest.fn(),
       onActionTicket: jest.fn(),
     }));
-    const assignedKeys = assigned.root.findByProps({ "data-component": "icon-button" }).props.menuProps.items.map((item: { key: string }) => item.key);
+    const assignedMenu = assigned.root.findByProps({ "data-component": "icon-button" }).props.menuProps.items;
+    const assignedKeys = assignedMenu.map((item: { key: string }) => item.key);
     expect(assigned.root.findByProps({ "data-component": "icon-button" }).props.iconProps.iconName).toBe("MoreVertical");
     expect(assigned.root.findByProps({ "data-component": "icon-button" }).props.className).toBe("overflowActionButton");
-    const assignedStatusItem = assigned.root.findByProps({ "data-component": "icon-button" }).props.menuProps.items.find((item: { key: string }) => item.key === "status");
     expect(assignedKeys).toContain("status");
-    expect(assignedStatusItem.text).toBe("Bắt đầu xử lý");
-    expect(assignedKeys).not.toContain("assign");
+    expect(assignedMenu.find((item: { key: string }) => item.key === "status").text).toBe("Bắt đầu xử lý");
+    expect(assignedKeys).toContain("assign");
     expect(assignedKeys).not.toContain("close");
 
     const pendingApproval = create(React.createElement(TicketQueue, {
+      availableActions: { approve: true, close: true, reject: true },
       isLoading: false,
       items: [{
         ...ticket,
@@ -248,6 +250,7 @@ describe("TicketQueue", () => {
 
   it("labels resume and wait actions from the persisted status and RBAC capability", () => {
     const waiting = create(React.createElement(TicketQueue, {
+      availableActions: { status: true },
       isLoading: false,
       items: [{
         ...ticket,
@@ -263,6 +266,7 @@ describe("TicketQueue", () => {
     expect(waitingStatusItem.text).toBe("Tiếp tục xử lý");
 
     const inProgress = create(React.createElement(TicketQueue, {
+      availableActions: { status: true },
       isLoading: false,
       items: [{ ...ticket, status: "InProgress", workflowCapabilities: { canWait: true } }],
       onOpenTicket: jest.fn(),
@@ -270,6 +274,98 @@ describe("TicketQueue", () => {
     }));
     const waitStatusItem = inProgress.root.findByProps({ "data-component": "icon-button" }).props.menuProps.items.find((item: { key: string }) => item.key === "status");
     expect(waitStatusItem.text).toBe("Chuyển sang chờ");
+  });
+
+  it("renders every configured action inside the overflow menu, including manual SLA milestone recording", async () => {
+    const onActionTicket = jest.fn();
+    const actionableTicket: ITicketQueueItem = {
+      ...ticket,
+      status: "InProgress",
+      assignedTeamId: 1,
+      assigneeEmail: "agent@ctin.vn",
+      workflowCapabilities: {
+        canWait: true,
+        canResolve: true,
+        canWorklog: true,
+        canUpdateResolutionContent: true,
+        canCancel: true,
+        canMilestone: true,
+      },
+    };
+    let renderer: ReturnType<typeof create> | undefined;
+    await act(async () => {
+      renderer = create(React.createElement(TicketQueue, {
+        availableActions: {
+          status: true,
+          resolve: true,
+          worklog: true,
+          resolutionContent: true,
+          cancel: true,
+          milestone: true,
+        },
+        isLoading: false,
+        items: [actionableTicket],
+        onActionTicket,
+        onOpenTicket: jest.fn(),
+        renderActionExtension: () => React.createElement("button", { "data-testid": "rma-action" }, "Tạo RMA"),
+      }));
+      await Promise.resolve();
+    });
+    if (!renderer) throw new Error("TicketQueue did not render.");
+
+    const menuItems = renderer.root.findByProps({ "data-component": "icon-button" }).props.menuProps.items;
+    const menuLabels = menuItems.map((item: { text?: string }) => item.text).filter(Boolean);
+    expect(menuLabels).toEqual(expect.arrayContaining([
+      "Chuyển sang chờ",
+      "Hoàn tất xử lý",
+      "Ghi nhật ký xử lý",
+      "Cập nhật nội dung xử lý",
+      "Hủy phiếu",
+      "Ghi nhận mốc SLA",
+    ]));
+    expect(renderer.root.findByProps({ "data-testid": "rma-action" })).toBeDefined();
+
+    const worklogItem = menuItems.find((item: { key: string }) => item.key === "worklog");
+    worklogItem.onClick();
+    expect(onActionTicket).toHaveBeenCalledWith(actionableTicket, "worklog");
+  });
+
+  it("uses the detail assignment logic for in-scope and out-of-scope tickets", () => {
+    const outOfScope = create(React.createElement(TicketQueue, {
+      availableActions: { assign: true, correctScope: true },
+      isLoading: false,
+      items: [{
+        ...ticket,
+        status: "Assigned",
+        assigneeEmail: "agent@ctin.vn",
+        scopeStatus: "OutOfScope",
+        scopeResolutionState: "OutOfScope",
+        workflowCapabilities: { canAssign: true, canCorrectScope: true },
+      }],
+      onActionTicket: jest.fn(),
+      onOpenTicket: jest.fn(),
+    }));
+    const outOfScopeMenu = outOfScope.root.findByProps({ "data-component": "icon-button" }).props.menuProps.items;
+    expect(outOfScopeMenu.find((item: { key: string }) => item.key === "assign").text).toBe("Cập nhật thông tin");
+    expect(outOfScopeMenu.some((item: { key: string }) => item.key === "correctScope")).toBe(false);
+
+    const inScope = create(React.createElement(TicketQueue, {
+      availableActions: { assign: true, correctScope: true },
+      isLoading: false,
+      items: [{
+        ...ticket,
+        status: "Assigned",
+        assigneeEmail: "agent@ctin.vn",
+        scopeStatus: "InScope",
+        scopeResolutionState: "Matched",
+        workflowCapabilities: { canAssign: true, canCorrectScope: true },
+      }],
+      onActionTicket: jest.fn(),
+      onOpenTicket: jest.fn(),
+    }));
+    const inScopeMenu = inScope.root.findByProps({ "data-component": "icon-button" }).props.menuProps.items;
+    expect(inScopeMenu.find((item: { key: string }) => item.key === "assign").text).toBe("Cập nhật phân bổ");
+    expect(inScopeMenu.some((item: { key: string }) => item.key === "correctScope")).toBe(false);
   });
 
   it("renders mobile cards with scope details and direct tap interaction when on mobile", () => {

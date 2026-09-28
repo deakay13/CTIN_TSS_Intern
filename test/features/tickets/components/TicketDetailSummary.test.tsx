@@ -39,6 +39,14 @@ const renderHeaderStatus = (status: string): string => {
 describe("TicketDetailSummary", () => {
   afterEach(() => jest.restoreAllMocks());
 
+  it("does not render the ticket summary under the ticket number", () => {
+    const renderer = create(
+      <TicketDetailSummary ticket={{ ...createTicket(), summary: "SUMMARY-REMOVED" }} />,
+    );
+
+    expect(JSON.stringify(renderer.toJSON())).not.toContain("SUMMARY-REMOVED");
+  });
+
   it("hiển thị tên và số sê-ri từ snapshot của phiếu", () => {
     const renderer = create(<TicketDetailSummary ticket={{
       ...createTicket(),
@@ -50,7 +58,8 @@ describe("TicketDetailSummary", () => {
 
     expect(values).toContain("Khách hàng CTIN");
     expect(values).toContain("Dự án hỗ trợ");
-    expect(values).toContain("Bộ định tuyến - Seri: SN-001");
+    expect(values).toContain("Bộ định tuyến");
+    expect(values).toContain("SN-001");
   });
 
   it.each([
@@ -85,17 +94,30 @@ describe("TicketDetailSummary", () => {
     expect(JSON.stringify(renderer.toJSON())).not.toContain("Mức 26");
   });
 
-  it("chuẩn hóa severity của SN ngoài phạm vi thành Out of scope", () => {
+  it("hiển thị Level của severity cho Ticket ngoài phạm vi", () => {
     const renderer = create(<TicketDetailSummary ticket={{
       ...createTicket(),
       scopeResolutionState: "OutOfScope",
       severityId: 15,
       severityCode: "SVRT-04",
+      severityLevel: "15",
     }} />);
     const severityLabel = renderer.root.findAllByType("dt")
       .find((node) => node.children.join("") === "Mức độ nghiêm trọng");
 
-    expect(severityLabel?.parent?.findByType("dd").children.join("")).toBe("Out of scope");
+    expect(severityLabel?.parent?.findByType("dd").children.join("")).toBe("15");
+  });
+
+  it("hiển thị Level thay cho mã severity nội bộ", () => {
+    const renderer = create(<TicketDetailSummary ticket={{
+      ...createTicket(),
+      severityCode: "SVRT-15",
+      severityLevel: "15",
+    }} />);
+    const severityLabel = renderer.root.findAllByType("dt")
+      .find((node) => node.children.join("") === "Mức độ nghiêm trọng");
+
+    expect(severityLabel?.parent?.findByType("dd").children.join("")).toBe("15");
   });
 
   it.each([
@@ -162,7 +184,8 @@ describe("TicketDetailSummary", () => {
     });
 
     expect(iconMap["Khách hàng"]).toBe("CityNext");
-    expect(iconMap["Thiết bị / Seri"]).toBe("Devices3");
+    expect(iconMap["Tên thiết bị"]).toBe("Devices3");
+    expect(iconMap["Số serial"]).toBe("NumberField");
     expect(iconMap["Độ ưu tiên"]).toBe("Flag");
     expect(iconMap["Danh mục hỗ trợ"]).toBe("FolderOpen");
     expect(iconMap["Người xử lý"]).toBe("UserFollowed");

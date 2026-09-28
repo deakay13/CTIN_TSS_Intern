@@ -20,6 +20,7 @@ import type {
 } from "../models/ISlaProjectCatalog";
 import {
   getProjectSlaEffectivePeriodIssue,
+  isProjectSlaProjectExpired,
   PROJECT_OPEN_ENDED_DATE_KEY,
 } from "../policies/ProjectSlaMappingEffectivePeriodPolicy";
 
@@ -29,6 +30,16 @@ type IMappingItem = Record<string, number | string | boolean | {
   SeverityCode?: string;
   Level?: string;
 } | undefined>;
+
+type IProjectItem = Record<string, unknown> & {
+  CustomerId?: {
+    Id?: unknown;
+    CustomerCode?: unknown;
+    CustomerName?: unknown;
+    Title?: unknown;
+  };
+  CustomerIdId?: unknown;
+};
 
 const OPEN_ENDED_EFFECTIVE_TO = `${PROJECT_OPEN_ENDED_DATE_KEY}T23:59:59Z`;
 
@@ -97,7 +108,9 @@ export default class ProjectSlaMappingRepository
     if (!Number.isInteger(mapping.priority) || mapping.priority <= 0) throw new Error("Priority must be a positive integer.");
     const projectServicePeriod = await this.getProjectServicePeriod(mapping.projectId);
     const periodIssue = getProjectSlaEffectivePeriodIssue(mapping, projectServicePeriod);
-    if (periodIssue) throw new Error(periodIssue);
+    if (periodIssue && !isProjectSlaProjectExpired(projectServicePeriod)) {
+      throw new Error(periodIssue);
+    }
     const severityId = await this.resolveSeverityId(mapping.severity);
     const duplicate = await this.getItems<IMappingItem>(this.listTitle(), {
       select: ["Id", "Priority", "EffectiveFrom", "EffectiveTo"],
@@ -246,10 +259,22 @@ export default class ProjectSlaMappingRepository
 
   /** Read-only project catalog used by the SLA mapping form. */
   public async getProjectOptions(): Promise<readonly ISlaProjectOption[]> {
-    const items = await this.getAllItems<Record<string, number | string | boolean | undefined>>(
+    const items = await this.getAllItems<IProjectItem>(
       ENV_TSS_PROJECTS_LIST_TITLE,
       {
-        select: ["Id", "ProjectCode", "ProjectName", "ServiceStartDate", "ServiceEndDate"],
+        select: [
+          "Id",
+          "ProjectCode",
+          "ProjectName",
+          "CustomerId/Id",
+          "CustomerId/CustomerCode",
+          "CustomerId/CustomerName",
+          "CustomerId/Title",
+          "CustomerIdId",
+          "ServiceStartDate",
+          "ServiceEndDate",
+        ],
+        expand: ["CustomerId"],
         orderBy: [{ field: "ProjectCode", ascending: true }],
         top: 200,
       },
@@ -258,6 +283,13 @@ export default class ProjectSlaMappingRepository
       const id = Number(item.Id);
       const code = typeof item.ProjectCode === "string" ? item.ProjectCode.trim() : "";
       const name = typeof item.ProjectName === "string" ? item.ProjectName.trim() : "";
+      const customerId = Number(item.CustomerId?.Id ?? item.CustomerIdId);
+      const customerCode = this.optionalText(item.CustomerId?.CustomerCode)
+        || this.optionalText(item.CustomerId?.Title)
+        || this.optionalText(item.CustomerId?.CustomerName);
+      const customerName = this.optionalText(item.CustomerId?.CustomerName)
+        || this.optionalText(item.CustomerId?.Title)
+        || customerCode;
       // SLA mappings may be imported for historical or expired projects too.
       // Service dates control operational visibility, not whether a project
       // can be referenced by an SLA definition from the database import.
@@ -266,6 +298,9 @@ export default class ProjectSlaMappingRepository
         id,
         code,
         name: name || code,
+        ...(Number.isInteger(customerId) && customerId > 0 ? { customerId } : {}),
+        ...(customerCode ? { customerCode } : {}),
+        ...(customerName ? { customerName } : {}),
         serviceStartDate: this.optionalDateOnly(item.ServiceStartDate),
         serviceEndDate: this.optionalDateOnly(item.ServiceEndDate),
       });
@@ -277,5 +312,11 @@ export default class ProjectSlaMappingRepository
     return typeof value === "string" && /^\d{4}-\d{2}-\d{2}/.test(value)
       ? value.slice(0, 10)
       : undefined;
+  }
+
+  private optionalText(value: unknown): string | undefined {
+    if (typeof value !== "string") return undefined;
+    const text = value.trim();
+    return text || undefined;
   }
 }

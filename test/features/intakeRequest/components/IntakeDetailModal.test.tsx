@@ -118,6 +118,50 @@ describe("IntakeDetailModal", () => {
     expect(labels).not.toContain("Từ chối");
   });
 
+  it("uses neutral labels for linked system information", () => {
+    const root = create(
+      <IntakeDetailModal
+        isOpen={true}
+        onClose={jest.fn()}
+        item={makeItem({
+          suggestedCustomerId: "VCB",
+          suggestedProjectId: "PROJECT-1",
+          suggestedDeviceId: "DEVICE-1",
+          suggestedSerial: "SERIAL-1",
+        })}
+      />,
+    ).root;
+
+    const text = extractText(root);
+    expect(text).toContain("Khách hàng:");
+    expect(text).toContain("Dự án:");
+    expect(text).toContain("Thiết bị:");
+    expect(text).toContain("Số Serial:");
+    expect(text).not.toContain("Gợi ý Khách hàng:");
+    expect(text).not.toContain("Gợi ý Dự án:");
+    expect(text).not.toContain("Gợi ý Thiết bị:");
+    expect(text).not.toContain("Gợi ý Số Serial:");
+  });
+
+  it("shows sender data under To and keeps Cc separate", () => {
+    const root = create(
+      <IntakeDetailModal
+        isOpen={true}
+        onClose={jest.fn()}
+        item={makeItem({
+          emailCcRecipients: ["copy@ctin.vn"],
+        })}
+      />,
+    ).root;
+
+    const text = extractText(root);
+    expect(text).toContain("To:");
+    expect(text).toContain("a@example.com");
+    expect(text).not.toContain("Từ:");
+    expect(text).toContain("Cc:");
+    expect(text).toContain("copy@ctin.vn");
+  });
+
   it("shows the original intake code for a duplicate without requiring a converted ticket", () => {
     const root = create(
       <IntakeDetailModal

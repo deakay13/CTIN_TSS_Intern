@@ -196,22 +196,24 @@ describe("TicketActionPanel workflow feedback", () => {
   it("shows assignment success before closing the panel", async () => {
     const onClose = jest.fn();
     const onSubmitAssignment: NonNullable<React.ComponentProps<typeof TicketActionPanel>["onSubmitAssignment"]> = jest.fn(async () => undefined);
-    const renderer = create(React.createElement(TicketActionPanel, {
-      isOpen: true,
-      ticket,
-      initialAction: "assign",
-      onClose,
-      onSubmitAssignment,
-    }));
-    await act(async () => undefined);
+    let renderer!: ReturnType<typeof create>;
+    await act(async () => {
+      renderer = create(React.createElement(TicketActionPanel, {
+        isOpen: true,
+        ticket,
+        initialAction: "assign",
+        onClose,
+        onSubmitAssignment,
+      }));
+    });
 
     await act(async () => {
       await renderer.root.findByProps({ "data-component": "assignment-step" }).props.onSubmit();
     });
 
-    expect(renderer.root.findByProps({ "data-component": "inline-alert" }).props.message).toBe("Đã phân bổ nhân sự xử lý thành công.");
+    expect(renderer.root.findByProps({ "data-component": "inline-alert" }).props.message).toBe("Đã phân công và bắt đầu xử lý phiếu thành công.");
     expect(onClose).not.toHaveBeenCalled();
-    renderer.unmount();
+    act(() => renderer.unmount());
   });
 
   it("shows a post-commit assignment warning returned by the command", async () => {

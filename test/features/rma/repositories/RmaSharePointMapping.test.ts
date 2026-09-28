@@ -14,7 +14,7 @@ const row = {
   TicketId: { Id: 42, TicketCode: "TSS-0042" },
   CustomerId: { Id: 2, CustomerCode: "CUS-02", CustomerName: "Khách hàng A" },
   ProjectId: { Id: 3, ProjectCode: "PRJ-03", ProjectName: "Dự án A" },
-  OldDeviceId: { Id: 501, DeviceCode: "DEV-501" },
+  OldDeviceId: { Id: 501, DeviceCode: "DEV-501", DeviceName: "Cisco Router" },
   OldSerialSnapshot: "OLD-01",
   OwnerId: { Id: 17, FullName: "Nguyễn Văn A", Title: "Nguyen Van A" },
   VendorId: { Id: 7, VendorID: "VEN-07", VendorName: "Cisco" },
@@ -34,10 +34,10 @@ describe("RMA SharePoint mapping", () => {
       "TicketId/Id", "TicketId/TicketCode",
       "CustomerId/Id", "CustomerId/CustomerCode",
       "ProjectId/Id", "ProjectId/ProjectCode",
-      "OldDeviceId/Id", "OldDeviceId/DeviceCode",
+      "OldDeviceId/Id", "OldDeviceId/DeviceCode", "OldDeviceId/DeviceName",
       "OwnerId/Id", "OwnerId/FullName", "OwnerId/Title",
       "VendorId/Id", "VendorId/VendorID", "VendorId/VendorName",
-      "NewDeviceId/Id", "NewDeviceId/DeviceCode",
+      "NewDeviceId/Id", "NewDeviceId/DeviceCode", "NewDeviceId/DeviceName",
     ]));
     expect(RMA_CASE_EXPAND).toEqual([
       "TicketId", "CustomerId", "ProjectId", "OldDeviceId", "OwnerId", "VendorId", "NewDeviceId",
@@ -48,6 +48,7 @@ describe("RMA SharePoint mapping", () => {
   test("prefers the Vietnamese employee FullName and preserves the opaque ETag", () => {
     expect(mapRmaCase(row)).toMatchObject({
       id: 31,
+      oldDeviceName: "Cisco Router",
       ownerName: "Nguyễn Văn A",
       rmaCreatedAt: "2026-09-11",
       version: 'W/"3"',

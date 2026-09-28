@@ -7,6 +7,9 @@ import type {
   IRmaVendorCommunicationSummary,
   IRmaTicketPort,
   IRmaTicketSnapshot,
+  IRmaMdmPort,
+  IRmaDeviceSnapshot,
+  IRmaProjectSnapshot,
 } from "../contracts/IRmaIntegrationPorts";
 import type { IRmaAttachmentRepository, IRmaEventRepository } from "../contracts/IRmaRepositories";
 import type { IRmaActor } from "../domain/RmaCommands";
@@ -50,6 +53,7 @@ export interface IRmaDetailVMOptions {
   readonly authorization: IRmaAuthorizationPort;
   readonly communication: IRmaVendorCommunicationPort;
   readonly tickets?: Pick<IRmaTicketPort, "getById">;
+  readonly mdm?: Pick<IRmaMdmPort, "getDeviceById" | "getProjectById">;
   readonly workflow: RmaWorkflowService;
   readonly replacement: RmaReplacementCoordinator;
   readonly getOperationWarnings?: (rmaCaseId: number) => readonly string[];
@@ -92,6 +96,8 @@ export const useRmaDetailVM = (options: IRmaDetailVMOptions) => {
   const [timeline, setTimeline] = React.useState<readonly IRmaEvent[]>([]);
   const [attachments, setAttachments] = React.useState<readonly IRmaEvidenceAttachment[]>([]);
   const [ticket, setTicket] = React.useState<IRmaTicketSnapshot>();
+  const [device, setDevice] = React.useState<IRmaDeviceSnapshot>();
+  const [project, setProject] = React.useState<IRmaProjectSnapshot>();
   const [actions, setActions] = React.useState<readonly IRmaActionDescriptor[]>([]);
   const [error, setError] = React.useState<string>();
   const [mutationKey, setMutationKey] = React.useState<string>();
@@ -137,6 +143,9 @@ export const useRmaDetailVM = (options: IRmaDetailVMOptions) => {
       const decisions = await options.authorization.evaluateMany(actor.email, permissions, resource);
       if (requestId !== requestRef.current) return;
       const ticketSnapshot = options.tickets ? await options.tickets.getById(current.ticketId) : undefined;
+      const [deviceResult, projectResult] = options.mdm
+        ? await Promise.allSettled([options.mdm.getDeviceById(current.oldDeviceId), options.mdm.getProjectById(current.projectId)])
+        : [];
       if (requestId !== requestRef.current) return;
       const terminalEvent = eventPage.items
         .filter((event) => event.eventType === "VendorRejected" || event.eventType === "Cancelled" || event.eventType === "Closed")
@@ -147,6 +156,8 @@ export const useRmaDetailVM = (options: IRmaDetailVMOptions) => {
         terminalEvent?.statusBefore,
       );
       setRmaCase(current); setTimeline(eventPage.items); setAttachments(files); setTicket(ticketSnapshot);
+      setDevice(deviceResult?.status === "fulfilled" ? deviceResult.value : undefined);
+      setProject(projectResult?.status === "fulfilled" ? projectResult.value : undefined);
       setActions(keys.filter((key) => decisions[actionCatalog[key].permission]).map((key) => ({
         key,
         ...actionCatalog[key],
@@ -161,7 +172,7 @@ export const useRmaDetailVM = (options: IRmaDetailVMOptions) => {
       if (requestId !== requestRef.current) return;
       setError(caught instanceof Error ? caught.message : "Không thể tải hồ sơ RMA."); setState("error");
     }
-  }, [actor, loadCommunication, options.attachments, options.authorization, options.caseService, options.events, options.rmaCaseId, options.tickets]);
+  }, [actor, loadCommunication, options.attachments, options.authorization, options.caseService, options.events, options.mdm, options.rmaCaseId, options.tickets]);
 
   React.useEffect(() => { void load(); return () => { requestRef.current += 1; }; }, [load]);
 
@@ -265,7 +276,7 @@ export const useRmaDetailVM = (options: IRmaDetailVMOptions) => {
   }, [actor, canReconcile, mutate, options.replacement, rmaCase]);
 
   return {
-    state, error, rmaCase, ticket, timeline, attachments, actions,
+    state, error, rmaCase, ticket, device, project, timeline, attachments, actions,
     operationWarnings: (options.getOperationWarnings?.(options.rmaCaseId) || []).map(rmaOperationWarningMessage),
     consistencyAlert: rmaCase && rmaCase.consistencyState !== "Consistent"
       ? { state: rmaCase.consistencyState, operationKey: rmaCase.pendingOperationKey, errorCode: rmaCase.lastErrorCode }

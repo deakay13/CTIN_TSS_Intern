@@ -141,6 +141,25 @@
 }
 
 .mobileCards { display: none; }
+.bulkToolbar,
+.bulkResult {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 12px;
+  padding: 10px 12px;
+  border: 1px solid #c7e0f4;
+  border-radius: 6px;
+  background: #f3f9fd;
+}
+
+.bulkToolbarActions,
+.mobileSelection {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
 .desktopTable {
   display: block;
   width: 100%;
@@ -898,6 +917,9 @@
   .filterBar { flex-direction: column; align-items: stretch; }
   .filterActions { width: 100%; margin-left: 0; }
   .filterActions > * { flex: 1 1 auto; min-height: 44px; }
+  .bulkToolbar,
+  .bulkResult { align-items: stretch; flex-direction: column; }
+  .bulkToolbarActions > * { flex: 1 1 auto; min-height: 44px; }
   .desktopTable { display: none; }
   .mobileCards { display: grid; gap: 12px; }
   .detailSections,

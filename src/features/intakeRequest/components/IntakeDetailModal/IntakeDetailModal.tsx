@@ -26,6 +26,12 @@ import type {
 } from "../../email";
 import { IntakeEmailNeedsReviewActionSurface } from "../../email";
 
+const renderRecipientValue = (recipients?: readonly string[]): React.ReactNode => {
+  if (recipients === undefined) return <em style={{ color: "#a19f9d" }}>Chưa ghi nhận</em>;
+  if (recipients.length === 0) return <em style={{ color: "#a19f9d" }}>Không có</em>;
+  return recipients.join("; ");
+};
+
 export interface IIntakeDetailModalProps {
   isOpen: boolean;
   onClose(): void;
@@ -308,8 +314,12 @@ export const IntakeDetailModal: React.FC<IIntakeDetailModalProps> = ({
         <div className={styles.section}>
           <h4 className={styles.sectionTitle}>Thông tin người gửi</h4>
           <div className={styles.infoRow}>
-            <Icon iconName="Contact" className={styles.icon} />
-            <span>{formatSupportContact(item.senderName, item.senderEmail)}</span>
+            <Icon iconName="Mail" className={styles.icon} />
+            <span><strong>To:</strong> {formatSupportContact(item.senderName, item.senderEmail)}</span>
+          </div>
+          <div className={styles.infoRow}>
+            <Icon iconName="People" className={styles.icon} />
+            <span><strong>Cc:</strong> {renderRecipientValue(item.emailCcRecipients)}</span>
           </div>
           {item.senderPhone && (
             <div className={styles.infoRow}>
@@ -400,19 +410,19 @@ export const IntakeDetailModal: React.FC<IIntakeDetailModalProps> = ({
           <h4 className={styles.sectionTitle} style={{ textTransform: "uppercase" }}>Thông tin liên kết hệ thống</h4>
           <div className={styles.infoRow}>
             <Icon iconName="Org" className={styles.icon} />
-            <span><strong>Gợi ý Khách hàng:</strong> {item.suggestedCustomerId ? item.suggestedCustomerId : <em style={{ color: "#a19f9d" }}>Chưa phân tích (N/A)</em>}</span>
+            <span><strong>Khách hàng:</strong> {item.suggestedCustomerId ? item.suggestedCustomerId : <em style={{ color: "#a19f9d" }}>Chưa phân tích (N/A)</em>}</span>
           </div>
           <div className={styles.infoRow}>
             <Icon iconName="ProjectCollection" className={styles.icon} />
-            <span><strong>Gợi ý Dự án:</strong> {item.suggestedProjectId ? item.suggestedProjectId : <em style={{ color: "#a19f9d" }}>Chưa phân tích (N/A)</em>}</span>
+            <span><strong>Dự án:</strong> {item.suggestedProjectId ? item.suggestedProjectId : <em style={{ color: "#a19f9d" }}>Chưa phân tích (N/A)</em>}</span>
           </div>
           <div className={styles.infoRow}>
             <Icon iconName="Devices3" className={styles.icon} />
-            <span><strong>Gợi ý Thiết bị:</strong> {item.suggestedDeviceId ? item.suggestedDeviceId : <em style={{ color: "#a19f9d" }}>Chưa có (N/A)</em>}</span>
+            <span><strong>Thiết bị:</strong> {item.suggestedDeviceId ? item.suggestedDeviceId : <em style={{ color: "#a19f9d" }}>Chưa có (N/A)</em>}</span>
           </div>
           <div className={styles.infoRow}>
             <Icon iconName="NumberField" className={styles.icon} />
-            <span><strong>Gợi ý Số Serial:</strong> {item.suggestedSerial ? item.suggestedSerial : <em style={{ color: "#a19f9d" }}>Chưa có (N/A)</em>}</span>
+            <span><strong>Số Serial:</strong> {item.suggestedSerial ? item.suggestedSerial : <em style={{ color: "#a19f9d" }}>Chưa có (N/A)</em>}</span>
           </div>
         </div>
 

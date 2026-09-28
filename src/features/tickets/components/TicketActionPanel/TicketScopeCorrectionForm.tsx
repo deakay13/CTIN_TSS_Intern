@@ -20,8 +20,10 @@ export type ITicketScopeCorrectionValues = ITicketScopeCorrectionInput;
 export interface ITicketScopeCorrectionFormProps {
   readonly ticket: ITicket;
   readonly catalogAdapter?: TicketCatalogAdapter;
+  readonly embedded?: boolean;
   onBack(): void;
   onSubmit(values: ITicketScopeCorrectionValues, expectedVersion?: string): Promise<void> | void;
+  onValuesChange?(values: ITicketScopeCorrectionValues, isReady: boolean): void;
   onSuccess(message: string): void;
   onError(message: string): void;
 }
@@ -33,8 +35,10 @@ const EMPTY_DEVICES: readonly ITicketDeviceOption[] = [];
 export const TicketScopeCorrectionForm: React.FC<ITicketScopeCorrectionFormProps> = ({
   ticket,
   catalogAdapter,
+  embedded = false,
   onBack,
   onSubmit,
+  onValuesChange,
   onSuccess,
   onError,
 }) => {
@@ -54,6 +58,11 @@ export const TicketScopeCorrectionForm: React.FC<ITicketScopeCorrectionFormProps
   const deviceRequestVersionRef = React.useRef(0);
   const customerEffectInitializedRef = React.useRef(false);
   const projectEffectInitializedRef = React.useRef(false);
+
+  React.useEffect(() => {
+    const values = { customerId, projectId, deviceId, reason: reason.trim() };
+    onValuesChange?.(values, Boolean(customerId && projectId && reason.trim()));
+  }, [customerId, deviceId, onValuesChange, projectId, reason]);
 
   React.useEffect(() => {
     if (!catalogAdapter) {
@@ -220,7 +229,7 @@ export const TicketScopeCorrectionForm: React.FC<ITicketScopeCorrectionFormProps
         rows={4}
         value={reason}
       />
-      <div className={styles.stickyFooter}>
+      {!embedded && <div className={styles.stickyFooter}>
         <ActionButton disabled={isSubmitting} iconName="Cancel" label="Quay lại" onClick={onBack} variant="ghost" />
         <ActionButton
           disabled={isSubmitting || !customerId || !projectId || !reason.trim()}
@@ -230,7 +239,7 @@ export const TicketScopeCorrectionForm: React.FC<ITicketScopeCorrectionFormProps
           onClick={() => void handleSubmit()}
           variant="full"
         />
-      </div>
+      </div>}
     </div>
   );
 };

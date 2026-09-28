@@ -16,6 +16,7 @@ export interface ITriageFormValues {
 
 export interface ITicketTriageSlaResolution {
   severityId?: number;
+  severityLevel?: string;
   policyCode?: string;
   policyRevisionLabel?: string;
   state?: string;
@@ -61,6 +62,7 @@ export const useTicketTriageVM = ({
   const [slaResolutionError, setSlaResolutionError] = React.useState<string | undefined>();
   const [slaResolution, setSlaResolution] = React.useState<{
     severityId?: number;
+    severityLevel?: string;
     policyCode?: string;
     policyRevisionLabel?: string;
     state?: string;

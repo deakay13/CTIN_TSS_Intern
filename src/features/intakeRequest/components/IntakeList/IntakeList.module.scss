@@ -54,6 +54,16 @@
   justify-content: space-between;
   margin-bottom: 8px;
   min-width: 0;
+  gap: 8px;
+}
+
+.headerBadges {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 4px;
+  min-width: 0;
+  flex: 1;
 }
 
 .sourceBadge {
@@ -100,6 +110,7 @@
     overflow: hidden;
     word-break: break-word;
     text-overflow: ellipsis;
+    min-height: 36px;
   }
 
   .contentSnippet {
@@ -114,6 +125,7 @@
     overflow: hidden;
     word-break: break-word;
     text-overflow: ellipsis;
+    min-height: 34px;
   }
 }
 
@@ -148,11 +160,26 @@
 }
 
 .metaChipsRow {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 4px;
   margin-top: 4px;
   min-width: 0;
+}
+
+.linkedInfo {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+}
+
+.metaSectionLabel {
+  color: #605e5c;
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.35px;
+  text-transform: uppercase;
 }
 
 .chip {
@@ -165,6 +192,7 @@
   padding: 2px 6px;
   font-size: 11px;
   font-weight: 600;
+  width: 100%;
   max-width: 100%;
   white-space: nowrap;
   overflow: hidden;
@@ -218,19 +246,32 @@
   margin-top: auto;
   display: flex;
   align-items: center;
-  justify-content: space-between;
+  justify-content: flex-end;
   gap: 6px;
   padding-top: 10px;
   border-top: 1px solid #f3f2f1;
   flex-wrap: wrap;
+}
 
-  .requestNum {
-    font-size: 12px;
-    font-weight: 600;
-    color: #8a8886;
-    white-space: nowrap;
-    overflow: hidden;
-    text-overflow: ellipsis;
+@media (min-width: 1025px) {
+  .card {
+    min-height: 300px;
+  }
+}
+
+@media (min-width: 769px) and (max-width: 1024px) {
+  .card {
+    padding: 13px 14px;
+  }
+}
+
+@media (max-width: 768px) {
+  .metaChipsRow {
+    grid-template-columns: 1fr;
+  }
+
+  .cardHeader {
+    align-items: flex-start;
   }
 }
 

@@ -1,7 +1,7 @@
 import * as React from "react";
 import { Icon } from "@fluentui/react/lib/Icon";
 import { IconButton } from "@fluentui/react/lib/Button";
-import { ContextualMenuItemType, DirectionalHint } from "@fluentui/react/lib/ContextualMenu";
+import { ContextualMenuItemType, DirectionalHint, type IContextualMenuItem } from "@fluentui/react/lib/ContextualMenu";
 
 import { useIsMobile } from "@core/hooks";
 import { getInitials } from "@core/helper/dataHelper";
@@ -13,6 +13,7 @@ import { formatRegionDisplay, formatSlaStateDisplay } from "@features/supportCor
 import type { ITicketQueueItem } from "../../viewmodels/useTicketListVM";
 import type { TicketActionType } from "../TicketActionPanel/TicketActionPanel";
 import { getTicketStatusAction, getTicketStatusActionLabel } from "../TicketActionPanel/TicketStatusAction";
+import { getTicketActionAvailability } from "../TicketActionPanel/ticketActionPanelPolicy";
 import { getTicketStatusPresentation, type TicketStatusTone } from "../ticketStatusPresentation";
 import styles from "../../styles/TicketQueue.module.scss";
 
@@ -28,12 +29,17 @@ export interface ITicketQueueProps {
   onOpenTicket(ticket: ITicketQueueItem): void;
   onActionTicket?(ticket: ITicketQueueItem, action?: TicketActionType): void;
   canRunStatusAction?: boolean;
+  availableActions?: TicketQueueActionAvailability;
+  renderActionExtension?(ticket: ITicketQueueItem): React.ReactNode;
   executingTicketId?: number;
   onRetry?(): void;
   onNextPage?(): void;
   onPreviousPage?(): void;
   onPageSizeChange?(pageSize: number): void;
 }
+
+export type TicketQueueActionKey = Exclude<TicketActionType, "menu">;
+export type TicketQueueActionAvailability = Readonly<Partial<Record<TicketQueueActionKey, boolean>>>;
 
 type BadgeTone = TicketStatusTone;
 
@@ -188,25 +194,249 @@ const AssigneeAvatar: React.FC<IAssigneeAvatarProps> = ({
   );
 };
 
-function getQueueStatusItems(
+function getTicketActionItems(
   ticket: ITicketQueueItem,
   onActionTicket: ITicketQueueProps["onActionTicket"],
+  onOpenTicket: ITicketQueueProps["onOpenTicket"],
   canRunStatusAction: boolean,
-): readonly {
-  key: string;
-  text: string;
-  iconProps: { iconName: string };
-  onClick(): void;
-}[] {
-  const action = getTicketStatusAction(ticket, ticket.workflowCapabilities, canRunStatusAction);
-  if (!action) return [];
-  return [{
-    key: "status",
-    text: getTicketStatusActionLabel(action),
-    iconProps: { iconName: "Sync" },
-    onClick: () => onActionTicket?.(ticket, "status"),
-  }];
+  availableActions: TicketQueueActionAvailability,
+  onInvokeExtension?: () => void,
+): IContextualMenuItem[] {
+  const items: IContextualMenuItem[] = [];
+  const canRun = (key: TicketQueueActionKey): boolean => availableActions[key] === true;
+  const hasCapability = (key: string): boolean => ticket.workflowCapabilities?.[key] === true;
+  const status = ticket.status as string;
+  const actionAvailability = getTicketActionAvailability({
+    ticket,
+    capabilities: ticket.workflowCapabilities,
+    hasTriageHandler: canRun("triage"),
+    hasAssignmentHandler: canRun("assign"),
+    hasResolveHandler: canRun("resolve"),
+    hasCloseHandler: canRun("close"),
+    hasWorklogHandler: canRun("worklog"),
+    hasResolutionContentHandler: canRun("resolutionContent"),
+    hasMilestoneHandler: canRun("milestone"),
+  });
+  const isOutOfScopeTicket = ticket.scopeResolutionState === "OutOfScope" || ticket.scopeStatus === "OutOfScope";
+  const hasScopeCorrectionAction = Boolean(
+    canRun("correctScope") &&
+    hasCapability("canCorrectScope") &&
+    status !== "New" &&
+    isOutOfScopeTicket,
+  );
+  const canCombineAssignmentAndScope = Boolean(actionAvailability.canAssign && hasScopeCorrectionAction);
+
+  if (actionAvailability.canTriage) {
+    items.push({
+      key: "triage",
+      text: status === "New" ? "Phân loại phiếu" : "Điều chỉnh phân loại",
+      iconProps: { iconName: "Tag" },
+      onClick: () => onActionTicket?.(ticket, "triage"),
+    });
+  }
+
+  const statusAction = getTicketStatusAction(ticket, ticket.workflowCapabilities, canRun("status") && canRunStatusAction);
+  if (statusAction) {
+    items.push({
+      key: "status",
+      text: getTicketStatusActionLabel(statusAction),
+      iconProps: { iconName: "Sync" },
+      onClick: () => onActionTicket?.(ticket, "status"),
+    });
+  }
+
+  if (actionAvailability.canAssign) {
+    items.push({
+      key: "assign",
+      text: canCombineAssignmentAndScope
+        ? "Cập nhật thông tin"
+        : ticket.assigneeEmail ? "Cập nhật phân bổ" : "Phân công và thực hiện",
+      iconProps: { iconName: canCombineAssignmentAndScope ? "Edit" : "Contact" },
+      onClick: () => onActionTicket?.(ticket, "assign"),
+    });
+  }
+
+  if (actionAvailability.canResolve) {
+    items.push({
+      key: "resolve",
+      text: "Hoàn tất xử lý",
+      iconProps: { iconName: "Completed" },
+      onClick: () => onActionTicket?.(ticket, "resolve"),
+    });
+  }
+
+  if (actionAvailability.canWorklog) {
+    items.push({
+      key: "worklog",
+      text: "Ghi nhật ký xử lý",
+      iconProps: { iconName: "AddNotes" },
+      onClick: () => onActionTicket?.(ticket, "worklog"),
+    });
+  }
+
+  if (actionAvailability.canUpdateResolutionContent) {
+    items.push({
+      key: "resolutionContent",
+      text: "Cập nhật nội dung xử lý",
+      iconProps: { iconName: "EditNote" },
+      onClick: () => onActionTicket?.(ticket, "resolutionContent"),
+    });
+  }
+
+  if (onInvokeExtension) {
+    items.push({
+      key: "extraAction",
+      text: "Tạo RMA",
+      iconProps: { iconName: "Repair" },
+      onClick: onInvokeExtension,
+    });
+  }
+
+  if (hasScopeCorrectionAction && !actionAvailability.canAssign) {
+    items.push({
+      key: "correctScope",
+      text: "Hiệu chỉnh phạm vi",
+      iconProps: { iconName: "Edit" },
+      onClick: () => onActionTicket?.(ticket, "correctScope"),
+    });
+  }
+
+  if (actionAvailability.canMilestone) {
+    items.push({
+      key: "milestone",
+      text: "Ghi nhận mốc SLA",
+      iconProps: { iconName: "Clock" },
+      onClick: () => onActionTicket?.(ticket, "milestone"),
+    });
+  }
+
+  if (canRun("editMetadata") && (status === "New" || status === "Triage" || status === "Triaged" || status === "Assigned")) {
+    items.push({
+      key: "editMetadata",
+      text: "Chỉnh sửa thông tin phiếu",
+      iconProps: { iconName: "Edit" },
+      onClick: () => onActionTicket?.(ticket, "editMetadata"),
+    });
+  }
+
+  if (canRun("escalate") && hasCapability("canEscalate")) {
+    items.push({
+      key: "escalate",
+      text: "Chuyển cấp",
+      iconProps: { iconName: "ChevronUp" },
+      onClick: () => onActionTicket?.(ticket, "escalate"),
+    });
+  }
+
+  if (canRun("close") && hasCapability("canClose") && status === "Resolved") {
+    items.push({
+      key: "close",
+      text: "Đóng phiếu yêu cầu",
+      iconProps: { iconName: "Lock" },
+      onClick: () => onActionTicket?.(ticket, "close"),
+    });
+  }
+
+  if (canRun("approve") && hasCapability("canApprove") && status === "PendingApproval") {
+    items.push({
+      key: "approve",
+      text: "Phê duyệt và đóng phiếu",
+      iconProps: { iconName: "Completed" },
+      onClick: () => onActionTicket?.(ticket, "approve"),
+    });
+  }
+
+  if (canRun("reject") && hasCapability("canReject") && status === "PendingApproval") {
+    items.push({
+      key: "reject",
+      text: "Từ chối phê duyệt",
+      iconProps: { iconName: "Blocked" },
+      onClick: () => onActionTicket?.(ticket, "reject"),
+    });
+  }
+
+  if (canRun("reopen") && hasCapability("canReopen") && status === "Closed") {
+    items.push({
+      key: "reopen",
+      text: "Mở lại phiếu",
+      iconProps: { iconName: "Revise" },
+      onClick: () => onActionTicket?.(ticket, "reopen"),
+    });
+  }
+
+  if (canRun("cancel") && hasCapability("canCancel") && status !== "Closed" && status !== "Cancelled" && status !== "Resolved" && status !== "PendingApproval") {
+    items.push({
+      key: "cancel",
+      text: "Hủy phiếu",
+      iconProps: { iconName: "Delete" },
+      onClick: () => onActionTicket?.(ticket, "cancel"),
+    });
+  }
+
+  items.push({ key: "divider", itemType: ContextualMenuItemType.Divider });
+  items.push({
+    key: "detail",
+    text: "Xem chi tiết đầy đủ",
+    iconProps: { iconName: "NavigateExternalInline" },
+    onClick: () => onOpenTicket(ticket),
+  });
+
+  return items;
 }
+
+const TicketQueueActionCell: React.FC<{
+  ticket: ITicketQueueItem;
+  onActionTicket?: ITicketQueueProps["onActionTicket"];
+  onOpenTicket(ticket: ITicketQueueItem): void;
+  canRunStatusAction: boolean;
+  availableActions: TicketQueueActionAvailability;
+  executing: boolean;
+  renderActionExtension?(ticket: ITicketQueueItem): React.ReactNode;
+}> = ({ ticket, onActionTicket, onOpenTicket, canRunStatusAction, availableActions, executing, renderActionExtension }) => {
+  const extensionHostRef = React.useRef<HTMLDivElement>(null);
+  const [hasExtensionAction, setHasExtensionAction] = React.useState(false);
+  const invokeExtension = React.useCallback(() => {
+    extensionHostRef.current?.querySelector("button")?.click();
+  }, []);
+  React.useEffect(() => {
+    if (!renderActionExtension || !extensionHostRef.current) {
+      setHasExtensionAction(false);
+      return undefined;
+    }
+    const check = () => setHasExtensionAction(Boolean(extensionHostRef.current?.querySelector("button")));
+    check();
+    if (typeof MutationObserver === "undefined") return undefined;
+    const observer = new MutationObserver(check);
+    observer.observe(extensionHostRef.current, { childList: true, subtree: true, attributes: true });
+    return () => observer.disconnect();
+  }, [renderActionExtension, ticket.id]);
+  const menuItems = React.useMemo(
+    () => getTicketActionItems(ticket, onActionTicket, onOpenTicket, canRunStatusAction, availableActions, hasExtensionAction ? invokeExtension : undefined),
+    [availableActions, canRunStatusAction, hasExtensionAction, invokeExtension, onActionTicket, onOpenTicket, ticket],
+  );
+
+  return (
+    <div className={styles.actionCell} onClick={(event) => event.stopPropagation()}>
+      <IconButton
+        ariaLabel={`Thao tác cho phiếu ${ticket.ticketNumber}`}
+        className={styles.overflowActionButton}
+        disabled={executing}
+        iconProps={{ iconName: "MoreVertical" }}
+        menuProps={{
+          ariaLabel: `Danh sách thao tác cho phiếu ${ticket.ticketNumber}`,
+          directionalHint: DirectionalHint.bottomRightEdge,
+          items: menuItems,
+        }}
+        title="Thao tác nhanh"
+      />
+      {renderActionExtension && (
+        <div aria-hidden="true" className={styles.actionExtensionHost} ref={extensionHostRef}>
+          {renderActionExtension(ticket)}
+        </div>
+      )}
+    </div>
+  );
+};
 
 export const TicketQueue: React.FC<ITicketQueueProps> = ({
   isLoading,
@@ -220,6 +450,8 @@ export const TicketQueue: React.FC<ITicketQueueProps> = ({
   onOpenTicket,
   onActionTicket,
   canRunStatusAction = Boolean(onActionTicket),
+  availableActions = {},
+  renderActionExtension,
   executingTicketId,
   onRetry = () => undefined,
   onNextPage = () => undefined,
@@ -227,71 +459,6 @@ export const TicketQueue: React.FC<ITicketQueueProps> = ({
   onPageSizeChange = () => undefined,
 }) => {
   const isCompact = useIsMobile(1024);
-
-  const getTicketActionItems = React.useCallback(
-    (ticket: ITicketQueueItem) => [
-      ...((ticket.status as string) === "PendingApproval" && ticket.workflowCapabilities?.canApprove
-        ? [{
-            key: "approve",
-            text: "Phê duyệt và đóng phiếu",
-            iconProps: { iconName: "Completed" },
-            onClick: () => onActionTicket?.(ticket, "approve"),
-          }]
-        : []),
-      ...((ticket.status as string) === "PendingApproval" && ticket.workflowCapabilities?.canReject
-        ? [{
-            key: "reject",
-            text: "Từ chối phê duyệt",
-            iconProps: { iconName: "Blocked" },
-            onClick: () => onActionTicket?.(ticket, "reject"),
-          }]
-        : []),
-      ...(((ticket.status as string) === "New" || (ticket.status as string) === "Triage") && ticket.workflowCapabilities?.canTriage
-        ? [{
-            key: "triage",
-            text: (ticket.status as string) === "New" ? "Phân loại phiếu" : "Điều chỉnh phân loại",
-            iconProps: { iconName: "Tag" },
-            onClick: () => onActionTicket?.(ticket, "triage"),
-          }]
-        : []),
-      ...(((ticket.status as string) === "Triage" || (ticket.status as string) === "InProgress") && ticket.workflowCapabilities?.canAssign
-        ? [{
-            key: "assign",
-            text: ticket.assigneeEmail ? "Cập nhật phân bổ" : "Phân công và thực hiện",
-            iconProps: { iconName: "Contact" },
-            onClick: () => onActionTicket?.(ticket, "assign"),
-          }]
-        : []),
-      ...getQueueStatusItems(ticket, onActionTicket, canRunStatusAction),
-      ...((ticket.status as string) === "InProgress" && ticket.workflowCapabilities?.canResolve
-        ? [{
-            key: "resolve",
-            text: "Hoàn tất xử lý",
-            iconProps: { iconName: "Completed" },
-            onClick: () => onActionTicket?.(ticket, "resolve"),
-          }]
-        : []),
-      ...((ticket.status as string) === "Resolved" && ticket.workflowCapabilities?.canClose
-        ? [{
-            key: "close",
-            text: "Đóng phiếu yêu cầu",
-            iconProps: { iconName: "Lock" },
-            onClick: () => onActionTicket?.(ticket, "close"),
-          }]
-        : []),
-      {
-        key: "div1",
-        itemType: ContextualMenuItemType.Divider,
-      },
-      {
-        key: "detail",
-        text: "Xem chi tiết đầy đủ",
-        iconProps: { iconName: "NavigateExternalInline" },
-        onClick: () => onOpenTicket(ticket),
-      },
-    ],
-    [canRunStatusAction, onActionTicket, onOpenTicket],
-  );
 
   const columns = React.useMemo<Column<ITicketQueueItem>[]>(
     () => [
@@ -417,21 +584,19 @@ export const TicketQueue: React.FC<ITicketQueueProps> = ({
         align: "center",
         sticky: "right",
         render: (ticket) => (
-          <IconButton
-            ariaLabel={`Thao tác cho phiếu ${ticket.ticketNumber}`}
-            className={styles.overflowActionButton}
-            disabled={executingTicketId === ticket.id}
-            iconProps={{ iconName: "MoreVertical" }}
-            menuProps={{
-              directionalHint: DirectionalHint.bottomRightEdge,
-              items: getTicketActionItems(ticket),
-            }}
-            title="Thao tác nhanh"
+          <TicketQueueActionCell
+            availableActions={availableActions}
+            canRunStatusAction={canRunStatusAction}
+            executing={executingTicketId === ticket.id}
+            onActionTicket={onActionTicket}
+            onOpenTicket={onOpenTicket}
+            renderActionExtension={renderActionExtension}
+            ticket={ticket}
           />
         ),
       },
     ],
-    [executingTicketId, getTicketActionItems, onOpenTicket],
+    [availableActions, canRunStatusAction, executingTicketId, onActionTicket, onOpenTicket, renderActionExtension],
   );
 
   if (isLoading) {
@@ -512,6 +677,17 @@ export const TicketQueue: React.FC<ITicketQueueProps> = ({
                   tone={presentation.tone}
                   iconName="CircleFill"
                 />
+                <div className={styles.cardHeaderActions}>
+                  <TicketQueueActionCell
+                    availableActions={availableActions}
+                    canRunStatusAction={canRunStatusAction}
+                    executing={executingTicketId === ticket.id}
+                    onActionTicket={onActionTicket}
+                    onOpenTicket={onOpenTicket}
+                    renderActionExtension={renderActionExtension}
+                    ticket={ticket}
+                  />
+                </div>
               </div>
               <span
                 className={styles.summary}

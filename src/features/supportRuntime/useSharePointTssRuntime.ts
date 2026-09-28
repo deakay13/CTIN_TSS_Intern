@@ -164,7 +164,7 @@ export const useSharePointTssRuntime = (
   const ticketSlaGateway = React.useMemo<ITicketSlaGateway & {
     validateConfiguration?(ticket: ITicketReadModel): Promise<ITicketSlaSnapshot>;
     get(ticketId: number): Promise<ITicketSlaSnapshot | undefined>;
-    resolveOutOfScope(input: { slaCode: string; occurredAt?: Date }): Promise<{ severityId: number; snapshot: ITicketSlaSnapshot }>;
+    resolveOutOfScope(input: { slaCode: string; occurredAt?: Date }): Promise<{ severityId: number; severityLevel?: string; snapshot: ITicketSlaSnapshot }>;
     startOutOfScope(ticket: ITicketReadModel, slaCode?: string): Promise<ITicketSlaSnapshot | void>;
     startCorrected(ticket: ITicketReadModel, projectId: number, severityId: number, occurredAt?: Date): Promise<ITicketSlaSnapshot | void>;
   }>(() => {
@@ -234,6 +234,7 @@ export const useSharePointTssRuntime = (
         const resolved = await ticketSlaGateway.resolveOutOfScope({ slaCode: "Out of scope", occurredAt });
         return {
           severityId: resolved.severityId,
+          severityLevel: resolved.severityLevel,
           ...resolved.snapshot,
         };
       },

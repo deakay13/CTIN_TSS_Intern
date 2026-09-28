@@ -42,6 +42,9 @@ describe("RMA responsive and accessibility", () => {
     expect(styleSource).toContain(".summaryGrid {");
     expect(styleSource).toContain("min-height: 48px;");
     expect(styleSource).toContain("flex-direction: row;");
+    expect(pageSource).toContain("Chọn tất cả hồ sơ RMA đủ điều kiện trên trang");
+    expect(pageSource).toContain('aria-live="polite"');
+    expect(styleSource).toContain(".bulkToolbarActions > * { flex: 1 1 auto; min-height: 44px; }");
   });
 
   test("action dialogs use authorized reference keys, chronology validation and explicit workflow fields", () => {

@@ -1,21 +1,23 @@
 
 require("./SlaForms.module.css");
 const styles = {
-  formGrid: 'formGrid_6a6b5580',
-  formSections: 'formSections_6a6b5580',
-  formSection: 'formSection_6a6b5580',
-  sectionHeader: 'sectionHeader_6a6b5580',
-  fullWidth: 'fullWidth_6a6b5580',
-  durationField: 'durationField_6a6b5580',
-  requiredMark: 'requiredMark_6a6b5580',
-  durationInputs: 'durationInputs_6a6b5580',
-  checkField: 'checkField_6a6b5580',
-  infoBox: 'infoBox_6a6b5580',
-  previewBox: 'previewBox_6a6b5580',
-  weekdays: 'weekdays_6a6b5580',
-  weekday: 'weekday_6a6b5580',
-  holidayActions: 'holidayActions_6a6b5580',
-  holidayList: 'holidayList_6a6b5580'
+  formGrid: 'formGrid_ce0137f7',
+  compactProjectPicker: 'compactProjectPicker_ce0137f7',
+  projectSelectionSummary: 'projectSelectionSummary_ce0137f7',
+  formSections: 'formSections_ce0137f7',
+  formSection: 'formSection_ce0137f7',
+  sectionHeader: 'sectionHeader_ce0137f7',
+  fullWidth: 'fullWidth_ce0137f7',
+  durationField: 'durationField_ce0137f7',
+  requiredMark: 'requiredMark_ce0137f7',
+  durationInputs: 'durationInputs_ce0137f7',
+  checkField: 'checkField_ce0137f7',
+  infoBox: 'infoBox_ce0137f7',
+  previewBox: 'previewBox_ce0137f7',
+  weekdays: 'weekdays_ce0137f7',
+  weekday: 'weekday_ce0137f7',
+  holidayActions: 'holidayActions_ce0137f7',
+  holidayList: 'holidayList_ce0137f7'
 };
 
 export default styles;

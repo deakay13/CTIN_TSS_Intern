@@ -323,10 +323,13 @@ export class IntakeRequestRepository extends ListRepository implements IIntakeQu
             "ConfirmedTicketId/Id", "ConfirmedTicketId/Title", "ConfirmedTicketId/TicketCode",
             "MatchedTicketId/Id", "MatchedTicketId/Title", "MatchedTicketId/TicketCode",
             "DuplicateOfIntake/Id", "DuplicateOfIntake/IntakeCode",
-            "SuggestedCustomerId/Id", "SuggestedCustomerId/Title",
-            "SuggestedProjectId/Id", "SuggestedProjectId/Title",
-            "SuggestedDeviceId/Id", "SuggestedDeviceId/Title",
-            "SuggestedSerial/Id", "SuggestedSerial/Title",
+            "SuggestedCustomerId/Id", "SuggestedCustomerId/Title", "SuggestedCustomerId/CustomerCode", "SuggestedCustomerId/CustomerName",
+            // ProjectName is a Note field in the live lookup list and cannot be
+            // selected through a lookup expansion. Keep the same fields as the
+            // list query so detail and list use the same display projection.
+            "SuggestedProjectId/Id", "SuggestedProjectId/ProjectCode", "SuggestedProjectId/Title",
+            "SuggestedDeviceId/Id", "SuggestedDeviceId/Title", "SuggestedDeviceId/DeviceCode", "SuggestedDeviceId/DeviceName",
+            "SuggestedSerial/Id", "SuggestedSerial/Title", "SuggestedSerial/DeviceCode", "SuggestedSerial/SerialNumberNormalized",
           ],
           expand: [
             "ConfirmedTicketId", "MatchedTicketId", "DuplicateOfIntake",

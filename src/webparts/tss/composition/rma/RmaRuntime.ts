@@ -54,6 +54,7 @@ import { SharePointRmaCaseRepository } from "@features/rma/repositories/sharepoi
 import { SharePointRmaEventRepository } from "@features/rma/repositories/sharepoint/SharePointRmaEventRepository";
 import { RmaCaseService } from "@features/rma/services/RmaCaseService";
 import { RmaBulkCreateService } from "@features/rma/services/RmaBulkCreateService";
+import { RmaBulkSubmitService } from "@features/rma/services/RmaBulkSubmitService";
 import { RmaPostCommitEffects } from "@features/rma/services/RmaPostCommitEffects";
 import { RmaReplacementCoordinator } from "@features/rma/services/RmaReplacementCoordinator";
 import { RmaWorkflowService } from "@features/rma/services/RmaWorkflowService";
@@ -343,6 +344,7 @@ export const createRmaRuntime = (
     mdm,
     replacementCoordinator,
   );
+  const bulkSubmitService = new RmaBulkSubmitService(workflowService);
   const accessService = new RmaAccessService({
     evaluateSnapshot: (actorEmail, actions) => {
       if (!authorization.evaluateSnapshot) throw new Error("RMA access snapshot resolver is unavailable.");
@@ -353,7 +355,7 @@ export const createRmaRuntime = (
   return {
     actor: { email, displayName, employeeId: isSharePointLive ? undefined : 1 },
     cases, events, attachments, tickets, mdm, authorization, communication,
-    accessService, caseService, bulkCreateService, workflowService, replacementCoordinator,
+    accessService, caseService, bulkCreateService, bulkSubmitService, workflowService, replacementCoordinator,
     subscribeMdmChanges: mdmChanges.subscribe,
     getOperationWarnings: (rmaCaseId) => effects.getWarnings(rmaCaseId),
   };

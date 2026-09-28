@@ -57,7 +57,16 @@ export default class ProjectSlaMappingSynchronizationService {
       const effectiveTo = getProjectSlaEffectiveEndDate(mapping, project);
       const periodIssue = getProjectSlaEffectivePeriodIssue(mapping, project);
 
-      if (periodIssue) throw new Error(periodIssue);
+      if (periodIssue) {
+        return {
+          mappingId: mapping.id,
+          projectId: mapping.projectId,
+          status: "OutsideProjectPeriod",
+          timeZone,
+          effectiveTo,
+          issue: periodIssue,
+        };
+      }
 
       if (startDate && currentDate < startDate) {
         return {

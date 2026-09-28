@@ -38,6 +38,40 @@ describe("ProjectSlaMappingRepository", () => {
     ]);
   });
 
+  it("loads customer lookup fields for project filtering", async () => {
+    const repository = new ProjectSlaMappingRepository({} as never);
+    const getAllItems = jest.spyOn(repository, "getAllItems").mockResolvedValue([{
+      Id: 8,
+      ProjectCode: "PRJ-08",
+      ProjectName: "Triển khai A",
+      CustomerId: { Id: 52, CustomerCode: "CUS-52", CustomerName: "CTIN Hà Nội" },
+      ServiceStartDate: "2026-01-01",
+      ServiceEndDate: "2027-01-01",
+    }]);
+
+    await expect(repository.getProjectOptions()).resolves.toEqual([{
+      id: 8,
+      code: "PRJ-08",
+      name: "Triển khai A",
+      customerId: 52,
+      customerCode: "CUS-52",
+      customerName: "CTIN Hà Nội",
+      serviceStartDate: "2026-01-01",
+      serviceEndDate: "2027-01-01",
+    }]);
+    expect(getAllItems).toHaveBeenCalledWith(
+      "TSS_Projects",
+      expect.objectContaining({
+        select: expect.arrayContaining([
+          "CustomerId/Id",
+          "CustomerId/CustomerCode",
+          "CustomerId/CustomerName",
+        ]),
+        expand: ["CustomerId"],
+      }),
+    );
+  });
+
   it("maps verified project, severity and SLA lookups", async () => {
     const repository = new ProjectSlaMappingRepository({} as never);
     jest.spyOn(repository, "getItemById").mockResolvedValue({ Id: 8 });
@@ -168,19 +202,40 @@ describe("ProjectSlaMappingRepository", () => {
     expect(result.id).toBe(6);
   });
 
-  it("rejects a mapping whose effective period does not meet the project period", async () => {
+  it("allows a mapping for an expired project", async () => {
     const repository = new ProjectSlaMappingRepository({} as never);
     jest.spyOn(repository, "getItemById").mockResolvedValue({
       Id: 8,
       ServiceStartDate: "2026-01-01T00:00:00Z",
       ServiceEndDate: "2026-08-23T00:00:00Z",
     });
-    const addItem = jest.spyOn(repository, "addItem");
+    jest.spyOn(repository, "getItems")
+      .mockResolvedValueOnce({ items: [{ Id: 3, Level: "High" }] })
+      .mockResolvedValueOnce({ items: [] });
+    const addItem = jest.spyOn(repository, "addItem")
+      .mockResolvedValue({ Id: 6 });
 
     await expect(repository.save({
       ...mapping,
       effectiveFrom: "2026-08-25",
-    })).rejects.toThrow("không giao");
+    })).resolves.toEqual(expect.objectContaining({ id: 6 }));
+    expect(addItem).toHaveBeenCalled();
+  });
+
+  it("still rejects a mapping outside a non-expired project period", async () => {
+    const repository = new ProjectSlaMappingRepository({} as never);
+    jest.spyOn(repository, "getItemById").mockResolvedValue({
+      Id: 8,
+      ServiceStartDate: "2026-09-01T00:00:00Z",
+      ServiceEndDate: "2026-12-31T00:00:00Z",
+    });
+    const addItem = jest.spyOn(repository, "addItem");
+
+    await expect(repository.save({
+      ...mapping,
+      effectiveFrom: "2026-07-01",
+      effectiveTo: "2026-08-31",
+    })).rejects.toThrow("Liên kết nằm ngoài thời hạn phục vụ của dự án.");
     expect(addItem).not.toHaveBeenCalled();
   });
 

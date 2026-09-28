@@ -76,11 +76,6 @@ jest.mock("@core/ui/Modal", () => {
   };
 });
 
-jest.mock("@features/tickets/components/TicketActionPanel/TicketMemberWorkloadCard", () => {
-  const ReactRenderer = require('react');
-  return { TicketMemberWorkloadCard: (props: unknown) => ReactRenderer.createElement('workload-card', props) };
-});
-
 jest.mock("@features/tickets/viewmodels/useTicketAssignmentVM", () => ({
   useTicketAssignmentVM: (...args: unknown[]) => {
     mockUseTicketAssignmentVM(...args);
@@ -197,7 +192,7 @@ describe("TicketAssignmentStep", () => {
       renderer.update(React.cloneElement(form));
     });
     expect(renderer.root.findAll((node) => node.props.className === 'collaboratorBox')).toHaveLength(1);
-    expect(renderer.root.findAll((node) => (node.type as unknown) === 'workload-card')).toHaveLength(1);
+    expect(renderer.root.findAll((node) => (node.type as unknown) === 'workload-card')).toHaveLength(0);
     expectRegionBesideCollaborators();
     act(() => employeeField?.props.onChange(''));
     expect(labels()).toEqual(['Tìm nhân viên']);
@@ -284,12 +279,7 @@ describe("TicketAssignmentStep", () => {
       "Nhân viên phụ trách",
     ]);
 
-    const triageCard = renderer!.root.findAll((node) => node.props.className === "triageStepCard")[0];
-    const directChildClassNames = triageCard.children
-      .filter((child) => typeof child !== "string")
-      .map((child) => (child as any).props.className);
-    expect(directChildClassNames.findIndex((className) => className?.split(' ').includes("admRecommendationBox")))
-      .toBeGreaterThan(directChildClassNames.indexOf("formGrid"));
+    expect(renderer!.root.findAll((node) => node.props.className === "admRecommendationBox")).toHaveLength(0);
 
     const specializationField = fields.find((field) => field.props.label === "Chuyên môn (tùy chọn)");
     expect(specializationField?.props.options).toEqual([
@@ -540,16 +530,21 @@ describe("TicketAssignmentStep", () => {
       conflictReason: "Phát hiện mâu thuẫn đồng hạng: Team 7 (TEAM-7) và Team 8 (TEAM-8) cùng 0đ và độ ưu tiên 9007199254740991.",
     };
 
-    const renderer = create(
-      <TicketAssignmentStep
-        ticket={ticket}
-        availableTeams={[]}
-        routingAdapter={{} as any}
-        routingContext={{ region: "Miền Nam", domainKey: "INFRA", specializationKey: "NET-DCN" }}
-        onBackToTriage={jest.fn()}
-        onSubmitAssignment={jest.fn()}
-      />,
-    );
+    const onAssignmentChange = jest.fn();
+    let renderer!: ReturnType<typeof create>;
+    act(() => {
+      renderer = create(
+        <TicketAssignmentStep
+          ticket={ticket}
+          availableTeams={[]}
+          routingAdapter={{} as any}
+          routingContext={{ region: "Miền Nam", domainKey: "INFRA", specializationKey: "NET-DCN" }}
+          onAssignmentChange={onAssignmentChange}
+          onBackToTriage={jest.fn()}
+          onSubmitAssignment={jest.fn()}
+        />,
+      );
+    });
 
     const teamField = renderer.root.findAll(
       (node) => (node.type as unknown) === "dropdown-field" && node.props.label === "Nhóm phụ trách",
@@ -559,17 +554,15 @@ describe("TicketAssignmentStep", () => {
       { value: "8", label: "Team 8 (TEAM-8)" },
     ]);
 
-    const heading = renderer.root.findAll((node) => node.type === "strong")
-      .find((node) => node.children.join("") === "Cần chọn nhóm hỗ trợ");
-    const conflictAlert = renderer.root.findAll((node) => (node.type as unknown) === "inline-alert")
-      .find((node) => node.props.type === "warning");
-    expect(heading).toBeDefined();
-    expect(conflictAlert?.props.message).toBe(
-      "Hệ thống tìm thấy 2 nhóm có mức độ phù hợp tương đương. Vui lòng chọn một nhóm phụ trách để tiếp tục phân công.",
-    );
-    expect(conflictAlert?.props.message).not.toContain("Team 7");
-    expect(conflictAlert?.props.message).not.toContain("9007199254740991");
-    expect(conflictAlert?.props.message).not.toContain("0đ");
+    const recommendation = onAssignmentChange.mock.calls[onAssignmentChange.mock.calls.length - 1]?.[2];
+    expect(recommendation).toEqual(expect.objectContaining({
+      title: "Cần chọn nhóm hỗ trợ",
+      conflictMessage: "Hệ thống tìm thấy 2 nhóm có mức độ phù hợp tương đương. Vui lòng chọn một nhóm phụ trách để tiếp tục phân công.",
+    }));
+    expect(renderer.root.findAll((node) => node.props.className === "admRecommendationBox")).toHaveLength(0);
+    expect(recommendation.conflictMessage).not.toContain("Team 7");
+    expect(recommendation.conflictMessage).not.toContain("9007199254740991");
+    expect(recommendation.conflictMessage).not.toContain("0đ");
 
     const assignmentCall = mockUseTicketAssignmentVM.mock.calls[mockUseTicketAssignmentVM.mock.calls.length - 1][0] as {
       enforceRoutingEligibility?: boolean;
@@ -649,7 +642,7 @@ describe("TicketAssignmentStep", () => {
     }));
   });
 
-  it("renders recommendation with details/summary disclosure and deduplicated reasons without scores or priority numbers", () => {
+  it("passes recommendation data to the ADM area and no longer renders it above the assignment fields", () => {
     mockAssignmentVmResult.values = { assignedTeamId: "7", primaryAssigneeId: "", collaboratorIds: [], teamChangeReason: "" };
     mockRoutingResult.recommendation = {
       suggestedTeam: {
@@ -667,43 +660,29 @@ describe("TicketAssignmentStep", () => {
       requiresManualDispatch: false,
     };
 
-    const renderer = create(
-      <TicketAssignmentStep
-        ticket={ticket}
-        availableTeams={[{ value: "7", label: "Team 7" }]}
-        routingAdapter={{} as any}
-        routingContext={{ region: "Miền Nam", domainKey: "INFRA" }}
-        onBackToTriage={jest.fn()}
-        onSubmitAssignment={jest.fn()}
-      />,
-    );
+    const onAssignmentChange = jest.fn();
+    let renderer!: ReturnType<typeof create>;
+    act(() => {
+      renderer = create(
+        <TicketAssignmentStep
+          ticket={ticket}
+          availableTeams={[{ value: "7", label: "Team 7" }]}
+          routingAdapter={{} as any}
+          routingContext={{ region: "Miền Nam", domainKey: "INFRA" }}
+          onAssignmentChange={onAssignmentChange}
+          onBackToTriage={jest.fn()}
+          onSubmitAssignment={jest.fn()}
+        />,
+      );
+    });
 
-    const recBox = renderer.root.findAll((node) => node.props.className === "admRecommendationBox")[0];
-    expect(recBox).toBeDefined();
-
-    // Raw score and priority must NOT be rendered
-    const recText = JSON.stringify(renderer.toJSON());
-    expect(recText).not.toContain("Điểm 95");
-    expect(recText).not.toContain("Ưu tiên 10");
-
-    // Eligible member count is displayed
-    const recMeta = recBox.findAll((node) => node.props.className === "recommendMeta")[0];
-    expect(recMeta).toBeDefined();
-    expect(recMeta.children.join("")).toBe("2 nhân sự phù hợp");
-
-    // Collapsible details/summary disclosure
-    const details = recBox.findAll((node) => node.type === "details")[0];
-    expect(details).toBeDefined();
-    expect(details.props.className).toBe("recommendDetails");
-
-    const summary = details.findAll((node) => node.type === "summary")[0];
-    expect(summary.props.className).toBe("recommendSummary");
-    expect(summary.children).toContain("Xem lý do gợi ý");
-
-    // Deduplicated reasons
-    const listItems = details.findAll((node) => node.type === "li");
-    const reasons = listItems.map((li) => li.children[0]);
-    expect(reasons).toEqual(["Hạ tầng mạng khớp", "Khu vực Miền Nam"]);
+    const recommendation = onAssignmentChange.mock.calls[onAssignmentChange.mock.calls.length - 1]?.[2];
+    expect(recommendation).toEqual(expect.objectContaining({
+      title: "Team 7 (TEAM-7)",
+      suggestedTeam: expect.objectContaining({ teamId: 7, eligibleMemberCount: 2 }),
+      matchReasons: ["Hạ tầng mạng khớp", "Hạ tầng mạng khớp", "Khu vực Miền Nam"],
+    }));
+    expect(renderer.root.findAll((node) => node.props.className === "admRecommendationBox")).toHaveLength(0);
   });
 
   it("renders source scope badge near filter heading and omits duplicate h5 stepper header", () => {

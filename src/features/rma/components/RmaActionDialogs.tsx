@@ -296,6 +296,18 @@ export const RmaActionDialogs: React.FC<IRmaActionDialogsProps> = (props) => {
                   <p>Thời gian thực hiện và nội dung xác nhận nghiệp vụ RMA.</p>
                 </div>
                 <div className={styles.formGrid}>
+                  <CustomTextField
+                    label="Tên thiết bị cũ"
+                    readOnly
+                    value={props.rmaCase.oldDeviceName || props.rmaCase.oldDeviceCode || ""}
+                  />
+                  {props.rmaCase.newDeviceId && (
+                    <CustomTextField
+                      label="Tên thiết bị mới"
+                      readOnly
+                      value={props.rmaCase.newDeviceName || props.rmaCase.newDeviceCode || ""}
+                    />
+                  )}
                   {requiresDate(action.key) && (
                     <CustomTextField
                       label="Ngày thực hiện"

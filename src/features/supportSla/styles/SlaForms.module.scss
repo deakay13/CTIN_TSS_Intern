@@ -4,6 +4,43 @@
   gap: 18px;
 }
 
+.compactProjectPicker {
+  min-width: 0;
+}
+
+.compactProjectPicker :global([class*="tags_"]) {
+  max-height: none;
+  overflow: visible;
+}
+
+.compactProjectPicker :global([class*="tag_"]) {
+  display: none;
+}
+
+.compactProjectPicker :global([class*="tags_"])::before {
+  flex: 1 1 auto;
+  min-width: 0;
+  content: "Đã chọn " var(--selected-project-count) " dự án";
+  color: var(--color-neutral-700);
+  font-size: 14px;
+  line-height: 1.25;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.projectSelectionSummary {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}
+
 .formSections {
   display: grid;
   gap: 16px;

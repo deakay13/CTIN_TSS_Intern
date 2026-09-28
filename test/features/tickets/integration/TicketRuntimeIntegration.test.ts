@@ -131,6 +131,32 @@ describe("TicketRuntimeIntegration Suite", () => {
       expect(page.items[0].status).toBe("New");
     });
 
+    it.each([
+      ["in_progress", ["New", "Triage", "Assigned", "InProgress"]],
+      ["resolved", "Resolved"],
+      ["waiting", ["Waiting", "PendingApproval"]],
+      ["cancelled", "Cancelled"],
+      ["closed", "Closed"],
+    ])("maps the %s category to its status filter", async (queueKind, expectedStatus) => {
+      let passedInput: ITicketQueryInput | undefined;
+      const mockQueryService = {
+        getTeamQueue: jest.fn().mockImplementation((_actor, _teamId, input) => {
+          passedInput = input;
+          return Promise.resolve({ items: [], page: 1, pageSize: 10, hasNextPage: false });
+        }),
+      } as any;
+      const runtime: ITicketUiRuntime = {
+        commandService: {} as any,
+        queryService: mockQueryService,
+        catalogGateway: {} as any,
+        actor: mockActor,
+      };
+
+      await new TicketQueueAdapter(runtime).loadQueue(undefined, queueKind as any);
+
+      expect(passedInput?.status).toEqual(expectedStatus);
+    });
+
     it("delegates team queue requests to queryService.getTeamQueue with teamId", async () => {
       let passedTeamId: number | undefined;
 

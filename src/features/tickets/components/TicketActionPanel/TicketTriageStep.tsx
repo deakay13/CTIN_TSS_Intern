@@ -8,7 +8,6 @@ import type { ITicket } from "../../models/ITicket";
 import type { ITicketTypeChoice } from "../../models/ITicketTriage";
 import { TicketDataSummaryCard } from "./TicketDataSummaryCard";
 import { TicketTechnicalClassificationForm } from "./TicketTechnicalClassificationForm";
-import { OUT_OF_SCOPE_SEVERITY_LABEL } from "../../ticketSeverityPresentation";
 import { TicketSlaCheckCard } from "./TicketSlaCheckCard";
 import { TicketTriageSuccessView } from "./TicketTriageSuccessView";
 import { useTicketTriageVM, type ITicketTriageSlaResolution, type ITriageFormValues } from "../../viewmodels/useTicketTriageVM";
@@ -82,6 +81,11 @@ export const TicketTriageStep: React.FC<ITicketTriageStepProps> = ({
     }),
     isRoutingContextReady,
   });
+  const resolvedOutOfScopeSeverity = severities.find((severity) => severity.id === vm.values.severityId);
+  const resolvedOutOfScopeSeverityLevel = resolvedOutOfScopeSeverity?.label
+    && resolvedOutOfScopeSeverity.label !== resolvedOutOfScopeSeverity.code
+    ? resolvedOutOfScopeSeverity.label
+    : undefined;
 
   const handleSubmitTriage = async (): Promise<void> => {
     const isSaved = await vm.submitTriage();
@@ -130,7 +134,11 @@ export const TicketTriageStep: React.FC<ITicketTriageStepProps> = ({
         isLoadingSeverities={isLoadingSeverities}
         severityConfigurationMessage={severityConfigurationMessage}
         severityDisabled={isOutOfScope}
-        severityDisplayOverride={isOutOfScope ? OUT_OF_SCOPE_SEVERITY_LABEL : undefined}
+        severityDisplayOverride={isOutOfScope
+          ? vm.slaResolution?.severityLevel
+            || resolvedOutOfScopeSeverityLevel
+            || (isLoadingSeverities || vm.isResolvingSla ? "Đang xác định mức độ nghiêm trọng..." : "Chưa xác định")
+          : undefined}
         onChange={(field, val) => {
           vm.updateField(field as keyof ITriageFormValues, val as ITriageFormValues[keyof ITriageFormValues]);
           if (field === "severityId") {
@@ -139,7 +147,7 @@ export const TicketTriageStep: React.FC<ITicketTriageStepProps> = ({
           }
         }}
         originalSeverityId={ticket.severityId}
-        originalSeverityLabel={ticket.severity || ticket.severityCode || ticket.severityLevel}
+        originalSeverityLabel={ticket.severityLevel || ticket.severity || ticket.severityCode}
         priorityOptions={priorityOptions}
         severities={severities}
         ticketTypes={ticketTypes}

@@ -21,7 +21,7 @@ import {
   minutesToHours,
 } from "../../services/SlaDurationUnitPolicy";
 import { SlaFlowShell } from "../flow/SlaFlowShell";
-import { slaCatalogStatusLabel } from "../SlaUiLabels";
+import { slaCatalogStatusLabel, slaSeverityLabel } from "../SlaUiLabels";
 import styles from "../../styles/SlaForms.module.scss";
 
 const NOW = (): string => new Date().toISOString();
@@ -128,6 +128,13 @@ export const SlaDefinitionFlow: React.FC<{
     ? `múi giờ lịch: ${displayTimeZone}`
     : `múi giờ hiện tại: ${displayTimeZone}`;
   const resolutionField = resolutionInput(draft.resolutionMinutes);
+  const severityDropdownOptions = React.useMemo(
+    () => severityOptions
+      .map((value) => value.trim())
+      .filter((value, index, values) => Boolean(value) && values.indexOf(value) === index)
+      .map((value) => ({ value, label: slaSeverityLabel(value) })),
+    [severityOptions],
+  );
 
   const updateDraft = (patch: Partial<ISlaPolicyDraftInput>): void => {
     setDraft((current) => ({ ...current, ...patch }));
@@ -143,6 +150,7 @@ export const SlaDefinitionFlow: React.FC<{
     code: !normalizedCode ? "Vui lòng nhập Mã SLA." : undefined,
     effectiveFrom: !draft.effectiveFrom ? "Vui lòng chọn thời gian bắt đầu hiệu lực." : undefined,
     effectiveTo: effectiveError,
+    severity: !draft.severity ? "Vui lòng chọn mức độ sự cố." : undefined,
     responseMinutes: draft.responseMinutes <= 0 ? "Vui lòng nhập thời gian phản hồi lớn hơn 0." : undefined,
     resolutionMinutes: (draft.resolutionMinutes || 0) <= 0 ? "Vui lòng nhập thời gian xử lý lớn hơn 0." : undefined,
     calendar: !draft.businessCalendarId ? "Vui lòng chọn Lịch chính sách." : undefined,
@@ -233,6 +241,16 @@ export const SlaDefinitionFlow: React.FC<{
               rows={3}
               value={draft.description || ""}
               onChange={(value) => updateDraft({ description: value || undefined })}
+            />
+            <DropdownField
+              label="Mức độ sự cố"
+              options={severityDropdownOptions}
+              placeholder="Chọn mức độ sự cố"
+              required
+              error={validationAttempted ? validationErrors.severity : undefined}
+              searchable
+              value={draft.severity || ""}
+              onChange={(value) => updateDraft({ severity: value || undefined })}
             />
             <CustomTextField
               label={`Bắt đầu hiệu lực (${displayTimeZoneLabel})`}

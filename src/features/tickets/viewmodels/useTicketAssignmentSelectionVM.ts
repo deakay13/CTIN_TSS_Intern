@@ -1,5 +1,5 @@
 import * as React from "react";
-import { formatRegionDisplay } from "@features/supportCore";
+import { formatRegionDisplay, normalizeRegionCode } from "@features/supportCore";
 import { useTicketAssignmentCandidatesVM } from "./useTicketAssignmentCandidatesVM";
 import { candidateMatchesIdentity, filterAssignmentCandidates, getAssigneeSupportRegions } from "../services/policies/TicketAssignmentCandidatePolicy";
 import type { TicketCatalogAdapter } from "../adapters/TicketUiAdapters";
@@ -8,6 +8,7 @@ import type {
   ITicketRoutingContext,
   ITicketRoutingSpecializationOption,
   ITicketRoutingTechnologyOption,
+  ITicketRoutingTeamMatch,
 } from "../contracts/ITicketDependencyGateways";
 import type { ITicket } from "../models/ITicket";
 import {
@@ -21,6 +22,7 @@ import { useTicketScopeRecommendationVM } from "../viewmodels/useTicketScopeReco
 import { useTicketRoutingTaxonomyVM } from "../viewmodels/useTicketRoutingTaxonomyVM";
 
 const EMPTY_TEAM_MEMBERS: readonly ITeamMemberWorkload[] = [];
+const EMPTY_RECOMMENDATION_REASONS: readonly string[] = [];
 
 interface IAssignmentRoutingSelection {
   domainKey: string;
@@ -28,7 +30,29 @@ interface IAssignmentRoutingSelection {
   technologyKey: string;
 }
 
+export interface IAssignmentRecommendationSummary {
+  readonly prompt?: string;
+  readonly title: string;
+  readonly suggestedTeam?: ITicketRoutingTeamMatch;
+  readonly suggestedMember?: Pick<ITeamMemberWorkload, "userId" | "userName">;
+  readonly suggestedMemberIsLeader: boolean;
+  readonly matchReasons: readonly string[];
+  readonly isLoading: boolean;
+  readonly error?: string;
+  readonly conflictMessage?: string;
+  readonly conflictReason?: string;
+  retry?(): void;
+}
+
 const normalizeKey = (value: string | undefined): string => value?.trim() || "";
+
+const selectAssigneeRegion = (regions: readonly string[]): string | undefined => {
+  const specificRegions = regions.filter((region) => {
+    const code = normalizeRegionCode(region);
+    return code === "NORTH" || code === "CENTRAL" || code === "SOUTH";
+  });
+  return specificRegions[0] || regions[0];
+};
 
 const sameKey = (left: string | undefined, right: string | undefined): boolean =>
   Boolean(left && right && left.trim().toLocaleLowerCase() === right.trim().toLocaleLowerCase());
@@ -70,6 +94,9 @@ export interface ITicketAssignmentStepProps {
   canBackToTriage?: boolean;
   onBackToTriage(): void;
   onSubmitAssignment(values: IAssignmentFormValues): Promise<void> | void;
+  /** Renders the existing assignment experience inside another form without its own submit footer. */
+  embedded?: boolean;
+  onAssignmentChange?(values: IAssignmentFormValues, isReady: boolean, recommendation?: IAssignmentRecommendationSummary): void;
 }
 
 export const useTicketAssignmentSelectionVM = ({
@@ -98,14 +125,19 @@ export const useTicketAssignmentSelectionVM = ({
   const memberRequestRef = React.useRef(0);
   const [employeeFirst, setEmployeeFirst] = React.useState(false);
   const [selectedEmployee, setSelectedEmployee] = React.useState("");
+  const [assigneeRoutingRegion, setAssigneeRoutingRegion] = React.useState<string>();
   const waitingForEmployee = employeeFirst && !selectedEmployee;
   const [selectionNotice, setSelectionNotice] = React.useState<string>();
   const [domainTouched, setDomainTouched] = React.useState(false);
   React.useEffect(() => setDomainTouched(false), [ticket.id]);
 
-  const effectiveRegion = normalizeKey(routingContext.region);
-  const candidatesVM = useTicketAssignmentCandidatesVM(routingAdapter, ticket.id, effectiveRegion, routingContext.projectKey);
-  React.useEffect(() => { setSelectedEmployee(""); setEmployeeFirst(false); setSelectionNotice(undefined); }, [ticket.id]);
+  const ticketRegion = normalizeKey(routingContext.region);
+  const effectiveRegion = employeeFirst ? assigneeRoutingRegion || ticketRegion : ticketRegion;
+  const isEffectiveRoutingContextReady = isRoutingContextReady !== false || Boolean(employeeFirst && assigneeRoutingRegion);
+  const candidatesVM = useTicketAssignmentCandidatesVM(routingAdapter, ticket.id, ticketRegion, routingContext.projectKey);
+  React.useEffect(() => {
+    setSelectedEmployee(""); setEmployeeFirst(false); setAssigneeRoutingRegion(undefined); setSelectionNotice(undefined);
+  }, [ticket.id]);
 
   const routingTaxonomy = useTicketRoutingTaxonomyVM({ routingAdapter: assignmentRoutingAdapter });
 
@@ -188,7 +220,7 @@ export const useTicketAssignmentSelectionVM = ({
     catalogAdapter,
     routingAdapter: assignmentRoutingAdapter,
     routingContext: effectiveRoutingContext,
-    isRoutingContextReady: isRoutingContextReady !== false && canUseRoutingRecommendation,
+    isRoutingContextReady: isEffectiveRoutingContextReady && canUseRoutingRecommendation,
   });
 
   const routingEligibleMemberIdsByTeam = React.useMemo<Readonly<Record<string, readonly string[]>>>(() => {
@@ -304,9 +336,14 @@ export const useTicketAssignmentSelectionVM = ({
       if (!checkAssignmentReadyRef.current()) {
         throw new Error("Chưa đủ điều kiện phân bổ hợp lệ.");
       }
+      const assigneeRegions = getAssigneeSupportRegions(candidatesVM.candidates || [],
+        values.assignedTeamId, values.primaryAssigneeId, {
+          domainKey: resolvedDomainKey, specializationKey: routingSelection.specializationKey,
+        });
       return onSubmitAssignment({
         ...values,
         routingRegion: effectiveRoutingContext.region,
+        assigneeRegion: selectAssigneeRegion(assigneeRegions),
         routingProjectKey: effectiveRoutingContext.projectKey,
         routingDomainKey: effectiveRoutingContext.domainKey,
         routingSpecializationKey: effectiveRoutingContext.specializationKey || "",
@@ -322,7 +359,9 @@ export const useTicketAssignmentSelectionVM = ({
   const handleDomainChange = (value: string): void => {
     setDomainTouched(true);
     if (sameKey(value, routingSelection.domainKey) || (!value && !routingSelection.domainKey)) return;
-    clearAssignmentForRoutingChange();
+    setAssigneeRoutingRegion(undefined);
+    vm.resetAssignmentForRoutingChange();
+    setSelectionNotice(undefined);
     setRoutingSelection((previous) => ({
       ...previous,
       domainKey: value,
@@ -343,7 +382,10 @@ export const useTicketAssignmentSelectionVM = ({
 
   const handleSpecializationChange = React.useCallback((value: string) => {
     const inferredDomainKey = resolveTicketRoutingDomainKey(value, routingTaxonomy.taxonomy);
-    if (!sameKey(value, routingSelection.specializationKey)) clearAssignmentForRoutingChange();
+    if (!sameKey(value, routingSelection.specializationKey)) {
+      setAssigneeRoutingRegion(undefined);
+      clearAssignmentForRoutingChange();
+    }
     setRoutingSelection((previous) => {
       const nextSpec = value;
       // Clear technology if it doesn't match the new specialization
@@ -446,17 +488,23 @@ export const useTicketAssignmentSelectionVM = ({
     && sameKey(selectedEmployee, String(vm.values.primaryAssigneeId))
     && filteredCandidates.some((candidate) => candidateMatchesIdentity(candidate, selectedEmployee)
       && String(candidate.teamId) === String(vm.values.assignedTeamId)));
-  const isAssignmentReady = isRoutingContextReady !== false && vm.isValidToSubmit && !isRoutingScopeBlocking && !candidateReadBlocking
+  const isAssignmentReady = isEffectiveRoutingContextReady && vm.isValidToSubmit && !isRoutingScopeBlocking && !candidateReadBlocking
     && !isLoadingMembers && selectedEmployeeMatches && !routing.isLoading && !routing.error;
   checkAssignmentReadyRef.current = () => isAssignmentReady;
-  const effectiveRegionLabel = isRoutingContextReady === false || routingTaxonomy.isLoading
+  const effectiveRegionLabel = !isEffectiveRoutingContextReady || routingTaxonomy.isLoading
     ? "Đang tải khu vực..."
     : (selectedRegion?.label || (effectiveRegion ? formatRegionDisplay(effectiveRegion) : "Chưa xác định"));
   const supportRegions = getAssigneeSupportRegions(candidatesVM.candidates || [],
     vm.values.assignedTeamId, vm.values.primaryAssigneeId, {
       domainKey: resolvedDomainKey, specializationKey: routingSelection.specializationKey,
     });
-  const assigneeSupportRegionLabel = isRoutingContextReady === false || routingTaxonomy.isLoading || candidatesVM.isLoading
+  const assigneeRegion = selectAssigneeRegion(supportRegions);
+  React.useEffect(() => {
+    if (candidatesVM.isLoading) return;
+    const nextRegion = employeeFirst ? assigneeRegion : undefined;
+    setAssigneeRoutingRegion((current) => current === nextRegion ? current : nextRegion);
+  }, [assigneeRegion, candidatesVM.isLoading, employeeFirst]);
+  const assigneeSupportRegionLabel = routingTaxonomy.isLoading || candidatesVM.isLoading
     ? "Đang tải khu vực hỗ trợ..."
     : candidatesVM.error ? "Không thể tải khu vực hỗ trợ"
     : !vm.values.assignedTeamId || !vm.values.primaryAssigneeId ? "—"
@@ -483,6 +531,7 @@ export const useTicketAssignmentSelectionVM = ({
   const handleEmployeeChange = (value: string): void => {
     if (sameKey(value, selectedEmployee) || (!value && !selectedEmployee)) return;
     setSelectedEmployee(value);
+    setAssigneeRoutingRegion(undefined);
 
     if (!value) {
       setRoutingSelection((previous) => ({ ...previous, domainKey: "", specializationKey: "", technologyKey: "" }));
@@ -530,13 +579,14 @@ export const useTicketAssignmentSelectionVM = ({
     }
   };
   const handleTeamChange = (value: string): void => {
+    if (employeeFirst) setAssigneeRoutingRegion(undefined);
     vm.updateField("assignedTeamId", value);
     if (employeeFirst && selectedEmployee) vm.updateField("primaryAssigneeId", selectedEmployee);
   };
   const handleModeChange = (value: string): void => {
     const next = value === "employee";
     if (next === employeeFirst) return;
-    setEmployeeFirst(next); setSelectedEmployee("");
+    setEmployeeFirst(next); setSelectedEmployee(""); setAssigneeRoutingRegion(undefined);
     if (next) setRoutingSelection((previous) => ({ ...previous, domainKey: "", specializationKey: "", technologyKey: "" }));
     vm.resetAssignmentForRoutingChange(); setSelectionNotice(undefined);
   };
@@ -548,7 +598,10 @@ export const useTicketAssignmentSelectionVM = ({
   const handleWorkloadChange = (userId: string | number): void => {
     const member = vm.filteredTeamMembers.find((candidate) => String(candidate.userId) === String(userId));
     if (member) {
-      if (employeeFirst) setSelectedEmployee(getMemberEmail(member) || String(member.userId));
+      if (employeeFirst) {
+        setSelectedEmployee(getMemberEmail(member) || String(member.userId));
+        setAssigneeRoutingRegion(undefined);
+      }
       handleSelectAssignee(member);
     }
   };
@@ -571,7 +624,7 @@ export const useTicketAssignmentSelectionVM = ({
       || (vm.values.primaryAssigneeId && !vm.filteredTeamMembers.some((member) => memberMatchesIdentity(member, [String(vm.values.primaryAssigneeId)]))))
     ? "Nhóm hoặc người xử lý đã chọn không còn phù hợp. Vui lòng chọn lại từ danh sách hiện tại trước khi xác nhận." : undefined;
 
-  const blockingReason = isRoutingContextReady === false ? "Đang tải thông tin khu vực của phiếu."
+  const blockingReason = !isEffectiveRoutingContextReady ? "Đang tải thông tin khu vực của phiếu."
     : routingTaxonomy.isLoading ? "Đang tải danh mục lĩnh vực."
     : routingTaxonomy.error ? "Không tải được danh mục. Hãy thử lại."
     : !routingTaxonomy.taxonomy ? "Chưa có danh mục lĩnh vực để phân bổ."
@@ -599,14 +652,40 @@ export const useTicketAssignmentSelectionVM = ({
     : "Chưa có nhóm được gợi ý";
   const recommendationPrompt = !selectedDomain && blockingReason === "Chọn lĩnh vực để tìm nhân sự phù hợp."
     ? "Chọn lĩnh vực để xem nhóm và nhân viên phù hợp." : undefined;
+  const assignmentRecommendation: IAssignmentRecommendationSummary = {
+    prompt: recommendationPrompt,
+    title: recommendationTitle,
+    suggestedTeam: suggested,
+    suggestedMember: !employeeFirst && suggestedAssignee
+      ? { userId: suggestedAssignee.userId, userName: suggestedAssignee.userName }
+      : undefined,
+    suggestedMemberIsLeader: !employeeFirst && Boolean(suggestedAssignee && isPrimaryLeader(suggestedAssignee)),
+    matchReasons: suggested?.matchReasons || EMPTY_RECOMMENDATION_REASONS,
+    isLoading: routingTaxonomy.isLoading || routing.isLoading || (candidateReadBlocking && !candidatesVM.error),
+    error: routing.error,
+    conflictMessage: hasValidRoutingSelection && !routing.isLoading && !routing.error && hasRoutingConflict
+      ? routingConflictMessage : undefined,
+    conflictReason: hasValidRoutingSelection && !routing.isLoading && !routing.error && !hasRoutingConflict
+      ? routing.recommendation?.conflictReason : undefined,
+    retry: routing.retry,
+  };
   const showNoMatchingTeams = hasValidRoutingSelection && !candidatesVM.isLoading && !candidatesVM.error
     && !routing.isLoading && !routing.error && teamOptions.length === 0;
   // Missing user criteria is an idle form, not an initial network request.
   const isInitialLoading = !routingTaxonomy.error && !candidatesVM.error && !routing.error && !memberError && (
     routingTaxonomy.isLoading || candidatesVM.isLoading || isLoadingMembers
-    || Boolean(assignmentRoutingAdapter && isRoutingContextReady !== false && canUseRoutingRecommendation
+    || Boolean(assignmentRoutingAdapter && isEffectiveRoutingContextReady && canUseRoutingRecommendation
       && (routing.isLoading || !routing.recommendation))
   );
+  const assignmentValues: IAssignmentFormValues = {
+    ...vm.values,
+    routingRegion: effectiveRoutingContext.region,
+    assigneeRegion,
+    routingProjectKey: effectiveRoutingContext.projectKey,
+    routingDomainKey: effectiveRoutingContext.domainKey,
+    routingSpecializationKey: effectiveRoutingContext.specializationKey || "",
+    routingTechnologyKey: effectiveRoutingContext.technologyKey || "",
+  };
   return {
     isInitialLoading,
     domainError: domainTouched && !selectedDomain ? "Vui lòng chọn lĩnh vực." : undefined,
@@ -615,7 +694,7 @@ export const useTicketAssignmentSelectionVM = ({
     showNoMatchingTeams, specializationError, technologyError,
     waitingForEmployee,
     showAssignmentDetails: !waitingForEmployee,
-    showTeamDetails: !employeeFirst || Boolean(selectedEmployee && vm.values.assignedTeamId),
+    showTeamDetails: !employeeFirst || Boolean(selectedEmployee && vm.values.assignedTeamId), assignmentValues, assignmentRecommendation,
     vm, isOutOfScope, isConfirmOpen, setIsConfirmOpen, routingTaxonomy, routing,
     assignmentRoutingAdapter, hasValidRoutingSelection, routingSelection, effectiveRegionLabel, assigneeSupportRegionLabel,
     routingSpecializationOptions, routingTechnologyOptions,

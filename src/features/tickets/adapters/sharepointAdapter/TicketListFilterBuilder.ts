@@ -1,4 +1,5 @@
 import type { ITicketQueryInput, TktStatus } from "../../contracts/ITicketContracts";
+import { TICKET_FIELDS } from "../../config/ticketSharePointSchema";
 
 const quote = (value: string): string => `'${value.replace(/'/g, "''")}'`;
 
@@ -6,6 +7,7 @@ const quote = (value: string): string => `'${value.replace(/'/g, "''")}'`;
 export const buildTicketListFilter = (input?: ITicketQueryInput): string | undefined => {
   if (!input) return undefined;
   const filters: string[] = [];
+  const region = input.region?.trim();
   if (input.status) {
     const statuses = Array.isArray(input.status) ? input.status : [input.status];
     if (statuses.length) filters.push(`(${statuses.map((status: TktStatus) => `Status eq ${quote(status)}`).join(" or ")})`);
@@ -20,6 +22,9 @@ export const buildTicketListFilter = (input?: ITicketQueryInput): string | undef
   }
   if (input.priority) filters.push(`Priority eq ${quote(input.priority)}`);
   if (input.ticketType) filters.push(`TicketType eq ${quote(input.ticketType)}`);
+  if (region && region.toLowerCase() !== "all") {
+    filters.push(`${TICKET_FIELDS.region} eq ${quote(region)}`);
+  }
   if (input.search?.trim()) {
     const search = quote(input.search.trim());
     filters.push(`(substringof(${search},TicketCode) or substringof(${search},Subject) or substringof(${search},RequesterEmail) or substringof(${search},CustomerCode) or substringof(${search},ProjectCode) or substringof(${search},DeviceCode) or substringof(${search},SerialNumber))`);

@@ -81,6 +81,8 @@ describe("TicketForm", () => {
 
       expect(catalogAdapter.resolveSerial).toHaveBeenCalledTimes(1);
       expect(catalogAdapter.resolveSlaConfiguration).toHaveBeenLastCalledWith(10, 2);
+      expect(renderer.root.findByProps({ "aria-label": "SLA áp dụng" }).children.join(""))
+        .toBe("SLA-01");
       act(() => renderer.root.findByProps({ "data-action-label": "Tạo phiếu yêu cầu" }).props.onClick());
       const confirmation = renderer.root.findByType(TicketConfirmDialog);
       expect(confirmation.props.isOpen).toBe(true);
@@ -119,6 +121,19 @@ describe("TicketForm", () => {
     const rendered = JSON.stringify(renderer.toJSON());
     expect(rendered).toContain("Chọn loại phiếu yêu cầu để hệ thống xác định các trường bắt buộc.");
     expect(labels.indexOf("Số sê-ri")).toBeLessThan(labels.indexOf("Khách hàng"));
+  });
+
+  it("renders assignment directly below classification", () => {
+    const renderer = create(React.createElement(TicketForm, {
+      initialValues: { summary: "", description: "", requesterEmail: "requester@ctin.vn", source: "Portal", serial: "" },
+      onSubmit: jest.fn(),
+    }));
+    const labels = renderer.root.findAll((node) => typeof node.props.label === "string")
+      .map((node) => node.props.label as string);
+
+    expect(labels).toContain("Nhóm phụ trách");
+    expect(labels).toContain("Nhân viên phụ trách");
+    expect(labels.indexOf("Loại phiếu yêu cầu")).toBeLessThan(labels.indexOf("Nhóm phụ trách"));
   });
 
   it("renders only Email and Hotline options in the intake channel dropdown", () => {
@@ -347,7 +362,7 @@ describe("TicketForm", () => {
     expect(rendered).toContain("Dự án đã hết hạn. Ticket sẽ áp dụng SLA Ngoài phạm vi.");
   });
 
-  it("renders Out of scope as a display-only severity and keeps the persisted SLA identity", () => {
+  it("renders the resolved severity Level separately from the applied SLA", () => {
     const source = readFileSync(
       join(process.cwd(), "src/features/tickets/components/TicketForm/TicketForm.tsx"),
       "utf8",
@@ -357,10 +372,48 @@ describe("TicketForm", () => {
       "utf8",
     );
 
-    expect(source).toContain("severityDisplayOverride={isOutOfScope ? OUT_OF_SCOPE_SEVERITY_LABEL : undefined}");
+    expect(source).toContain("vm.resolution.severityLevel");
+    expect(source).toContain("severityDisplayOverride={severityDisplayOverride}");
     expect(source).toContain("severityRequired={!isOutOfScope}");
     expect(classificationSource).toContain('role="status" aria-label="Mức độ nghiêm trọng"');
     expect(classificationSource).toContain("severityDisplayOverride");
+  });
+
+  it("shows the OutOfScope severity Level separately from the applied SLA", async () => {
+    const catalogAdapter = {
+      loadPriorities: jest.fn().mockResolvedValue([{ value: "P2", label: "P2" }]),
+      loadTicketTypes: jest.fn().mockResolvedValue([{ value: "Incident", label: "Sự cố" }]),
+      resolveSerial: jest.fn().mockResolvedValue(undefined),
+      resolveOutOfScopeSla: jest.fn().mockResolvedValue({
+        policyCode: "Out of scope",
+        severityId: 15,
+        severityLevel: "15",
+      }),
+    };
+    let renderer!: ReturnType<typeof create>;
+
+    await act(async () => {
+      renderer = create(React.createElement(TicketForm, {
+        initialValues: {
+          summary: "Sự cố ngoài phạm vi",
+          description: "Mô tả",
+          requesterEmail: "requester@ctin.vn",
+          source: "Portal",
+          serial: "UNKNOWN-SERIAL",
+          ticketType: "Incident",
+        },
+        supportCustomers: [{ id: 20, label: "VNPT" }],
+        catalogAdapter: catalogAdapter as unknown as TicketCatalogAdapter,
+        onSubmit: jest.fn(),
+      }));
+    });
+
+    expect(catalogAdapter.resolveOutOfScopeSla).toHaveBeenCalled();
+    expect(renderer.root.findByProps({ "aria-label": "Mức độ nghiêm trọng" }).children.join(""))
+      .toBe("15");
+    expect(renderer.root.findByProps({ "aria-label": "SLA áp dụng" }).children.join(""))
+      .toBe("Out of scope");
+    renderer.unmount();
   });
 
   it("renders a contextual Customer-Project warning inside the support scope", () => {
@@ -442,7 +495,7 @@ describe("TicketForm", () => {
     expect(catalogAdapter.loadProjectSlaCoverage).toHaveBeenCalledWith(10);
     expect(catalogAdapter.loadPriorities).toHaveBeenCalledTimes(1);
     expect(catalogAdapter.loadTicketTypes).toHaveBeenCalledTimes(1);
-    expect(catalogAdapter.loadSupportTeams).not.toHaveBeenCalled();
+    expect(catalogAdapter.loadSupportTeams).toHaveBeenCalledTimes(1);
   });
 
   it.each(["Software", "Service Request"])("creates a %s ticket from an initially empty scope after selecting type, Customer and Project", async (ticketType) => {
@@ -890,6 +943,58 @@ describe("TicketForm", () => {
       expect(json).toContain("11/3/2028");
       expect(json).not.toContain("Hạn hỗ trợ hãng:");
       expect(json).toContain("Chưa khớp tiêu chí tự động cụ thể. Đề xuất Đội mặc định để quản trị viên điều phối thủ công.");
+    });
+
+    it("renders assignment group and member suggestions inside the ADM area", () => {
+      const { TicketSystemResolutionCard } = require("@features/tickets/components/TicketForm/TicketSystemResolutionCard");
+      const renderer = create(
+        React.createElement(TicketSystemResolutionCard, {
+          resolution: {
+            hasEnoughData: true,
+            customerName: "Khách hàng kiểm thử",
+            projectName: "Dự án kiểm thử",
+            slaName: "SLA-GOLD",
+            routingPresentation: {
+              state: "manual",
+              title: "Nhóm hỗ trợ đề xuất (ADM)",
+              statusBadgeText: "Đề xuất cũ",
+              statusVariant: "warning",
+              explanation: "Không nên hiển thị khi đã có đề xuất phân công.",
+              candidates: [],
+              hasDisclosure: false,
+              canRetry: false,
+            },
+          },
+          assignmentRecommendation: {
+            title: "Team 7 (TEAM-7)",
+            suggestedTeam: {
+              teamId: 7,
+              teamCode: "TEAM-7",
+              teamName: "Team 7",
+              totalScore: 95,
+              highestPriority: 10,
+              matchReasons: ["Hạ tầng mạng khớp", "Hạ tầng mạng khớp", "Khu vực Miền Nam"],
+              eligibleMemberIds: ["agent@ctin.vn"],
+              eligibleMemberCount: 1,
+            },
+            suggestedMember: { userId: "agent@ctin.vn", userName: "Agent" },
+            suggestedMemberIsLeader: true,
+            matchReasons: ["Hạ tầng mạng khớp", "Hạ tầng mạng khớp", "Khu vực Miền Nam"],
+            isLoading: false,
+          },
+        }),
+      );
+
+      const json = JSON.stringify(renderer.toJSON());
+      expect(json).toContain("Nhóm hỗ trợ đề xuất (ADM)");
+      expect(json).toContain("Gợi ý phân bổ:");
+      expect(json).toContain("Team 7 (TEAM-7)");
+      const recommendationMeta = renderer.root.findByProps({ className: "recommendMeta" });
+      expect(recommendationMeta.children.join("")).toBe("1 nhân sự phù hợp");
+      expect(json).toContain("Tự điền nhân viên phụ trách: ");
+      expect(json).toContain("Agent");
+      expect(json).not.toContain("Không nên hiển thị khi đã có đề xuất phân công.");
+      expect(renderer.root.findAll((node) => node.props.className === "admRecommendationBox")).toHaveLength(1);
     });
 
     it("renders OutOfScope routing explanation in placeholder when scope is OutOfScope and data not enough", () => {

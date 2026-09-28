@@ -15,12 +15,12 @@ import type {
 } from "../../viewmodels/useTicketListVM";
 import type { TktStatus } from "../../contracts/ITicketContracts";
 import type { ITicketListServerFilters } from "../../viewmodels/useTicketListVM";
-import { TicketQueue } from "../TicketQueue/TicketQueue";
+import { TicketQueue, type TicketQueueActionAvailability } from "../TicketQueue/TicketQueue";
 import { TicketActionPanel, type ITicketActionPanelProps, type TicketActionType } from "../TicketActionPanel/TicketActionPanel";
 import { getTicketStatusAction } from "../TicketActionPanel/TicketStatusAction";
 import { toTicketUserMessage } from "../../viewmodels/ticketUserMessage";
 import { TicketMetrics } from "./TicketMetrics";
-import { TicketQueueTabs } from "./TicketQueueTabs";
+import { TicketQueueTabs, type ITicketQueueCountsHeader } from "./TicketQueueTabs";
 import { TicketFilterChips, type ITicketFilterChipItem } from "./TicketFilterChips";
 import styles from "../../styles/Tickets.module.scss";
 import { useIsMobile } from "@core/hooks";
@@ -38,6 +38,7 @@ export interface ITicketsProps {
   canCreateTicket?: boolean;
   lastRefreshedAt?: Date;
   actionPanelProps?: Omit<ITicketActionPanelProps, "isOpen" | "onClose" | "ticket" | "onNavigateToDetail">;
+  renderActionExtension?(ticket: ITicketQueueItem): React.ReactNode;
   onQueueChange(queue: TicketQueueKind): void;
   onOpenTicket(ticket: ITicketQueueItem): void;
   onCreateTicket(): void;
@@ -77,6 +78,7 @@ export const Tickets: React.FC<ITicketsProps> = ({
   canCreateTicket = true,
   lastRefreshedAt,
   actionPanelProps,
+  renderActionExtension,
   onQueueChange,
   onOpenTicket,
   onCreateTicket,
@@ -206,18 +208,57 @@ export const Tickets: React.FC<ITicketsProps> = ({
     };
   }, [counts, items]);
 
-  const queueCounts = React.useMemo(() => {
-    if (counts) return counts;
+  const queueCounts = React.useMemo<ITicketQueueCountsHeader>(() => {
+    if (counts) {
+      return {
+        myTickets: counts.myTickets,
+        teamQueue: counts.teamQueue,
+        slaRisk: counts.slaRisk,
+        pendingApproval: counts.pendingApproval,
+        all: counts.all,
+        processing: counts.newItems + counts.inProgress,
+        waiting: counts.waiting + counts.pendingApproval,
+        resolved: counts.resolved,
+        cancelled: counts.cancelled,
+        closed: counts.closed,
+      };
+    }
     return {
       myTickets: items.filter((t) => includesAny(t.status, ["new", "open"])).length,
       teamQueue: items.filter((t) => t.status !== "Closed" && t.status !== "Cancelled").length,
       slaRisk: items.filter((t) => t.slaState === "AtRisk" || t.slaState === "Breached").length,
       pendingApproval: items.filter((t) => (t.status as string) === "PendingApproval").length,
       all: items.length,
+      processing: items.filter((t) => ["New", "Triage", "Assigned", "InProgress"].includes(t.status as string)).length,
+      waiting: items.filter((t) => ["Waiting", "PendingApproval"].includes(t.status as string)).length,
+      resolved: items.filter((t) => t.status === "Resolved").length,
+      cancelled: items.filter((t) => t.status === "Cancelled").length,
+      closed: items.filter((t) => t.status === "Closed").length,
     };
   }, [counts, items]);
 
   const visibleItems = items;
+
+  const queueActionAvailability = React.useMemo<TicketQueueActionAvailability>(() => ({
+    triage: Boolean(actionPanelProps?.onTriage || actionPanelProps?.onSubmitTriage),
+    assign: Boolean(actionPanelProps?.onAssign || actionPanelProps?.onSubmitAssignment),
+    status: Boolean(actionPanelProps?.onChangeStatus || actionPanelProps?.onStatusChange),
+    resolve: Boolean(actionPanelProps?.onResolve),
+    resolutionContent: Boolean(actionPanelProps?.onUpdateResolutionContent),
+    correctScope: Boolean(actionPanelProps?.onCorrectScope),
+    editMetadata: Boolean(actionPanelProps?.onUpdateMetadata),
+    close: Boolean(actionPanelProps?.onCloseTicket),
+    approve: Boolean(actionPanelProps?.onApprove),
+    reject: Boolean(actionPanelProps?.onReject),
+    reopen: Boolean(actionPanelProps?.onReopen),
+    cancel: Boolean(actionPanelProps?.onCancel),
+    escalate: Boolean(actionPanelProps?.onEscalate),
+    worklog: Boolean(actionPanelProps?.onWorklog),
+    milestone: Boolean(actionPanelProps?.onMilestone),
+  }), [actionPanelProps]);
+  const activeQueueTabId = queue === "all"
+    ? "all-tickets-tab"
+    : `${queue.replace(/_/g, "-")}-tab`;
 
   const statusOptions = React.useMemo(
     () => [
@@ -261,7 +302,6 @@ export const Tickets: React.FC<ITicketsProps> = ({
     { value: "Miền Bắc", label: "Miền Bắc" },
     { value: "Miền Trung", label: "Miền Trung" },
     { value: "Miền Nam", label: "Miền Nam" },
-    { value: "Toàn quốc", label: "Toàn quốc" },
   ], []);
 
   const chips = React.useMemo<ITicketFilterChipItem[]>(() => {
@@ -356,22 +396,22 @@ export const Tickets: React.FC<ITicketsProps> = ({
         onQueueChange("all");
         break;
       case "new":
-        onQueueChange("active");
+        onQueueChange("in_progress");
         setStatusFilter("new");
         publishServerFilters({ status: "new" });
         break;
       case "in_progress":
-        onQueueChange("active");
+        onQueueChange("in_progress");
         setStatusFilter("in_progress");
         publishServerFilters({ status: "in_progress" });
         break;
       case "at_risk":
-        onQueueChange("sla_risk");
+        onQueueChange("all");
         setSlaFilter("at_risk");
         publishServerFilters({ sla: "at_risk" });
         break;
       case "breached":
-        onQueueChange("sla_risk");
+        onQueueChange("all");
         setSlaFilter("breached");
         publishServerFilters({ sla: "breached" });
         break;
@@ -502,8 +542,9 @@ export const Tickets: React.FC<ITicketsProps> = ({
           </div>
         )}
 
-        <div aria-labelledby={`${queue}-tab`} id="ticket-queue-panel" role="tabpanel">
+        <div aria-labelledby={activeQueueTabId} id="ticket-queue-panel" role="tabpanel">
           <TicketQueue
+            availableActions={queueActionAvailability}
             canRunStatusAction={Boolean(actionPanelProps?.onChangeStatus || actionPanelProps?.onStatusChange)}
             error={error}
             hasActiveSearch={chips.length > 0}
@@ -512,10 +553,29 @@ export const Tickets: React.FC<ITicketsProps> = ({
             currentPage={currentPage}
             pageSize={pageSize}
             hasNextPage={hasNextPage}
-            totalItems={queue === "my_tickets" ? queueCounts.myTickets : queue === "active" ? queueCounts.teamQueue : queue === "sla_risk" ? queueCounts.slaRisk : queue === "pending_approval" ? queueCounts.pendingApproval : queueCounts.all}
+            totalItems={queue === "my_tickets"
+              ? queueCounts.myTickets
+              : queue === "in_progress"
+                ? queueCounts.processing
+                : queue === "resolved"
+                  ? queueCounts.resolved
+                  : queue === "waiting"
+                    ? queueCounts.waiting
+                    : queue === "cancelled"
+                      ? queueCounts.cancelled
+                      : queue === "closed"
+                        ? queueCounts.closed
+                        : queue === "active"
+                          ? queueCounts.teamQueue
+                          : queue === "sla_risk"
+                            ? queueCounts.slaRisk
+                            : queue === "pending_approval"
+                              ? queueCounts.pendingApproval
+                              : queueCounts.all}
             executingTicketId={executingTicketId}
             onOpenTicket={onOpenTicket}
             onActionTicket={(ticket, action) => void handleTicketAction(ticket, action)}
+            renderActionExtension={renderActionExtension}
             onRetry={onRetry}
             onNextPage={onNextPage}
             onPreviousPage={onPreviousPage}

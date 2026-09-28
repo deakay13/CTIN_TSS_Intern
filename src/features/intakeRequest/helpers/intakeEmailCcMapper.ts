@@ -1,5 +1,5 @@
-/** Reads the canonical CcRecipientsJson array without guessing addresses from email bodies. */
-export const readIntakeEmailCc = (raw: unknown): readonly string[] | undefined => {
+/** Reads a canonical recipient JSON array without guessing addresses from email bodies. */
+export const readIntakeEmailRecipients = (raw: unknown): readonly string[] | undefined => {
   if (typeof raw !== "string" || !raw.trim()) return undefined;
   try {
     const items: unknown = JSON.parse(raw);
@@ -9,7 +9,7 @@ export const readIntakeEmailCc = (raw: unknown): readonly string[] | undefined =
       const email: unknown = typeof item === "string"
         ? item
         : item && typeof item === "object"
-          ? (item as Record<string, unknown>).email
+          ? (item as Record<string, unknown>).email || (item as Record<string, unknown>).address
           : undefined;
       if (typeof email !== "string" || !email.trim()) return undefined;
       recipients.push(email.trim());
@@ -19,3 +19,5 @@ export const readIntakeEmailCc = (raw: unknown): readonly string[] | undefined =
     return undefined;
   }
 };
+
+export const readIntakeEmailCc = readIntakeEmailRecipients;

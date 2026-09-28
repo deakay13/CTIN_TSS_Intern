@@ -29,11 +29,20 @@ export const TicketStatusChangeForm: React.FC<ITicketStatusChangeFormProps> = ({
   const [statusNote, setStatusNote] = React.useState("");
   const [isSubmitting, setIsSubmitting] = React.useState(false);
   const submissionRef = React.useRef(false);
+  const isMountedRef = React.useRef(true);
+
+  React.useEffect(() => {
+    isMountedRef.current = true;
+    return () => {
+      isMountedRef.current = false;
+    };
+  }, []);
 
   const handleSubmit = async (): Promise<void> => {
     if (submissionRef.current || !waitingReason || (ticket.status as string) !== "InProgress") return;
     submissionRef.current = true;
     setIsSubmitting(true);
+    let succeeded = false;
     try {
       if (onStatusChange) {
         await onStatusChange(ticket.id, "Waiting", statusNote, waitingReason as TktWaitingReason, ticket.version);
@@ -42,13 +51,14 @@ export const TicketStatusChangeForm: React.FC<ITicketStatusChangeFormProps> = ({
       } else {
         throw new Error("Không có trình xử lý chuyển trạng thái khả dụng.");
       }
-      onSuccess("Đã chuyển phiếu sang trạng thái Đang chờ.");
+      succeeded = true;
     } catch (err) {
       onError(toTicketUserMessage(err, "Không thể cập nhật trạng thái phiếu yêu cầu."));
     } finally {
       submissionRef.current = false;
-      setIsSubmitting(false);
+      if (isMountedRef.current) setIsSubmitting(false);
     }
+    if (succeeded && isMountedRef.current) onSuccess("Đã chuyển phiếu sang trạng thái Đang chờ.");
   };
 
   return (

@@ -27,6 +27,49 @@ export const SEVERITY_CONFIG: Record<string, { label: string; bg: string; color:
   Low: { label: "LOW", bg: "#f0fdf4", color: "#16a34a", border: "#86efac", alertBg: "#f0fdf4", alertBorder: "#16a34a", alertColor: "#166534" },
 };
 
+type IntakeBadgeTone = "success" | "danger" | "warning";
+
+const INTAKE_BADGE_STYLES: Record<IntakeBadgeTone, React.CSSProperties> = {
+  success: { background: "#dff6dd", color: "#107c10", border: "1px solid #c1e4be" },
+  danger: { background: "#fde7e9", color: "#a4262c", border: "1px solid #f6c0c6" },
+  warning: { background: "#fff4ce", color: "#8a5300", border: "1px solid #fce8a6" },
+};
+
+const renderIntakeBadge = (
+  label: React.ReactNode,
+  tone: IntakeBadgeTone,
+  title?: string,
+  ariaLabel?: string,
+): React.ReactElement => (
+  <span
+    className={styles.chip}
+    style={{ ...INTAKE_BADGE_STYLES[tone], borderRadius: "12px", padding: "2px 8px", width: "auto" }}
+    title={title}
+    role="status"
+    aria-label={ariaLabel}
+  >
+    {label}
+  </span>
+);
+
+const SOURCE_GROUP_STYLE: React.CSSProperties = {
+  display: "flex",
+  alignItems: "center",
+  gap: "8px",
+  flexWrap: "wrap",
+  minWidth: 0,
+};
+
+const STATUS_ROW_STYLE: React.CSSProperties = {
+  display: "flex",
+  alignItems: "center",
+  justifyContent: "flex-end",
+  flexWrap: "wrap",
+  flex: "none",
+  width: "100%",
+  gap: "4px",
+};
+
 export const IntakeCardItem: React.FC<IIntakeCardItemProps> = ({ item, onOpenDetail, selectable, selected, onSelectionChange }) => {
   const iconName = SOURCE_ICON_MAP[item.source] || "Message";
   const displayNote = getIntakeNoteDisplay(item.note);
@@ -34,6 +77,9 @@ export const IntakeCardItem: React.FC<IIntakeCardItemProps> = ({ item, onOpenDet
   const actionable = isActionableIntake(item);
   const classificationReasonLabel = getIntakeEmailClassificationReasonLabel(item.classificationReason);
   const val = String(item.level || item.severityCode || "").trim();
+  const hasMissingSystemInfo = actionable && (!item.suggestedCustomerId || !item.suggestedProjectId || !item.suggestedDeviceId || !item.suggestedSerial);
+  const hasWorkflowStatus = actionable || ticketCreated || item.status === "Rejected" || item.status === "Duplicate" || item.status === "NeedsReview" || item.status === "Routed";
+  const hasAttentionFlags = (ticketCreated && !item.isReplied) || hasMissingSystemInfo;
   let severityInfo = SEVERITY_CONFIG.Medium;
   if (/P1|critical|svrt-04|svrt4/i.test(val)) severityInfo = SEVERITY_CONFIG.Critical;
   else if (/P2|high|svrt-03|svrt3/i.test(val)) severityInfo = SEVERITY_CONFIG.High;
@@ -43,7 +89,7 @@ export const IntakeCardItem: React.FC<IIntakeCardItemProps> = ({ item, onOpenDet
   return (
     <article className={styles.card} data-intake-id={item.id}>
       <div className={styles.cardHeader}>
-        <div style={{ display: "flex", gap: "8px", alignItems: "center", flexWrap: "wrap" }}>
+        <div style={SOURCE_GROUP_STYLE}>
           {selectable && (
             <Checkbox
               checked={selected}
@@ -56,45 +102,40 @@ export const IntakeCardItem: React.FC<IIntakeCardItemProps> = ({ item, onOpenDet
             <Icon iconName={iconName} className={styles.sourceIcon} />
             <span>{item.source}</span>
           </div>
-          {actionable && (
-            <span style={{ padding: "2px 8px", background: "#dff6dd", color: "#107c10", fontSize: "11px", fontWeight: 600, borderRadius: "12px", border: "1px solid #c1e4be", whiteSpace: "nowrap" }}>{getIntakeStatusLabel(item)}</span>
-          )}
-          {ticketCreated && (
-            <span style={{ padding: "2px 8px", background: "#dff6dd", color: "#107c10", fontSize: "11px", fontWeight: 600, borderRadius: "12px", border: "1px solid #c1e4be", whiteSpace: "nowrap" }}>Đã tạo</span>
-          )}
-          {ticketCreated && !item.isReplied && (
-            <span style={{ padding: "2px 8px", background: "#fde7e9", color: "#a4262c", fontSize: "11px", fontWeight: 600, borderRadius: "12px", border: "1px solid #f6c0c6", whiteSpace: "nowrap" }} title="Cần gửi Email phản hồi cho khách hàng">Chưa phản hồi</span>
-          )}
-          {(item.status === "Rejected" || item.status === "Duplicate") && (
-            <span style={{ padding: "2px 8px", background: "#fde7e9", color: "#a4262c", fontSize: "11px", fontWeight: 600, borderRadius: "12px", border: "1px solid #f6c0c6", whiteSpace: "nowrap" }}>{item.status === "Duplicate" ? "Trùng lặp" : "Từ chối"}</span>
-          )}
-          {/* INT-EMAIL-02: NeedsReview – visible badge for intake employee */}
-          {item.status === "NeedsReview" && (
-            <span
-              style={{ padding: "2px 8px", background: "#fff4ce", color: "#b25400", fontSize: "11px", fontWeight: 600, borderRadius: "12px", border: "1px solid #fce8a6", whiteSpace: "nowrap" }}
-              aria-label="Chờ xem xét: yêu cầu cần xem xét thủ công"
-              title={`Lý do: ${classificationReasonLabel}`}
-            >
-              <Icon iconName="Info" style={{ marginRight: "3px", fontSize: "10px" }} />
-              Chờ xem xét
-            </span>
-          )}
-          {item.status === "Routed" && (
-            <span style={{ padding: "2px 8px", background: "#dff6dd", color: "#107c10", fontSize: "11px", fontWeight: 600, borderRadius: "12px", border: "1px solid #c1e4be", whiteSpace: "nowrap" }}>Đã chuyển Ticket</span>
-          )}
-          {item.emailExclusionMatch && (
-            <span
-              style={{ padding: "2px 8px", background: "#fff4ce", color: "#8a5300", fontSize: "11px", fontWeight: 600, borderRadius: "12px", border: "1px solid #fce8a6", whiteSpace: "nowrap" }}
-              role="status"
-            >
-              {item.emailExclusionMatch.label}
-            </span>
-          )}
-
-          {actionable && (!item.suggestedCustomerId || !item.suggestedProjectId || !item.suggestedDeviceId || !item.suggestedSerial) && (
-            <span style={{ padding: "2px 8px", background: "#fff4ce", color: "#d29200", fontSize: "11px", fontWeight: 600, borderRadius: "12px", border: "1px solid #fce8a6", whiteSpace: "nowrap" }} title="Cần bổ sung Khách hàng, Dự án, Thiết bị hoặc Số Serial">Thiếu thông tin</span>
-          )}
         </div>
+        {(hasWorkflowStatus || hasAttentionFlags) && (
+          <div className={styles.headerBadges}>
+            <div style={STATUS_ROW_STYLE}>
+              {actionable && renderIntakeBadge(getIntakeStatusLabel(item), "success")}
+              {ticketCreated && renderIntakeBadge("Đã tạo", "success")}
+              {(item.status === "Rejected" || item.status === "Duplicate") && renderIntakeBadge(
+                item.status === "Duplicate" ? "Trùng lặp" : "Từ chối",
+                "danger",
+              )}
+              {/* INT-EMAIL-02: NeedsReview – visible badge for intake employee */}
+              {item.status === "NeedsReview" && renderIntakeBadge(
+                <>
+                  <Icon iconName="Info" style={{ marginRight: "3px", fontSize: "10px" }} />
+                  Chờ xem xét
+                </>,
+                "warning",
+                `Lý do: ${classificationReasonLabel}`,
+                "Chờ xem xét: yêu cầu cần xem xét thủ công",
+              )}
+              {item.status === "Routed" && renderIntakeBadge("Đã chuyển Ticket", "success")}
+              {ticketCreated && !item.isReplied && renderIntakeBadge(
+                "Chưa phản hồi",
+                "danger",
+                "Cần gửi Email phản hồi cho khách hàng",
+              )}
+              {hasMissingSystemInfo && renderIntakeBadge(
+                "Thiếu thông tin",
+                "warning",
+                "Cần bổ sung Khách hàng, Dự án, Thiết bị hoặc Số Serial",
+              )}
+            </div>
+          </div>
+        )}
       </div>
 
       <div className={styles.cardMainContent}>
@@ -115,40 +156,45 @@ export const IntakeCardItem: React.FC<IIntakeCardItemProps> = ({ item, onOpenDet
             <span>{new Date(item.receivedAt).toLocaleString("vi-VN")}</span>
           </div>
 
-          {(item.suggestedCustomerId || item.suggestedProjectId || item.suggestedDeviceId || item.suggestedSerial || ticketCreated || item.sourceMessageId) && (
-            <div className={styles.metaChipsRow}>
-              {ticketCreated && (
-                <span className={`${styles.chip} ${styles.chipTicket}`} title="Mã Ticket chuyển đổi">
-                  <Icon iconName="Ticket" /> {item.convertedTicketId || (item.confirmedTicketId ? `TK-2026-${String(item.confirmedTicketId).padStart(3, "0")}` : "Đã tạo Ticket")}
-                </span>
-              )}
-              {item.suggestedCustomerId && (
-                <span className={`${styles.chip} ${styles.chipCustomer}`} title="Khách hàng gợi ý">
-                  <Icon iconName="Org" /> KH #{item.suggestedCustomerId}
-                </span>
-              )}
-              {item.suggestedProjectId && (
-                <span className={`${styles.chip} ${styles.chipProject}`} title="Dự án gợi ý">
-                  <Icon iconName="ProjectCollection" /> Dự án #{item.suggestedProjectId}
-                </span>
-              )}
-              {item.suggestedDeviceId && (
-                <span className={`${styles.chip} ${styles.chipDevice}`} title="Thiết bị gợi ý">
-                  <Icon iconName="Devices3" /> TB #{item.suggestedDeviceId}
-                </span>
-              )}
-              {item.suggestedSerial && (
-                <span className={`${styles.chip} ${styles.chipSerial}`} title="Số Serial gợi ý">
-                  <Icon iconName="NumberField" /> SN #{item.suggestedSerial}
-                </span>
-              )}
-              {item.sourceMessageId && (
-                <span className={`${styles.chip} ${styles.chipMsg}`} title={`MsgID: ${item.sourceMessageId}`}>
-                  <Icon iconName="Tag" /> Msg #{item.sourceMessageId.replace(/^<|>$/g, "").split("@")[0].slice(-10)}
-                </span>
-              )}
-            </div>
-          )}
+          <div className={styles.linkedInfo}>
+            <span className={styles.metaSectionLabel}>Liên kết hệ thống</span>
+            {(item.suggestedCustomerId || item.suggestedProjectId || item.suggestedDeviceId || item.suggestedSerial || ticketCreated || item.sourceMessageId) ? (
+              <div className={styles.metaChipsRow}>
+                {ticketCreated && (
+                  <span className={`${styles.chip} ${styles.chipTicket}`} title="Mã Ticket chuyển đổi">
+                    <Icon iconName="Ticket" /> Ticket: {item.convertedTicketId || (item.confirmedTicketId ? `TK-2026-${String(item.confirmedTicketId).padStart(3, "0")}` : "Đã tạo")}
+                  </span>
+                )}
+                {item.suggestedCustomerId && (
+                  <span className={`${styles.chip} ${styles.chipCustomer}`} title="Khách hàng gợi ý">
+                    <Icon iconName="Org" /> KH: {item.suggestedCustomerId}
+                  </span>
+                )}
+                {item.suggestedProjectId && (
+                  <span className={`${styles.chip} ${styles.chipProject}`} title="Dự án gợi ý">
+                    <Icon iconName="ProjectCollection" /> Dự án: {item.suggestedProjectId}
+                  </span>
+                )}
+                {item.suggestedDeviceId && (
+                  <span className={`${styles.chip} ${styles.chipDevice}`} title="Thiết bị gợi ý">
+                    <Icon iconName="Devices3" /> TB: {item.suggestedDeviceId}
+                  </span>
+                )}
+                {item.suggestedSerial && (
+                  <span className={`${styles.chip} ${styles.chipSerial}`} title="Số Serial gợi ý">
+                    <Icon iconName="NumberField" /> SN: {item.suggestedSerial}
+                  </span>
+                )}
+                {item.sourceMessageId && (
+                  <span className={`${styles.chip} ${styles.chipMsg}`} title={`MsgID: ${item.sourceMessageId}`}>
+                    <Icon iconName="Tag" /> Msg: {item.sourceMessageId.replace(/^<|>$/g, "").split("@")[0].slice(-10)}
+                  </span>
+                )}
+              </div>
+            ) : (
+              <em style={{ color: "#a19f9d", fontSize: "11px" }}>Chưa có liên kết</em>
+            )}
+          </div>
 
           {displayNote && (
             <div className={styles.noteBox}>
@@ -178,7 +224,6 @@ export const IntakeCardItem: React.FC<IIntakeCardItemProps> = ({ item, onOpenDet
       </div>
 
       <div className={styles.cardFooter}>
-        <span className={styles.requestNum}>{item.requestNumber}</span>
         <ViewButton variant="full" label="Xem" onClick={() => onOpenDetail(item)} />
       </div>
     </article>

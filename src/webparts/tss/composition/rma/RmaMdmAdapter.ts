@@ -42,7 +42,7 @@ export class RmaMdmAdapter extends RmaMdmWriteRepository implements IRmaMdmPort 
     const row = await this.getItemById<Row>(this.deviceList(), deviceId, {
       select: [
         "Id", "DeviceCode", "DeviceName", "SerialNumberNormalized", "Status",
-        "PartNumber", "InstallationLocation", "VendorId/Id", "VendorId/VendorName",
+        "PartNumber", "InstallationLocation", "SupportEndAt", "VendorId/Id", "VendorId/VendorName",
       ],
       expand: ["VendorId"],
     });
@@ -53,7 +53,7 @@ export class RmaMdmAdapter extends RmaMdmWriteRepository implements IRmaMdmPort 
   public async getProjectById(projectId: number): Promise<IRmaProjectSnapshot | undefined> {
     const row = await this.getItemById<Row>(this.projectList(), projectId, {
       select: [
-        "Id", "ProjectCode", "ProjectName", "CustomerId/Id", "DeviceId/Id",
+        "Id", "ProjectCode", "ProjectName", "ServiceEndDate", "CustomerId/Id", "DeviceId/Id",
       ],
       expand: ["CustomerId", "DeviceId"],
     });
@@ -357,6 +357,7 @@ export class RmaMdmAdapter extends RmaMdmWriteRepository implements IRmaMdmPort 
       installationLocation: this.text(row.InstallationLocation),
       vendorId: this.optionalId(vendor?.Id),
       vendorName: this.text(vendor?.VendorName),
+      supportEndAt: this.text(row.SupportEndAt),
       projectIds: Array.from(new Set(projectIds)),
     };
   }
@@ -368,6 +369,7 @@ export class RmaMdmAdapter extends RmaMdmWriteRepository implements IRmaMdmPort 
       code: this.requiredText(row.ProjectCode, "Project.ProjectCode"),
       name: this.text(row.ProjectName),
       customerId: this.requiredId(customer?.Id ?? row.CustomerIdId, "Project.CustomerId"),
+      serviceEndDate: this.text(row.ServiceEndDate),
       deviceIds: this.lookupArray(row.DeviceId ?? row.DeviceIdId)
         .map((item) => this.optionalId(typeof item === "object" ? (item as Row).Id : item))
         .filter((id): id is number => id !== undefined),

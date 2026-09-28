@@ -47,7 +47,10 @@ import { createSlaProjectionCalendar } from "../services/SlaProjectionCalendarFa
 import SlaResolverService from "../services/SlaResolverService";
 import TicketSlaLifecycleService from "../services/TicketSlaLifecycleService";
 import resolveSlaActorAccess from "../policies/SlaActorAccessPolicy";
-import { getProjectSlaEffectivePeriodIssue } from "../policies/ProjectSlaMappingEffectivePeriodPolicy";
+import {
+  getProjectSlaEffectivePeriodIssue,
+  isProjectSlaProjectExpired,
+} from "../policies/ProjectSlaMappingEffectivePeriodPolicy";
 import { SLA_PERMISSION_ACTION_CODES } from "../constants";
 
 const EMPTY_TICKET_SLA: ITicketSlaAggregate = {
@@ -215,6 +218,18 @@ export const useSlaAdministrationVM = (
     : true,
   [access]);
 
+  const filterVisibleProjects = React.useCallback((
+    projectOptions: readonly ISlaProjectOption[],
+    visibleMappings: readonly ISlaProjectSlaMapping[],
+  ): readonly ISlaProjectOption[] => {
+    const mappedProjectIds = new Set(visibleMappings.map((mapping) => mapping.projectId));
+    return projectOptions.filter((project) =>
+      isResourceAllowed(
+        mappingReadActionCode,
+        { id: project.id, projectKey: project.code },
+      ) || mappedProjectIds.has(project.id));
+  }, [isResourceAllowed, mappingReadActionCode]);
+
   const refreshNotificationLogs = React.useCallback(async (
     logs: readonly ISlaNotificationOutboxRecord[],
     signal?: { isDisposed?: () => boolean },
@@ -268,11 +283,7 @@ export const useSlaAdministrationVM = (
       ) || visibleTicketSlas[0] || EMPTY_TICKET_SLA;
       setMappings(visibleMappings);
       const loadedProjects = projectOptions as readonly ISlaProjectOption[];
-      setProjects(loadedProjects.filter((project: ISlaProjectOption) =>
-        isResourceAllowed(
-          mappingReadActionCode,
-          { id: project.id, projectKey: project.code },
-        )));
+      setProjects(filterVisibleProjects(loadedProjects, visibleMappings));
       const configuredSeverities = severities as readonly string[];
       const loadedSeverities = configuredSeverities
         .map((value) => value.trim())
@@ -289,7 +300,14 @@ export const useSlaAdministrationVM = (
         setIsLoading(false);
       }
     }
-  }, [access, dataSource, isResourceAllowed, mappingReadActionCode, refreshNotificationLogs]);
+  }, [
+    access,
+    dataSource,
+    filterVisibleProjects,
+    isResourceAllowed,
+    mappingReadActionCode,
+    refreshNotificationLogs,
+  ]);
 
   React.useEffect(() => {
     let disposed = false;
@@ -571,11 +589,11 @@ export const useSlaAdministrationVM = (
           projectCode: projects.find((project) => project.id === mapping.projectId)?.code,
       };
       requireMappingManager(scopedMapping);
-      const periodIssue = getProjectSlaEffectivePeriodIssue(
-        mapping,
-        projects.find((project) => project.id === mapping.projectId),
-      );
-      if (periodIssue) throw new Error(periodIssue);
+      const project = projects.find((item) => item.id === mapping.projectId);
+      const periodIssue = getProjectSlaEffectivePeriodIssue(mapping, project);
+      if (periodIssue && !isProjectSlaProjectExpired(project)) {
+        throw new Error(periodIssue);
+      }
       resolverRef.current!.validateMappingPriorities(
         policies,
         [...mappings.filter((item) => item.id !== mapping.id), mapping],
@@ -610,10 +628,7 @@ export const useSlaAdministrationVM = (
       );
       setMappings((current) => current.map((mapping) =>
         synchronizedById.get(mapping.id) || mapping));
-      setProjects(result.projects.filter((project) => isResourceAllowed(
-        mappingReadActionCode,
-        { id: project.id, projectKey: project.code },
-      )));
+      setProjects(filterVisibleProjects(result.projects, result.mappings));
       setLastMappingSynchronization(result);
       setError(undefined);
       return result;
@@ -625,8 +640,7 @@ export const useSlaAdministrationVM = (
     }
   }, [
     dataSource,
-    isResourceAllowed,
-    mappingReadActionCode,
+    filterVisibleProjects,
     mappings,
     requireMappingManager,
   ]);

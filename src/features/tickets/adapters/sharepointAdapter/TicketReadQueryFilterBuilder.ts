@@ -6,6 +6,7 @@ export const quoteODataLiteral = (value: string): string => `'${value.replace(/'
 /** Builds only business filters. RBAC scope filters remain in the authorized query adapter. */
 export const buildTicketBusinessFilter = (input: ITicketQueryInput): string | undefined => {
   const filters: string[] = [];
+  const region = input.region?.trim();
   if (input.status) {
     const statuses = Array.isArray(input.status) ? input.status : [input.status];
     filters.push(`(${statuses.map((status: TktStatus) => `${TICKET_FIELDS.status} eq ${quoteODataLiteral(status)}`).join(" or ")})`);
@@ -21,6 +22,9 @@ export const buildTicketBusinessFilter = (input: ITicketQueryInput): string | un
   }
   if (input.priority) filters.push(`${TICKET_FIELDS.priority} eq ${quoteODataLiteral(input.priority)}`);
   if (input.ticketType) filters.push(`${TICKET_FIELDS.ticketType} eq ${quoteODataLiteral(input.ticketType)}`);
+  if (region && region.toLowerCase() !== "all") {
+    filters.push(`${TICKET_FIELDS.region} eq ${quoteODataLiteral(region)}`);
+  }
   if (input.search?.trim()) {
     const rawSearch = input.search.trim();
     const search = quoteODataLiteral(rawSearch);

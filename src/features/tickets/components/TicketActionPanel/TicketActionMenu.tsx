@@ -9,6 +9,7 @@ export interface ITicketActionMenuProps {
   isAssigned: boolean;
   canTriage: boolean;
   canAssign: boolean;
+  canCombineAssignmentAndScope?: boolean;
   statusAction?: TicketStatusAction;
   isStatusSubmitting?: boolean;
   canResolve: boolean;
@@ -32,6 +33,7 @@ export const TicketActionMenu: React.FC<ITicketActionMenuProps> = ({
   isAssigned,
   canTriage,
   canAssign,
+  canCombineAssignmentAndScope = false,
   statusAction,
   isStatusSubmitting = false,
   canResolve,
@@ -65,7 +67,9 @@ export const TicketActionMenu: React.FC<ITicketActionMenuProps> = ({
           aria-disabled={isNewStatus}
           disabled={isNewStatus}
           iconName="Contact"
-          label={isAssigned ? "Cập nhật phân bổ" : "Phân công và thực hiện"}
+          label={canCombineAssignmentAndScope
+            ? "Cập nhật thông tin"
+            : isAssigned ? "Cập nhật phân bổ" : "Phân công và thực hiện"}
           onClick={() => {
             if (!isNewStatus) onSelectAction("assign");
           }}
@@ -110,8 +114,8 @@ export const TicketActionMenu: React.FC<ITicketActionMenuProps> = ({
     {canCancel && <ActionButton iconName="Cancel" label="Hủy phiếu" onClick={() => onSelectAction("cancel")} variant="ghost" />}
     {canWorklog && <ActionButton iconName="AddNotes" label="Ghi nhật ký xử lý" onClick={() => onSelectAction("worklog")} variant="full" />}
     {canUpdateResolutionContent && <ActionButton iconName="EditNote" label="Cập nhật nội dung xử lý" onClick={() => onSelectAction("resolutionContent")} variant="full" />}
-    {canMilestone && <ActionButton iconName="Completed" label="Ghi nhận mốc SLA" onClick={() => onSelectAction("milestone")} variant="full" />}
-    {canCorrectScope && <ActionButton iconName="Edit" label="Hiệu chỉnh phạm vi" onClick={() => onSelectAction("correctScope")} variant="full" />}
+    {canMilestone && <ActionButton iconName="Clock" label="Ghi nhận mốc SLA" onClick={() => onSelectAction("milestone")} variant="full" />}
+    {canCorrectScope && !canCombineAssignmentAndScope && <ActionButton iconName="Edit" label="Hiệu chỉnh phạm vi" onClick={() => onSelectAction("correctScope")} variant="full" />}
     {canEditMetadata && <ActionButton iconName="Edit" label="Chỉnh sửa thông tin phiếu" onClick={() => onSelectAction("editMetadata")} variant="full" />}
   </div>
 );

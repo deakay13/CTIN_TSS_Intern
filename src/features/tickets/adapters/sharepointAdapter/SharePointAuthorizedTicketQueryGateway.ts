@@ -40,16 +40,6 @@ interface ISlaRiskCursor {
   readonly pendingTicketIds: readonly number[];
 }
 
-interface ITicketRegionCatalog {
-  readonly projectRegions: ReadonlyMap<number, string>;
-  readonly customerRegions: ReadonlyMap<number, string>;
-}
-
-interface ITicketRegionFilter {
-  readonly targetRegion: string;
-  readonly catalog: ITicketRegionCatalog;
-}
-
 /**
  * Ticket read adapter. It intentionally owns OData construction so that a
  * resource outside ticket.read scope is never returned to TicketQueryService.
@@ -63,7 +53,6 @@ implements IAuthorizedTicketQueryGateway {
   private readonly assigneeResolver: SharePointTicketAssigneeNameResolver;
   private readonly inFlight = new Map<string, Promise<ITicketQueryPage>>();
   private readonly countCache = new Map<string, { expiresAt: number; value: ITicketQueueCountResult }>();
-  private regionCatalogCache?: { expiresAt: number; value: Promise<ITicketRegionCatalog> };
 
   public constructor(
     context: WebPartContext,
@@ -183,14 +172,7 @@ implements IAuthorizedTicketQueryGateway {
     }
     const countValidation = this.validateCountRows(rows);
     this.logDataQualityIssues("counts", countValidation.failures);
-    const regionFilter = await this.loadRegionFilter(input.region);
-    const validRows = regionFilter
-      ? countValidation.items.filter((row) => this.matchesRegionIds(
-          Number(row[TICKET_FIELDS.projectLookupId]),
-          Number(row[TICKET_FIELDS.customerLookupId]),
-          regionFilter,
-        ))
-      : countValidation.items;
+    const validRows = countValidation.items;
     const riskByTicket = await this.loadRiskStates(validRows.map((row) => Number(row[TICKET_FIELDS.id])));
     const effectiveRows = input.slaState
       ? validRows.filter((row) => {
@@ -211,6 +193,10 @@ implements IAuthorizedTicketQueryGateway {
       total: effectiveRows.length,
       newItems: effectiveRows.filter((row) => statusOf(row) === "New" || statusOf(row) === "Triage").length,
       inProgress: effectiveRows.filter((row) => statusOf(row) === "Assigned" || statusOf(row) === "InProgress").length,
+      waiting: effectiveRows.filter((row) => statusOf(row) === "Waiting").length,
+      resolved: effectiveRows.filter((row) => statusOf(row) === "Resolved").length,
+      cancelled: effectiveRows.filter((row) => statusOf(row) === "Cancelled").length,
+      closed: effectiveRows.filter((row) => statusOf(row) === "Closed").length,
       atRisk: effectiveRows.filter((row) => riskByTicket.get(Number(row[TICKET_FIELDS.id])) === "AtRisk").length,
       breached: effectiveRows.filter((row) => riskByTicket.get(Number(row[TICKET_FIELDS.id])) === "Breached").length,
     };
@@ -248,30 +234,7 @@ implements IAuthorizedTicketQueryGateway {
           orderBy: [{ field: TICKET_FIELDS.id, ascending: false }],
           top: pageSize,
         });
-    const regionFilter = await this.loadRegionFilter(input.region);
-    const visited = new Set<string>();
-    if (input.continuationToken) visited.add(input.continuationToken);
-    let regionItems = regionFilter
-      ? result.items.filter((item) => this.matchesRegionIds(
-          Number(item[TICKET_FIELDS.projectLookupId]),
-          Number(item[TICKET_FIELDS.customerLookupId]),
-          regionFilter,
-        ))
-      : result.items;
-    while (regionFilter && regionItems.length === 0 && result.nextLink) {
-      if (visited.has(result.nextLink)) throw new Error("TKT_QUERY_CONTINUATION_REPEATED");
-      visited.add(result.nextLink);
-      result = await this.getItemsByUrl<TicketListItem>(result.nextLink);
-      regionItems = result.items.filter((item) => this.matchesRegionIds(
-        Number(item[TICKET_FIELDS.projectLookupId]),
-        Number(item[TICKET_FIELDS.customerLookupId]),
-        regionFilter,
-      ));
-    }
-    if (result.nextLink && visited.has(result.nextLink)) {
-      throw new Error("TKT_QUERY_CONTINUATION_REPEATED");
-    }
-    const mapped = mapSharePointTicketsPartially(regionItems);
+    const mapped = mapSharePointTicketsPartially(result.items);
     const enrichedItems = await this.assigneeResolver.enrichTickets(mapped.items);
 
     this.logDataQualityIssues("queue", mapped.failures);
@@ -325,7 +288,6 @@ implements IAuthorizedTicketQueryGateway {
           : ["Breached", "At Risk"];
     let cursor = input.continuationToken ? this.decodeSlaCursor(input.continuationToken) : { phase: 0, pendingTicketIds: [] };
     const selected: ITicketReadModel[] = [];
-    const regionFilter = await this.loadRegionFilter(input.region);
     const visitedLinks = new Set<string>();
     let requestCount = 0;
 
@@ -364,12 +326,10 @@ implements IAuthorizedTicketQueryGateway {
         : phases[cursor.phase] === "At Risk"
           ? "AtRisk"
           : "OnTrack";
-      const readableWithSla = readable
-        .filter((ticket) => !regionFilter || this.matchesRegionIds(ticket.projectId, ticket.customerId, regionFilter))
-        .map((ticket) => ({
-          ...ticket,
-          slaSnapshot: { ...ticket.slaSnapshot, state: authoritativeState },
-        }));
+      const readableWithSla = readable.map((ticket) => ({
+        ...ticket,
+        slaSnapshot: { ...ticket.slaSnapshot, state: authoritativeState },
+      }));
       const remainingSlots = pageSize - selected.length;
       selected.push(...readableWithSla.slice(0, remainingSlots));
       const pendingTicketIds = readableWithSla.slice(remainingSlots).map((item) => item.id);
@@ -541,7 +501,8 @@ implements IAuthorizedTicketQueryGateway {
   private emptyCounts(): ITicketQueueCountResult {
     return {
       myTickets: 0, teamQueue: 0, slaRisk: 0, pendingApproval: 0, all: 0,
-      total: 0, newItems: 0, inProgress: 0, atRisk: 0, breached: 0,
+      total: 0, newItems: 0, inProgress: 0, waiting: 0, resolved: 0, cancelled: 0, closed: 0,
+      atRisk: 0, breached: 0,
     };
   }
 
@@ -676,46 +637,6 @@ implements IAuthorizedTicketQueryGateway {
       .filter((id) => Number.isInteger(id) && id > 0);
   }
 
-  private async loadRegionFilter(regionKey?: string): Promise<ITicketRegionFilter | undefined> {
-    const targetRegion = normalizeRegionCode(regionKey);
-    if (!targetRegion) return undefined;
-    return { targetRegion, catalog: await this.loadRegionCatalog() };
-  }
-
-  private async loadRegionCatalog(): Promise<ITicketRegionCatalog> {
-    if (this.regionCatalogCache && this.regionCatalogCache.expiresAt > Date.now()) {
-      return this.regionCatalogCache.value;
-    }
-    const value = Promise.all([
-      this.getAllItems<{ Id?: unknown; Region?: unknown }>(ENV_TSS_PROJECTS_LIST_TITLE, { select: ["Id", "Region"] }),
-      this.getAllItems<{ Id?: unknown; Region?: unknown }>(ENV_TSS_CUSTOMERS_LIST_TITLE, { select: ["Id", "Region"] }),
-    ]).then(([projects, customers]) => ({
-      projectRegions: new Map(projects
-        .map((row) => [Number(row.Id), normalizeRegionCode(typeof row.Region === "string" ? row.Region : undefined)] as const)
-        .filter(([id]) => Number.isInteger(id) && id > 0)),
-      customerRegions: new Map(customers
-        .map((row) => [Number(row.Id), normalizeRegionCode(typeof row.Region === "string" ? row.Region : undefined)] as const)
-        .filter(([id]) => Number.isInteger(id) && id > 0)),
-    }));
-    this.regionCatalogCache = { expiresAt: Date.now() + COUNT_CACHE_TTL_MS, value };
-    return value;
-  }
-
-  /** Project.Region wins; Customer.Region is used only when Project.Region is empty. */
-  private matchesRegionIds(
-    projectId: number | undefined,
-    customerId: number | undefined,
-    filter: ITicketRegionFilter,
-  ): boolean {
-    const projectRegion = projectId && Number.isInteger(projectId)
-      ? filter.catalog.projectRegions.get(projectId)
-      : undefined;
-    const customerRegion = customerId && Number.isInteger(customerId)
-      ? filter.catalog.customerRegions.get(customerId)
-      : undefined;
-    return (projectRegion || customerRegion || "") === filter.targetRegion;
-  }
-
   private idClause(field: string, ids: readonly number[]): string | undefined {
     const unique = Array.from(new Set(ids)).filter((id) => Number.isInteger(id) && id > 0);
     if (unique.length === 0) return undefined;
@@ -728,7 +649,7 @@ implements IAuthorizedTicketQueryGateway {
       TICKET_FIELDS.id, TICKET_FIELDS.ticketNumber, TICKET_FIELDS.subject, TICKET_FIELDS.source,
       TICKET_FIELDS.status, TICKET_FIELDS.waitingReason, TICKET_FIELDS.approvalStatus,
       TICKET_FIELDS.requesterEmail, TICKET_FIELDS.requesterName, TICKET_FIELDS.priority,
-      TICKET_FIELDS.ticketType, TICKET_FIELDS.serialNumber, TICKET_FIELDS.scopeResolutionState, TICKET_FIELDS.customerCode,
+      TICKET_FIELDS.ticketType, TICKET_FIELDS.serialNumber, TICKET_FIELDS.region, TICKET_FIELDS.scopeResolutionState, TICKET_FIELDS.customerCode,
       TICKET_FIELDS.projectCode, TICKET_FIELDS.customerLookupId, TICKET_FIELDS.projectLookupId,
       TICKET_FIELDS.assignedTeamLookupId, TICKET_FIELDS.severityLookupId,
       `${TICKET_FIELDS.customerLookup}/CustomerCode`,

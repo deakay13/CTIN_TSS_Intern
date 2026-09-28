@@ -31,7 +31,7 @@ describe("SharePointTicketSlaGateway", () => {
     jest.spyOn(gateway, "getAllItems")
       .mockResolvedValueOnce([{
         Id: 14,
-        SeverityId: { Id: 15 },
+        SeverityId: { Id: 15, Level: "15" },
         SlaCode: "Out of scope",
         OData__UIVersionString: "3.0",
         Status: "Published",
@@ -62,6 +62,7 @@ describe("SharePointTicketSlaGateway", () => {
     });
 
     expect(resolved.severityId).toBe(15);
+    expect(resolved.severityLevel).toBe("15");
     expect(resolved.snapshot).toEqual(expect.objectContaining({
       policyCode: "Out of scope",
       policyRevisionLabel: "3.0",
@@ -70,6 +71,7 @@ describe("SharePointTicketSlaGateway", () => {
     expect(resolved.snapshot.responseDueAt).toBeInstanceOf(Date);
     expect(resolved.snapshot.resolutionDueAt).toBeInstanceOf(Date);
     expect(gateway.getAllItems).toHaveBeenCalledWith(expect.any(String), expect.objectContaining({
+      select: expect.arrayContaining(["SeverityId/Level"]),
       filter: "SlaCode eq 'Out of scope'",
       top: 20,
     }));

@@ -7,7 +7,7 @@ import type { ITicketTriageSelection } from "../../models/ITicketTriage";
 import type { ITriageFormValues } from "../../viewmodels/useTicketTriageVM";
 import type { IAssignmentFormValues } from "../../viewmodels/useTicketAssignmentVM";
 import { Tickets } from "../../components/Tickets/Tickets";
-import { useTicketListVM, type ITicketQueueDataSource } from "../../viewmodels/useTicketListVM";
+import { useTicketListVM, type ITicketQueueDataSource, type ITicketQueueItem } from "../../viewmodels/useTicketListVM";
 import { useRegisterMobileActions } from "@features/layout/dynamicActions";
 import type { IMobileActionItem } from "@features/layout/dynamicActions";
 
@@ -18,9 +18,10 @@ export interface ITicketListPageProps {
   access: ITicketRuntimeAccess;
   dataSource: ITicketQueueDataSource;
   actionPanelProps?: Omit<ITicketActionPanelProps, "isOpen" | "onClose" | "ticket" | "onNavigateToDetail">;
+  renderActionExtension?(ticket: ITicketQueueItem): React.ReactNode;
 }
 
-export const ListPage: React.FC<ITicketListPageProps> = ({ access, dataSource, actionPanelProps }) => {
+export const ListPage: React.FC<ITicketListPageProps> = ({ access, dataSource, actionPanelProps, renderActionExtension }) => {
   const navigate = useNavigate();
   const vm = useTicketListVM({ access, dataSource });
   const [isMoreFiltersOpen, setIsMoreFiltersOpen] = React.useState(false);
@@ -77,8 +78,9 @@ export const ListPage: React.FC<ITicketListPageProps> = ({ access, dataSource, a
         : undefined,
       onSubmitAssignment: actionPanelProps.onSubmitAssignment
         ? async (ticketId: number | string, values: IAssignmentFormValues, expectedVersion?: string) => {
-            await actionPanelProps.onSubmitAssignment!(ticketId, values, expectedVersion);
+            const result = await actionPanelProps.onSubmitAssignment!(ticketId, values, expectedVersion);
             void vm.reload();
+            return result;
           }
         : undefined,
       onChangeStatus: actionPanelProps.onChangeStatus
@@ -170,6 +172,7 @@ export const ListPage: React.FC<ITicketListPageProps> = ({ access, dataSource, a
       canCreateTicket={vm.canCreateTicket}
       lastRefreshedAt={vm.lastRefreshedAt}
       actionPanelProps={panelPropsWithReload}
+      renderActionExtension={renderActionExtension}
       onQueueChange={vm.setQueue}
       onOpenTicket={(ticket) => navigate(`/tickets/${ticket.id}`, {
         state: { breadcrumbLabel: ticket.ticketNumber },

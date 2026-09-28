@@ -10,9 +10,12 @@ describe("RMA list and detail workspace", () => {
   test("list exposes the required operational columns, mobile cards and page scroll table", () => {
     const source = fs.readFileSync(path.resolve(process.cwd(), "src/features/rma/components/RmaListPageContent.tsx"), "utf8");
     [
-      "Mã RMA", "SR / RMA hãng", "Ticket", "Khách hàng / Dự án", "Người phụ trách",
+      'title: "ID"', 'title: "RMA/SR"', "Ticket", "Khách hàng / Dự án", "Người phụ trách", "Tên thiết bị",
       "Serial cũ", "Serial mới", "Kết quả", "Trạng thái", "Bước tiếp theo", "Số ngày mở", "Cập nhật",
     ].forEach((label) => expect(source).toContain(label));
+    expect(source).not.toContain('title: "SR / RMA hãng"');
+    expect(source).toContain("Chọn tất cả hồ sơ RMA đủ điều kiện trên trang");
+    expect(source).toContain("Xác nhận gửi hãng");
     expect(source).toContain('scrollMode="page"');
     expect(source).toContain("mobileCards");
     expect(source).not.toContain("visibleCount}");

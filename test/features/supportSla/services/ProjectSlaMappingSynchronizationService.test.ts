@@ -118,7 +118,7 @@ describe("ProjectSlaMappingSynchronizationService", () => {
     expect(result.mappings[0].effectiveTo).toBe("9999-12-31");
   });
 
-  it("reports an empty project-link period as a configuration error", () => {
+  it("reports an empty project-link period as outside the project period", () => {
     const result = service.project(
       mapping(3, "2026-08-25"),
       [{ ...project, serviceEndDate: "2026-08-23" }],
@@ -127,8 +127,8 @@ describe("ProjectSlaMappingSynchronizationService", () => {
       new Date("2026-09-04T00:00:00.000Z"),
     );
 
-    expect(result.status).toBe("ConfigurationError");
-    expect(result.issue).toContain("không giao");
+    expect(result.status).toBe("OutsideProjectPeriod");
+    expect(result.issue).toBe("Liên kết nằm ngoài thời hạn phục vụ của dự án.");
   });
 
   it("reports a mapping error when a BusinessHours calendar is missing", async () => {

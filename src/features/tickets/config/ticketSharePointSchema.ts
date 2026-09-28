@@ -52,8 +52,8 @@ export const TICKET_FIELDS = {
   closedAt: "ClosedAt",
   createdAt: "Created",
   modifiedAt: "Modified",
-  /** Compatibility aliases for the retired repository path. TKT uses the canonical fields above. */
-  region: "Region",
+  /** Persisted assignee routing region on TSS_Tickets. */
+  region: "AssigneeRegion",
   summary: "Subject",
   supportProjectId: "ProjectIdId",
   assetId: "DeviceIdId",

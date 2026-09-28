@@ -1,24 +1,28 @@
 .actions {
-  border-top: 1px solid #edebe9;
   display: flex;
   flex-direction: column;
-  gap: 12px;
-  margin-top: 20px;
-  padding-top: 16px;
-}
-
-.actions h3 {
-  color: #12384c;
-  font-size: 15px;
-  font-weight: 700;
-  margin: 0;
+  gap: 8px;
 }
 
 .buttonGroup {
   align-items: center;
   display: flex;
   flex-wrap: wrap;
-  gap: 10px;
+  gap: 8px;
+}
+
+.extensionHost {
+  display: none;
+}
+
+.destructiveAction {
+  background: #dc2626;
+  border-color: #dc2626;
+
+  &:hover:not(:disabled) {
+    background: #b91c1c;
+    border-color: #b91c1c;
+  }
 }
 .actions fieldset { background: #fff; border: 1px solid #e1dfdd; border-radius: 12px; display: grid; gap: 16px; margin: 0; min-width: 0; padding: 20px; }
 .actions legend { color: #242424; font-size: 17px; font-weight: 700; padding: 0 6px; }
@@ -29,5 +33,5 @@
 
 @media (max-width: 768px) {
   .actions fieldset { padding: 16px; }
-  .actions :global(button) { width: 100%; }
+  .actions :global(button) { min-height: 44px; width: 100%; }
 }

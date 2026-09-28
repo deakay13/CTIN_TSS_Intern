@@ -107,6 +107,9 @@ const SEED_PROJECT: ISlaProjectOption = {
   id: 1,
   code: "1",
   name: "Project 1",
+  customerId: 1,
+  customerCode: "CUS-01",
+  customerName: "Khách hàng 01",
   serviceStartDate: "2026-01-01",
   serviceEndDate: "2026-12-31",
 };

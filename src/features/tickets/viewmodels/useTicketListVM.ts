@@ -11,10 +11,16 @@ import type { ITicket } from "../models/ITicket";
 
 export type TicketQueueKind =
   | "my_tickets"
+  | "all"
+  | "in_progress"
+  | "resolved"
+  | "waiting"
+  | "cancelled"
+  | "closed"
+  // Kept for compatibility with callers that still use the retired queue names.
   | "active"
   | "sla_risk"
-  | "pending_approval"
-  | "all";
+  | "pending_approval";
 
 export interface ITicketQueueItem extends ITicket {
   slaState?: SlaState;
@@ -77,6 +83,10 @@ export interface ITicketQueueCounts {
   total: number;
   newItems: number;
   inProgress: number;
+  waiting: number;
+  resolved: number;
+  cancelled: number;
+  closed: number;
   atRisk: number;
   breached: number;
 }
@@ -114,12 +124,12 @@ const getAccessScopeKey = (access: ITicketRuntimeAccess): string =>
     Object.entries(access.snapshot.decisions).map(([action, decision]) => `${action}:${decision.allowed}`),
   ).join("|");
 
-/** Full Ticket scope starts in the global queue; scoped users keep the team queue default. */
+/** Full Ticket scope starts in the global queue; scoped users start with active work. */
 export const getDefaultTicketQueue = (access: ITicketRuntimeAccess): TicketQueueKind => {
   const readDecision = access.snapshot.decisions[TICKET_PERMISSION_ACTION_CODES.read];
   const hasFullScope = readDecision?.allowed === true
     && (readDecision.effectiveScope.all || readDecision.effectiveScope.isSystemAdmin);
-  return hasFullScope ? "all" : "active";
+  return hasFullScope ? "all" : "in_progress";
 };
 
 export const useTicketListVM = ({
@@ -136,7 +146,8 @@ export const useTicketListVM = ({
   const [state, setState] = React.useState<ITicketListState>(INITIAL_STATE);
   const [counts, setCounts] = React.useState<ITicketQueueCounts>({
     myTickets: 0, teamQueue: 0, slaRisk: 0, pendingApproval: 0, all: 0,
-    total: 0, newItems: 0, inProgress: 0, atRisk: 0, breached: 0,
+    total: 0, newItems: 0, inProgress: 0, waiting: 0, resolved: 0, cancelled: 0, closed: 0,
+    atRisk: 0, breached: 0,
   });
   const [isCountLoading, setIsCountLoading] = React.useState(true);
   const [countError, setCountError] = React.useState<string>();

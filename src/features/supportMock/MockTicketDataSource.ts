@@ -78,7 +78,7 @@ export default class MockTicketDataSource
 
   public async loadQueue(
     access?: unknown,
-    queueKind: import("@features/tickets/viewmodels/useTicketListVM").TicketQueueKind = "active",
+    queueKind: import("@features/tickets/viewmodels/useTicketListVM").TicketQueueKind = "in_progress",
     options: {
       pageSize?: number;
       pageNumber?: number;
@@ -92,10 +92,22 @@ export default class MockTicketDataSource
     if (!legacyAccess) return { items: [], pageNumber: 1, pageSize, hasNextPage: false };
     const offset = options.continuationToken?.startsWith("mock:") ? Number(options.continuationToken.slice(5)) : 0;
     const statuses = options.status ? (Array.isArray(options.status) ? options.status : [options.status]) : undefined;
+    const queueStatuses = queueKind === "in_progress"
+      ? ["New", "Triage", "Assigned", "InProgress"]
+      : queueKind === "resolved"
+        ? ["Resolved"]
+        : queueKind === "waiting"
+          ? ["Waiting", "PendingApproval"]
+          : queueKind === "cancelled"
+            ? ["Cancelled"]
+            : queueKind === "closed"
+              ? ["Closed"]
+              : undefined;
     const all = this.readState().tickets
       .map(fromStoredTicket)
       .filter((ticket) => this.canLoad(legacyAccess, ticket))
       .filter((ticket) => !statuses || statuses.includes(ticket.status as never))
+      .filter((ticket) => !queueStatuses || queueStatuses.includes(ticket.status as never))
       .filter((ticket) => queueKind !== "active" || (ticket.status !== "Closed" && ticket.status !== "Cancelled"))
       .filter((ticket) => queueKind !== "pending_approval" || (ticket.status as string) === "PendingApproval")
       .filter((ticket) => queueKind !== "sla_risk" || ticket.slaState === "AtRisk" || ticket.slaState === "Breached")
@@ -125,6 +137,10 @@ export default class MockTicketDataSource
       total: items.length,
       newItems: items.filter((item) => item.status === "New" || (item.status as string) === "Triage").length,
       inProgress: items.filter((item) => item.status === "Assigned" || item.status === "InProgress").length,
+      waiting: items.filter((item) => (item.status as string) === "Waiting").length,
+      resolved: items.filter((item) => (item.status as string) === "Resolved").length,
+      cancelled: items.filter((item) => (item.status as string) === "Cancelled").length,
+      closed: items.filter((item) => (item.status as string) === "Closed").length,
       atRisk: items.filter((item) => item.slaState === "AtRisk").length,
       breached: items.filter((item) => item.slaState === "Breached").length,
     };

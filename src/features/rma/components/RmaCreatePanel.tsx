@@ -55,6 +55,7 @@ const backfillRank = (status: IRmaBackfillCommand["targetStatus"]): number => ({
 
 const disabledMessages: Readonly<Record<string, string>> = {
   RMA_PERMISSION_DENIED: "Bạn không có quyền tạo RMA.",
+  RMA_TICKET_TYPE_NOT_SUPPORTED: "Phiếu này không hỗ trợ tạo RMA. Chỉ phiếu loại Sự cố (Incident) mới được tạo RMA.",
   RMA_TICKET_TERMINAL: "Ticket đã kết thúc nên không thể tạo RMA.",
   RMA_TICKET_NOT_IN_PROGRESS: "Ticket chưa bắt đầu xử lý nên chưa thể tạo RMA.",
   RMA_TICKET_SCOPE_INCOMPLETE: "Ticket chưa đủ Khách hàng/Dự án để tạo RMA.",
@@ -120,7 +121,7 @@ export const RmaCreatePanel: React.FC<IRmaCreatePanelProps> = (props) => {
 
   const vendorOptions = (vm.prepared?.vendors || []).map((item) => ({
     value: String(item.id),
-    label: item.code + " · " + item.name,
+    label: item.name,
   }));
 
   const footer = vm.state === "loading" || vm.state === "success" ? null : (
@@ -325,16 +326,16 @@ export const RmaCreatePanel: React.FC<IRmaCreatePanelProps> = (props) => {
               ) : <div className={styles.formGrid}>
                 <div className={styles.ticketDeviceLabel}>Thiết bị của Ticket</div>
                 <CustomTextField
-                  label="Thiết bị cũ"
+                  label="Tên thiết bị cũ"
                   readOnly
                   required
-                  value={vm.selectedDevice?.code || ticketDeviceOption?.device.code || ""}
+                  value={vm.selectedDevice?.name || ticketDeviceOption?.device.name || vm.selectedDevice?.code || ticketDeviceOption?.device.code || ""}
                 />
                 <CustomTextField
                   label="Serial cũ"
                   readOnly
                   required
-                  value={vm.selectedDevice?.serialNumber || ""}
+                  value={vm.selectedDevice?.serialNumber || ticketDeviceOption?.device.serialNumber || ""}
                 />
                 <div className={styles.fullWidth}>
                   <ActionButton

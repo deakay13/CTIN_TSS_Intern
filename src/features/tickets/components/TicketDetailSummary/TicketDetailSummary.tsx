@@ -39,20 +39,11 @@ const getProjectDisplay = (ticket: ITicket): string => {
   return ticket.supportProjectId ? `Dự án #${ticket.supportProjectId}` : "Chưa gắn dự án";
 };
 
-const getDeviceDisplay = (ticket: ITicket): string => {
-  const parts: string[] = [];
-  if (ticket.deviceSnapshot?.name) {
-    parts.push(ticket.deviceSnapshot.name);
-  } else if (ticket.assetId) {
-    parts.push(`Thiết bị #${ticket.assetId}`);
-  }
+const getDeviceNameDisplay = (ticket: ITicket): string =>
+  ticket.deviceSnapshot?.name || (ticket.assetId ? `Thiết bị #${ticket.assetId}` : "Chưa gắn thiết bị");
 
-  if (ticket.serialNumber || ticket.deviceSnapshot?.serialNumber) {
-    parts.push(`Seri: ${ticket.serialNumber || ticket.deviceSnapshot?.serialNumber}`);
-  }
-
-  return parts.length ? parts.join(" - ") : "Chưa gắn thiết bị";
-};
+const getSerialDisplay = (ticket: ITicket): string =>
+  ticket.serialNumber || ticket.deviceSnapshot?.serialNumber || "Chưa có số serial";
 
 const getRequesterDisplay = (ticket: ITicket): string => {
   return formatSupportContact(ticket.requesterName, ticket.requesterEmail, "Chưa xác định");
@@ -88,7 +79,6 @@ interface ISlaMilestoneRow {
 
 export const TicketDetailSummary: React.FC<ITicketDetailSummaryProps> = ({ ticket, actions, onBack }) => {
   const descriptionText = formatSupportText(ticket.description);
-  const summaryText = formatSupportText(ticket.summary);
   const collaboratorEmails = (ticket.participants || [])
     .filter((participant) => participant.isActive && participant.role === "Collaborator")
     .map((participant) => participant.email);
@@ -97,20 +87,25 @@ export const TicketDetailSummary: React.FC<ITicketDetailSummaryProps> = ({ ticke
 
   return (
     <section className={styles.summary} aria-label="Tóm tắt phiếu yêu cầu">
-      {onBack && (
+      {(onBack || actions) && (
         <div className={styles.navigationRow}>
-          <button
-            type="button"
-            className={styles.backButton}
-            onClick={onBack}
-            aria-label="Quay lại danh sách"
-            title="Quay lại danh sách"
-          >
-            <span className={styles.iconBadge}>
-              <Icon aria-hidden="true" iconName="Back" />
-            </span>
-            <span>Quay lại danh sách</span>
-          </button>
+          {onBack ? (
+            <button
+              type="button"
+              className={styles.backButton}
+              onClick={onBack}
+              aria-label="Quay lại danh sách"
+              title="Quay lại danh sách"
+            >
+              <span className={styles.iconBadge}>
+                <Icon aria-hidden="true" iconName="Back" />
+              </span>
+              <span>Quay lại danh sách</span>
+            </button>
+          ) : (
+            <div />
+          )}
+          {actions && <div className={styles.navigationActions}>{actions}</div>}
         </div>
       )}
       <header className={styles.header}>
@@ -122,7 +117,6 @@ export const TicketDetailSummary: React.FC<ITicketDetailSummaryProps> = ({ ticke
             </span>
             <h2 className={styles.ticketNumber}>{ticket.ticketNumber}</h2>
           </div>
-          {summaryText && <p className={styles.subject}>{summaryText}</p>}
         </div>
         <div className={styles.headerActions}>
           <span className={styles.status} data-tone={statusInfo.tone}>
@@ -143,7 +137,8 @@ export const TicketDetailSummary: React.FC<ITicketDetailSummaryProps> = ({ ticke
             <SummaryItem icon="CityNext" label="Khách hàng" value={getCustomerDisplay(ticket)} />
             <SummaryItem icon="ProjectDocument" label="Dự án HTKT" value={getProjectDisplay(ticket)} />
             <SummaryItem icon="Inbox" label="Kênh tiếp nhận" value={ticket.source || "Portal"} />
-            <SummaryItem icon="Devices3" label="Thiết bị / Seri" value={getDeviceDisplay(ticket)} isWide />
+            <SummaryItem icon="Devices3" label="Tên thiết bị" value={getDeviceNameDisplay(ticket)} />
+            <SummaryItem icon="NumberField" label="Số serial" value={getSerialDisplay(ticket)} />
           </dl>
         </section>
 
@@ -235,7 +230,6 @@ export const TicketDetailSummary: React.FC<ITicketDetailSummaryProps> = ({ ticke
       )}
 
       <SlaMilestoneSummary ticket={ticket} />
-      {actions}
     </section>
   );
 };

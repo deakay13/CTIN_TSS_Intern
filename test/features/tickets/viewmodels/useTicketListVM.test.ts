@@ -54,7 +54,14 @@ const createTicket = (overrides: Partial<ITicketQueueItem> = {}): ITicketQueueIt
 
 const createDataSource = (items: readonly ITicketQueueItem[]): ITicketQueueDataSource => ({
   loadQueue: jest.fn().mockImplementation((_access, queue, options) => {
-    const filtered = items.filter((item) => queue !== "active" || (item.status !== "Closed" && item.status !== "Cancelled"));
+    const filtered = items.filter((item) => {
+      if (queue === "in_progress") return ["New", "Triage", "Assigned", "InProgress"].includes(item.status as string);
+      if (queue === "waiting") return ["Waiting", "PendingApproval"].includes(item.status as string);
+      if (queue === "resolved") return item.status === "Resolved";
+      if (queue === "cancelled") return item.status === "Cancelled";
+      if (queue === "closed") return item.status === "Closed";
+      return queue !== "active" || (item.status !== "Closed" && item.status !== "Cancelled");
+    });
     const pageSize = options?.pageSize || 10;
     const offset = options?.continuationToken ? Number(options.continuationToken) : 0;
     const pageItems = filtered.slice(offset, offset + pageSize);
@@ -71,8 +78,12 @@ const createDataSource = (items: readonly ITicketQueueItem[]): ITicketQueueDataS
     slaRisk: items.filter((item) => item.slaState === "AtRisk" || item.slaState === "Breached").length,
     pendingApproval: items.filter((item) => (item.status as string) === "PendingApproval").length,
     all: items.length, total: items.length,
-    newItems: items.filter((item) => item.status === "New").length,
+    newItems: items.filter((item) => item.status === "New" || item.status === "Triage").length,
     inProgress: items.filter((item) => item.status === "InProgress" || item.status === "Assigned").length,
+    waiting: items.filter((item) => item.status === "Waiting").length,
+    resolved: items.filter((item) => item.status === "Resolved").length,
+    cancelled: items.filter((item) => item.status === "Cancelled").length,
+    closed: items.filter((item) => item.status === "Closed").length,
     atRisk: items.filter((item) => item.slaState === "AtRisk").length,
     breached: items.filter((item) => item.slaState === "Breached").length,
   }),
@@ -108,8 +119,8 @@ describe("useTicketListVM", () => {
     );
 
     expect(hook.getResult().items.map((ticket) => ticket.id)).toEqual([1]);
-    expect(hook.getResult().queue).toBe("active");
-    expect(dataSource.loadQueue).toHaveBeenCalledWith(expect.anything(), "active", expect.objectContaining({ pageNumber: 1, pageSize: 10 }));
+    expect(hook.getResult().queue).toBe("in_progress");
+    expect(dataSource.loadQueue).toHaveBeenCalledWith(expect.anything(), "in_progress", expect.objectContaining({ pageNumber: 1, pageSize: 10 }));
   });
 
   it("keeps the queue data already filtered by the authorization gateway", async () => {

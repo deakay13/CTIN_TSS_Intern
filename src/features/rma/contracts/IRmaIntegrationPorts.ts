@@ -50,6 +50,7 @@ export interface IRmaDeviceSnapshot {
   readonly installationLocation?: string;
   readonly vendorId?: number;
   readonly vendorName?: string;
+  readonly supportEndAt?: string;
   readonly projectIds: readonly number[];
 }
 
@@ -58,6 +59,7 @@ export interface IRmaProjectSnapshot {
   readonly code: string;
   readonly name?: string;
   readonly customerId: number;
+  readonly serviceEndDate?: string;
   readonly deviceIds: readonly number[];
 }
 

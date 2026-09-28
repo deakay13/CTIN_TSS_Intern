@@ -406,6 +406,63 @@ describe("TicketUiAdapters", () => {
       expect(result.slaSnapshot?.policyCode).toBe("SLA-01");
     });
 
+    it("assigns the selected staff after triage and returns the ticket InProgress", async () => {
+      const created: ITicketReadModel = { ...sampleReadModel, status: "New", version: "1" };
+      const triaged: ITicketReadModel = { ...created, status: "Triage", version: "2", severityId: 2, priority: "P2", ticketType: "Incident" };
+      const inProgress: ITicketReadModel = {
+        ...triaged,
+        status: "InProgress",
+        version: "3",
+        assignedTeamId: 7,
+        primaryAssigneeId: "agent@ctin.vn",
+      };
+      const create = jest.fn().mockResolvedValue({ ok: true, value: created });
+      const triage = jest.fn().mockResolvedValue({ ok: true, value: triaged });
+      const assign = jest.fn().mockResolvedValue({ ok: true, value: inProgress });
+      const adapter = new TicketCreateAdapter({
+        commandService: { create, triage, assign } as any,
+        queryService: {} as any,
+        catalogGateway: {} as any,
+        actor: mockActor,
+        idGenerator: () => ({ correlationId: "create-assign-corr", idempotencyKey: "create-assign-idemp" }),
+      });
+
+      const result = await adapter.createTicket({
+        summary: "Router issue",
+        description: "Details",
+        source: "Portal",
+        requesterEmail: "user@customer.vn",
+        customerId: 10,
+        supportProjectId: 20,
+        serial: "SN-ASSIGN",
+        severityId: 2,
+        priority: "P2",
+        ticketType: "Incident",
+        assignedTeamId: 7,
+        primaryAssigneeId: "agent@ctin.vn",
+        collaboratorIds: ["helper@ctin.vn"],
+        routingRegion: "North",
+        routingProjectKey: "PRJ-20",
+        routingDomainKey: "Network",
+        routingSpecializationKey: "Routing",
+        routingTechnologyKey: "Cisco",
+      });
+
+      expect(assign).toHaveBeenCalledWith(expect.objectContaining({
+        ticketId: 100,
+        expectedVersion: "2",
+        teamId: 7,
+        assigneeId: "agent@ctin.vn",
+        collaboratorIds: ["helper@ctin.vn"],
+        routingRegion: "North",
+        routingProjectKey: "PRJ-20",
+        routingDomainKey: "Network",
+        routingSpecializationKey: "Routing",
+        routingTechnologyKey: "Cisco",
+      }));
+      expect(result.status).toBe("InProgress");
+    });
+
     it("allows a matched Software ticket without a serial while preserving Customer and Project", async () => {
       const created: ITicketReadModel = {
         ...sampleReadModel,
