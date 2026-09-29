@@ -37,11 +37,13 @@ import { toTicketUserMessage } from "../../viewmodels/ticketUserMessage";
 import styles from "../../styles/TicketWorkflowActions.module.scss";
 
 const contextualMenuStyles: Partial<IContextualMenuStyles> = {
+  root: {
+    minWidth: 0,
+  },
   container: {
     borderRadius: 8,
     border: "none",
     backgroundColor: "#ffffff",
-    minWidth: 220,
     maxWidth: "calc(100vw - 32px)",
   },
   list: {
@@ -320,6 +322,8 @@ export const TicketWorkflowActions: React.FC<ITicketWorkflowActionsProps> = ({
     onCorrectScope &&
     can("canCorrectScope") &&
     ticket.status !== "New" &&
+    ticket.status !== "Closed" &&
+    ticket.status !== "Cancelled" &&
     isOutOfScopeTicket,
   );
 
@@ -414,7 +418,7 @@ export const TicketWorkflowActions: React.FC<ITicketWorkflowActionsProps> = ({
     }
 
     if (onReopen && can("canReopen")) {
-      items.push({ key: "reopen", label: "Mở lại phiếu", iconName: "Revise", invoke: () => setActiveAction("reopen"), disabled: Boolean(isExecuting) });
+      items.push({ key: "reopen", label: "Mở lại phiếu", iconName: "Undo", invoke: () => setActiveAction("reopen"), disabled: Boolean(isExecuting) });
     }
 
     if (onCancel && can("canCancel")) {
@@ -459,7 +463,9 @@ export const TicketWorkflowActions: React.FC<ITicketWorkflowActionsProps> = ({
   ]);
 
   const selectedActions = React.useMemo(
-    () => configurableActions.filter((action) => selectedActionKeys.indexOf(action.key) >= 0),
+    () => configurableActions.length <= 3
+      ? configurableActions
+      : configurableActions.filter((action) => selectedActionKeys.indexOf(action.key) >= 0),
     [configurableActions, selectedActionKeys],
   );
 
@@ -514,6 +520,7 @@ export const TicketWorkflowActions: React.FC<ITicketWorkflowActionsProps> = ({
   const moreMenuProps = React.useMemo(() => ({
     items: customizationMenuItems,
     ariaLabel: "Tùy chỉnh thao tác",
+    useTargetWidth: true,
     gapSpace: 4,
     directionalHint: DirectionalHint.bottomRightEdge,
     isBeakVisible: false,
@@ -534,14 +541,14 @@ export const TicketWorkflowActions: React.FC<ITicketWorkflowActionsProps> = ({
       onInvoke: onBack,
       ariaLabel: "Quay lại danh sách",
     }] : []),
-    {
+    ...(configurableActions.length > 3 ? [{
       id: "tickets:detail:" + ticket.id + ":customize",
       label: "Tùy chỉnh thao tác",
       iconName: "Settings",
       intent: "neutral" as const,
       onInvoke: openCustomization,
       ariaLabel: "Tùy chỉnh thao tác",
-    },
+    }] : []),
     ...selectedActions.map((action) => ({
       id: "tickets:detail:" + ticket.id + ":" + action.key,
       label: action.label,
@@ -552,7 +559,7 @@ export const TicketWorkflowActions: React.FC<ITicketWorkflowActionsProps> = ({
       onInvoke: action.invoke,
       ariaLabel: action.label,
     })),
-  ], [onBack, openCustomization, selectedActions, ticket.id]);
+  ], [configurableActions.length, onBack, openCustomization, selectedActions, ticket.id]);
   useRegisterMobileActions("tickets:detail:" + ticket.id, mobileActions);
 
   const hasVisibleActionButtons = Boolean(
@@ -584,7 +591,7 @@ export const TicketWorkflowActions: React.FC<ITicketWorkflowActionsProps> = ({
                 />
               ))}
 
-              {!isMobile && configurableActions.length > 0 && (
+              {!isMobile && configurableActions.length > 3 && (
                 <DefaultButton
                   disabled={isExecuting}
                   iconProps={{ iconName: "Settings" }}

@@ -187,6 +187,7 @@ export default class TicketSlaLifecycleService {
             : this.elapsedMinutes(aggregate.snapshot, resolvedAt, calendar),
       },
       updatedAt: this.latestTimestamp(aggregate.snapshot.updatedAt, resolvedAt),
+      nextSlaActionAt: undefined,
     };
     const resolved = this.append(
       aggregate,
@@ -240,12 +241,80 @@ export default class TicketSlaLifecycleService {
     if (milestone === "Onsite") actuals.onsiteAt = milestoneAt;
     if (milestone === "Workaround") actuals.workaroundAt = milestoneAt;
     if (milestone === "Closed") actuals.closedAt = milestoneAt;
+    if (milestone === "Cancel" && !snapshot.actuals.cancelledAt) {
+      actuals.cancelledAt = milestoneAt;
+      if (!snapshot.actuals.resolvedAt && actuals.resolutionMinutesActual === undefined) {
+        const resolutionClock = snapshot.projection.clocks.resolution;
+        actuals.resolutionMinutesActual = resolutionClock
+          ? this.targetElapsedMinutes(snapshot, resolutionClock, milestoneAt, calendar)
+          : this.elapsedMinutes(snapshot, milestoneAt, calendar);
+      }
+    }
     const recorded = this.append(
       aggregate,
       { ...snapshot, actuals, updatedAt: this.latestTimestamp(snapshot.updatedAt, milestoneAt) },
       this.event({ ...snapshot, actuals, updatedAt: this.latestTimestamp(snapshot.updatedAt, milestoneAt) }, eventType, milestoneAt, actor, target),
     );
-    return this.evaluate(recorded, milestoneAt, actor, calendar);
+    const evaluated = this.evaluate(recorded, milestoneAt, actor, calendar);
+    return milestone === "Cancel" || milestone === "Closed"
+      ? { ...evaluated, snapshot: { ...evaluated.snapshot, nextSlaActionAt: undefined } }
+      : evaluated;
+  }
+
+  public restartTerminal(
+    aggregate: ITicketSlaAggregate,
+    occurredAt: Date,
+    actor: string,
+    calendar?: ISlaProjectionCalendar,
+  ): ITicketSlaAggregate {
+    const latestTerminalEventAt = aggregate.events
+      .filter((event) => event.type === "TICKET_CANCELLED" || event.type === "TICKET_CLOSED")
+      .reduce<Date | undefined>((latest, event) =>
+        !latest || event.occurredAt > latest ? event.occurredAt : latest, undefined);
+    const latestReopenEventAt = aggregate.events
+      .filter((event) => event.type === "TICKET_REOPENED")
+      .reduce<Date | undefined>((latest, event) =>
+        !latest || event.occurredAt > latest ? event.occurredAt : latest, undefined);
+    if (latestTerminalEventAt && latestReopenEventAt && latestReopenEventAt >= latestTerminalEventAt &&
+      aggregate.snapshot.projection && aggregate.snapshot.projection.startedAt >= latestReopenEventAt) return aggregate;
+    const terminalAt = aggregate.snapshot.actuals.cancelledAt || aggregate.snapshot.actuals.closedAt ||
+      latestTerminalEventAt;
+    const previous = terminalAt && aggregate.snapshot.ticketStatus === "Cancelled"
+      ? { ...aggregate.snapshot, actuals: { ...aggregate.snapshot.actuals, cancelledAt: terminalAt } }
+      : aggregate.snapshot;
+    if (!previous.projection || !terminalAt) return aggregate;
+    if (occurredAt < terminalAt) {
+      throw new Error("Thời điểm mở lại không được trước thời điểm đóng hoặc hủy Ticket.");
+    }
+    const old = previous.projection;
+    const projection = this.projector.start({
+      id: old.policy.id,
+      code: old.policy.code,
+      supportProjectId: previous.projectId,
+      severity: previous.severity,
+      calendarType: old.calendarType,
+      responseMinutes: old.clocks.response?.targetMinutes || 0,
+      onsiteMinutes: old.clocks.onsite?.targetMinutes,
+      workaroundMinutes: old.clocks.workaround?.targetMinutes,
+      resolutionMinutes: old.clocks.resolution?.targetMinutes,
+      warningPercent: old.policy.warningPercent,
+      riskPercent: old.policy.riskPercent,
+      revisionLabel: old.policy.revisionLabel,
+      version: old.policy.version,
+      isActive: true,
+    }, occurredAt, old.calendarType === "AlwaysOn" ? { kind: "AlwaysOn" } : this.requireCalendar("BusinessHours", calendar, previous.calendarSnapshot?.id, previous.calendarSnapshot?.id));
+    const snapshot: ITicketSlaSnapshot = {
+      ...previous,
+      state: "OnTrack",
+      projection,
+      persistedDueAt: undefined,
+      actuals: {},
+      activePause: undefined,
+      pauseHistory: [],
+      nextSlaActionAt: undefined,
+      updatedAt: occurredAt,
+    };
+    return this.append(aggregate, snapshot, this.event(snapshot, "TICKET_REOPENED", occurredAt, actor));
   }
 
   public evaluate(
@@ -255,8 +324,9 @@ export default class TicketSlaLifecycleService {
     calendar?: ISlaProjectionCalendar,
   ): ITicketSlaAggregate {
     if (!aggregate.snapshot.projection) return aggregate;
-    const targets = this.targetReadModels(aggregate.snapshot, asOf, calendar);
-    const state = this.overallState(aggregate.snapshot, targets, asOf);
+    const effectiveAt = aggregate.snapshot.actuals.cancelledAt || aggregate.snapshot.actuals.closedAt || asOf;
+    const targets = this.targetReadModels(aggregate.snapshot, effectiveAt, calendar);
+    const state = this.overallState(aggregate.snapshot, targets, effectiveAt);
     const snapshot = { ...aggregate.snapshot, state, updatedAt: asOf };
     if (state !== "AtRisk" && state !== "Breached") {
       return { ...aggregate, snapshot };
@@ -273,9 +343,10 @@ export default class TicketSlaLifecycleService {
   ): ITicketSlaReadModel {
     const snapshot = aggregate.snapshot;
     const missingBusinessCalendar = this.isMissingBusinessCalendar(snapshot, calendar);
+    const effectiveAt = snapshot.actuals.cancelledAt || snapshot.actuals.closedAt || asOf;
     const targets = missingBusinessCalendar
       ? this.unconfiguredTargetReadModels(snapshot)
-      : this.targetReadModels(snapshot, asOf, calendar);
+      : this.targetReadModels(snapshot, effectiveAt, calendar);
     return {
       ticketId: snapshot.ticketId,
       ticketCode: snapshot.ticketCode,
@@ -287,7 +358,7 @@ export default class TicketSlaLifecycleService {
       state: missingBusinessCalendar
         ? "NotConfigured"
         : snapshot.projection
-        ? this.overallState(snapshot, targets, asOf)
+        ? this.overallState(snapshot, targets, effectiveAt)
         : snapshot.state,
       targets,
       events: aggregate.events.slice().sort((left, right) => right.occurredAt.getTime() - left.occurredAt.getTime()),
@@ -365,7 +436,7 @@ export default class TicketSlaLifecycleService {
     asOf: Date,
   ): TicketSlaLifecycleState {
     if (!snapshot.projection) return "NotConfigured";
-    if (snapshot.actuals.resolvedAt) {
+    if (snapshot.actuals.resolvedAt || snapshot.actuals.cancelledAt || snapshot.actuals.closedAt) {
       const resolution = targets.find((target) => target.target === "resolution");
       return resolution?.state === "Breached" ? "Breached" : "Met";
     }
@@ -487,6 +558,8 @@ export default class TicketSlaLifecycleService {
         snapshot.projection?.policy.revisionLabel ||
           snapshot.projection?.policy.version ||
           0,
+        ...(snapshot.projection && snapshot.projection.startedAt.getTime() !== snapshot.createdAt.getTime()
+          ? [snapshot.projection.startedAt.toISOString()] : []),
       ].join(":"),
       ticketSlaId: snapshot.id,
       ticketId: snapshot.ticketId,
@@ -504,14 +577,16 @@ export default class TicketSlaLifecycleService {
     aggregate: ITicketSlaAggregate,
     type: TicketSlaEventType,
   ): boolean {
-    return aggregate.events.some((event) => event.type === type);
+    return aggregate.events.some((event) => event.type === type &&
+      (!aggregate.snapshot.projection || event.occurredAt >= aggregate.snapshot.projection.startedAt));
   }
 
   private eventOccurredAt(
     aggregate: ITicketSlaAggregate,
     type: TicketSlaEventType,
   ): Date | undefined {
-    return aggregate.events.find((event) => event.type === type)?.occurredAt;
+    return aggregate.events.find((event) => event.type === type &&
+      (!aggregate.snapshot.projection || event.occurredAt >= aggregate.snapshot.projection.startedAt))?.occurredAt;
   }
 
   private latestTimestamp(left: Date, right: Date): Date {
@@ -559,6 +634,7 @@ export default class TicketSlaLifecycleService {
       activePause: snapshot.activePause || null,
       pauseHistory: snapshot.pauseHistory,
       actuals: snapshot.actuals,
+      startedAt: snapshot.projection?.startedAt.toISOString(),
       dueAt: Object.keys(snapshot.projection?.clocks || {}).reduce<Record<string, string>>((result, key) => {
         const clock = snapshot.projection?.clocks[key as keyof NonNullable<ITicketSlaSnapshot["projection"]>["clocks"]];
         if (clock) result[key] = clock.dueAt.toISOString();

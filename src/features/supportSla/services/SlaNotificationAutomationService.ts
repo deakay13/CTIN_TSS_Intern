@@ -37,6 +37,10 @@ export default class SlaNotificationAutomationService {
     }
     const candidates: ISlaNotificationOutboxRecord[] = [];
     const issues: ISlaNotificationEvaluation["issues"][number][] = [];
+    const restartedCycleAt = input.aggregate.events.some((event) => event.type === "TICKET_REOPENED" &&
+      Math.abs(event.occurredAt.getTime() - projection.startedAt.getTime()) <= 1000)
+      ? projection.startedAt.toISOString()
+      : undefined;
     input.rules
       .filter((rule) => rule.isActive && rule.slaDefinitionId === projection.policy.id)
       .forEach((rule) => {
@@ -61,6 +65,7 @@ export default class SlaNotificationAutomationService {
             target,
             rule.action,
             channel,
+            restartedCycleAt,
           ),
           ticketSlaId: input.aggregate.snapshot.id,
           ticketId: input.aggregate.snapshot.ticketId,
@@ -231,7 +236,8 @@ export default class SlaNotificationAutomationService {
     target: TicketSlaTarget,
     action: string,
     channel: string,
+    restartedCycleAt?: string,
   ): string {
-    return [ticketId, policyRevision, ruleId, target, action, channel].join(":");
+    return [ticketId, policyRevision, ruleId, target, action, channel, ...(restartedCycleAt ? [restartedCycleAt] : [])].join(":");
   }
 }

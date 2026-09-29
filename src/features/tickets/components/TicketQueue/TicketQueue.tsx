@@ -245,6 +245,8 @@ function getTicketActionItems(
     canRun("correctScope") &&
     hasCapability("canCorrectScope") &&
     status !== "New" &&
+    status !== "Closed" &&
+    status !== "Cancelled" &&
     isOutOfScopeTicket,
   );
   const canCombineAssignmentAndScope = Boolean(actionAvailability.canAssign && hasScopeCorrectionAction);
@@ -378,11 +380,11 @@ function getTicketActionItems(
     });
   }
 
-  if (canRun("reopen") && hasCapability("canReopen") && status === "Closed") {
+  if (canRun("reopen") && hasCapability("canReopen") && (status === "Closed" || status === "Cancelled")) {
     items.push({
       key: "reopen",
       text: "Mở lại phiếu",
-      iconProps: { iconName: "Revise" },
+      iconProps: { iconName: "Undo" },
       onClick: () => onActionTicket?.(ticket, "reopen"),
     });
   }

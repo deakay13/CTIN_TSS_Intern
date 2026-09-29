@@ -61,6 +61,7 @@ export interface ITicketSlaActuals {
   workaroundAt?: Date;
   responseMinutesActual?: number;
   resolvedAt?: Date;
+  cancelledAt?: Date;
   closedAt?: Date;
   resolutionMinutesActual?: number;
 }

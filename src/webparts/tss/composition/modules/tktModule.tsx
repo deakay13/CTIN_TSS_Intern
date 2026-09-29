@@ -240,7 +240,7 @@ export const useTktPageModule = (
               access={ticketAccess as ITicketRuntimeAccess}
               dataSource={queueDataSource}
               renderActionExtension={(ticket) => (
-                <TicketRmaExtension ticketId={ticket.id} runtime={rmaRuntime} />
+                <TicketRmaExtension ticketId={ticket.id} ticketStatus={ticket.status} runtime={rmaRuntime} />
               )}
               actionPanelProps={{
                 catalogAdapter: platform.ticketCatalogAdapter,
@@ -408,7 +408,7 @@ export const useTktPageModule = (
             <TicketDetailRoutePage
               dataSource={detailDataSource}
               renderActionExtension={(ticket) => (
-                <TicketRmaExtension ticketId={ticket.id} runtime={rmaRuntime} />
+                <TicketRmaExtension ticketId={ticket.id} ticketStatus={ticket.status} runtime={rmaRuntime} />
               )}
               renderExtension={(ticket) => (
                 <>

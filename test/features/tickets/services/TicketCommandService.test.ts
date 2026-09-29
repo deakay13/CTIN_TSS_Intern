@@ -1247,6 +1247,99 @@ describe("TicketCommandService", () => {
     expect(store.activities.filter((item) => item.persistenceState === "Pending")).toHaveLength(0);
   });
 
+  it.each(["Closed", "Cancelled"] as const)("rejects scope correction on %s Tickets", async (status) => {
+    const { service, store } = createService();
+    const created = await service.create({
+      actor, occurredAt: new Date(), correlationId: `corr-correct-${status}-create`,
+      subject: "Unknown device", description: "Out of scope", source: "Manual",
+      requesterEmail: actor.email, serialNumber: `SN-${status}`, scopeStatus: "OutOfScope",
+    });
+    const terminal = await store.update(created.value!.id, { status });
+    const result = await service.correctScope({
+      actor, occurredAt: new Date(), correlationId: `corr-correct-${status}`,
+      ticketId: terminal.id, expectedVersion: terminal.version,
+      customerId: 1, projectId: 2, reason: "Correct scope",
+    });
+    expect(result).toMatchObject({ ok: false, code: "TransitionConflict" });
+    expect((await store.getById(terminal.id))?.status).toBe(status);
+  });
+
+  it("reopens an unassigned cancelled Ticket to New", async () => {
+    const { service, store, sla } = createService();
+    const created = await service.create({
+      actor, occurredAt: new Date(), correlationId: "corr-reopen-new-create", subject: "A", description: "B", source: "Manual",
+      requesterEmail: actor.email, customerId: 1, projectId: 2,
+    });
+    const cancelled = await service.cancel({
+      actor, occurredAt: new Date(), correlationId: "corr-reopen-new-cancel", ticketId: created.value!.id,
+      reason: "Duplicate", expectedVersion: created.value!.version,
+    });
+    expect(cancelled.ok).toBe(true);
+
+    const reopenedAt = new Date();
+    const reopened = await service.reopen({
+      actor, occurredAt: reopenedAt, correlationId: "corr-reopen-new", ticketId: created.value!.id,
+      reason: "Needs work", expectedVersion: cancelled.value!.version,
+    });
+    expect(reopened).toMatchObject({ ok: true, value: { status: "New" } });
+    expect((await store.getById(created.value!.id))?.status).toBe("New");
+    const startSla = jest.spyOn(sla, "start");
+    const triaged = await service.triage({
+      actor, occurredAt: new Date(), correlationId: "corr-reopen-new-triage", ticketId: created.value!.id,
+      severityId: 3, priority: "P1", ticketType: "Incident", expectedVersion: reopened.value!.version,
+    });
+    expect(triaged.ok).toBe(true);
+    expect(startSla).toHaveBeenCalledWith(expect.objectContaining({ createdAt: reopenedAt }));
+  });
+
+  it("clears previous SLA milestone timestamps when reopening a cancelled Ticket", async () => {
+    const { service, store } = createService();
+    const created = await service.create({
+      actor, occurredAt: new Date(), correlationId: "corr-restart-create", subject: "A", description: "B", source: "Manual",
+      requesterEmail: actor.email, customerId: 1, projectId: 2,
+    });
+    const responded = await store.update(created.value!.id, {
+      firstResponseAt: new Date("2026-09-01T01:00:00.000Z"),
+      onsiteAt: new Date("2026-09-01T02:00:00.000Z"),
+    });
+    const cancelled = await service.cancel({
+      actor, occurredAt: new Date(), correlationId: "corr-restart-cancel", ticketId: responded.id,
+      reason: "Duplicate", expectedVersion: responded.version,
+    });
+    const reopened = await service.reopen({
+      actor, occurredAt: new Date(), correlationId: "corr-restart-reopen", ticketId: responded.id,
+      reason: "Needs work", expectedVersion: cancelled.value!.version,
+    });
+    expect(reopened.ok).toBe(true);
+    expect(reopened.value?.firstResponseAt).toBeNull();
+    expect(reopened.value?.onsiteAt).toBeNull();
+  });
+
+  it("clears previous SLA milestone timestamps when reopening a closed Ticket", async () => {
+    const { service, store } = createService();
+    const created = await service.create({
+      actor, occurredAt: new Date(), correlationId: "corr-reopen-closed-create", subject: "A", description: "B", source: "Manual",
+      requesterEmail: actor.email, customerId: 1, projectId: 2,
+    });
+    const closed = await store.update(created.value!.id, {
+      status: "Closed",
+      severityId: 3,
+      assignedTeamId: 7,
+      primaryAssigneeId: "agent@example.com",
+      firstResponseAt: new Date("2026-09-01T01:00:00.000Z"),
+      resolvedAt: new Date("2026-09-01T02:00:00.000Z"),
+      closedAt: new Date("2026-09-01T03:00:00.000Z"),
+    });
+    const reopened = await service.reopen({
+      actor, occurredAt: new Date(), correlationId: "corr-reopen-closed", ticketId: closed.id,
+      reason: "Needs additional work", expectedVersion: closed.version,
+    });
+    expect(reopened).toMatchObject({ ok: true, value: { status: "InProgress" } });
+    expect(reopened.value?.firstResponseAt).toBeNull();
+    expect(reopened.value?.resolvedAt).toBeNull();
+    expect(reopened.value?.closedAt).toBeNull();
+  });
+
   it("reconciles a committed Waiting transition without replaying SLA or creating another journal", async () => {
     const { service, sla, store } = createService();
     const created = await service.create({

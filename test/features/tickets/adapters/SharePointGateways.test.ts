@@ -932,6 +932,18 @@ describe("SharePoint Gateways Unit Test Suite", () => {
       );
     });
 
+    it.each(["Closed", "Cancelled"] as const)("hides scope correction for %s Tickets", async (status) => {
+      const mockAccess: ITicketAccessGateway = {
+        canPerform: jest.fn().mockResolvedValue(true),
+        canPerformMany: jest.fn().mockResolvedValue([{ "ticket.status.update": true }]),
+      };
+      const capabilities = new SharePointTicketWorkflowCapabilities(mockAccess);
+      const result = await capabilities.get(mockActor, {
+        ...mockTicket, status, scopeResolutionState: "OutOfScope", scopeStatus: "OutOfScope",
+      });
+      expect(result.canCorrectScope).toBe(false);
+    });
+
     it("keeps the standard triage and assignment workflow available for OutOfScope Tickets", async () => {
       const mockAccess: ITicketAccessGateway = {
         canPerform: jest.fn().mockResolvedValue(true),
@@ -968,6 +980,18 @@ describe("SharePoint Gateways Unit Test Suite", () => {
 
       expect(result.canResolve).toBe(false);
       expect(result.canWork).toBe(false);
+    });
+
+    it("allows reopening cancelled Tickets when RBAC permits it", async () => {
+      const mockAccess: ITicketAccessGateway = {
+        canPerform: jest.fn().mockResolvedValue(true),
+        canPerformMany: jest.fn().mockResolvedValue([{ "ticket.reopen": true }]),
+      };
+      const capabilities = new SharePointTicketWorkflowCapabilities(mockAccess);
+      const result = await capabilities.get(mockActor, {
+        ...mockTicket, status: "Cancelled", assignedTeamId: undefined, primaryAssigneeId: undefined,
+      });
+      expect(result.canReopen).toBe(true);
     });
   });
 });

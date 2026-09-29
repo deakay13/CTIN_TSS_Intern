@@ -49,6 +49,7 @@ export const useIntakeEmailReplyVM = ({
   const [selectedTemplateKey, setSelectedTemplateKey] = React.useState<string>();
   const [recipientEmail, setRecipientEmailState] = React.useState("");
   const [recipientName, setRecipientName] = React.useState("");
+  const [sourceToRecipients, setSourceToRecipients] = React.useState<readonly string[] | undefined>();
   const [sourceCcRecipients, setSourceCcRecipients] = React.useState<readonly string[] | undefined>();
   const [additionalCcRecipients, setAdditionalCcRecipientsState] = React.useState("");
   const [subject, setSubjectState] = React.useState("");
@@ -62,21 +63,25 @@ export const useIntakeEmailReplyVM = ({
   const [canRetry, setCanRetry] = React.useState(false);
   const [fieldErrors, setFieldErrors] = React.useState<IIntakeEmailReplyFieldErrors>({});
   const [loadAttempt, setLoadAttempt] = React.useState(0);
+  const sendInFlightRef = React.useRef(false);
 
   const contextKey = context ? JSON.stringify(context) : "";
   const requiredCcRecipients = resolveIntakeEmailReplyRecipients(
     recipientEmail,
+    sourceToRecipients,
     sourceCcRecipients,
   ).cc;
   const ccRecipients = resolveIntakeEmailReplyRecipients(
     recipientEmail,
+    sourceToRecipients,
     sourceCcRecipients,
     splitIntakeEmailRecipients(additionalCcRecipients),
   ).cc;
   const ccError = ccRecipients.every(isValidIntakeEmailAddress)
     ? undefined : "Danh sách CC không hợp lệ. Vui lòng kiểm tra lại.";
-  const ccWarning = context?.intakeId !== undefined && sourceCcRecipients === undefined
-    ? "Thư này chưa lưu hoặc chưa đọc được CC gốc. Danh sách đã có email hệ thống; vui lòng bổ sung CC của khách hàng nếu cần."
+  const ccWarning = context?.intakeId !== undefined
+    && (sourceToRecipients === undefined || sourceCcRecipients === undefined)
+    ? "Thư này chưa lưu hoặc chưa đọc được To/Cc gốc. Danh sách đã có email hệ thống; vui lòng bổ sung CC của khách hàng nếu cần."
     : undefined;
 
   React.useEffect(() => {
@@ -84,6 +89,7 @@ export const useIntakeEmailReplyVM = ({
     setSelectedTemplateKey(undefined);
     setRecipientEmailState(context?.recipientEmail || "");
     setRecipientName(context?.recipientName || "");
+    setSourceToRecipients(context?.sourceToRecipients);
     setSourceCcRecipients(context?.sourceCcRecipients);
     setAdditionalCcRecipientsState("");
     setSubjectState("");
@@ -95,6 +101,7 @@ export const useIntakeEmailReplyVM = ({
     setSuccess(undefined);
     setCanRetry(false);
     setFieldErrors({});
+    sendInFlightRef.current = false;
 
     if (!isOpen) {
       setIsLoading(false);
@@ -128,6 +135,7 @@ export const useIntakeEmailReplyVM = ({
       .then((result) => {
         if (disposed) return;
         setChoices(result.choices);
+        setSourceToRecipients(result.sourceToRecipients ?? context.sourceToRecipients);
         setSourceCcRecipients(result.sourceCcRecipients ?? context.sourceCcRecipients);
         setWarning(result.warning);
         if (!result.choices.length) {
@@ -222,14 +230,16 @@ export const useIntakeEmailReplyVM = ({
   }, [body, ccError, recipientEmail, selectedTemplateKey, subject]);
 
   const send = React.useCallback(async (): Promise<void> => {
-    if (isSending || isSendLocked || !context || !runtime.service || !validate()) return;
+    if (sendInFlightRef.current || isSending || isSendLocked
+      || !context || !runtime.service || !validate()) return;
+    sendInFlightRef.current = true;
     setIsSending(true);
     setError(undefined);
     setCanRetry(false);
     setSuccess(undefined);
     try {
       const result = await runtime.service.send({
-        context: { ...context, sourceCcRecipients },
+        context: { ...context, sourceToRecipients, sourceCcRecipients },
         selectedTemplateKey: selectedTemplateKey!,
         recipientEmail,
         recipientName,
@@ -247,6 +257,7 @@ export const useIntakeEmailReplyVM = ({
         onSent?.();
       }
     } catch (reason) {
+      sendInFlightRef.current = false;
       const message = getErrorMessage(reason, "Không thể gửi email phản hồi.");
       setError(message);
       onSendFailed?.(message);
@@ -266,6 +277,7 @@ export const useIntakeEmailReplyVM = ({
     recipientName,
     runtime.service,
     selectedTemplateKey,
+    sourceToRecipients,
     sourceCcRecipients,
     subject,
     validate,

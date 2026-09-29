@@ -28,9 +28,9 @@ const createRuntime = (resolve: jest.Mock) => ({
   bulkCreateService: { createMany: jest.fn() },
 });
 
-const renderExtension = (runtime: ReturnType<typeof createRuntime>) => create(
+const renderExtension = (runtime: ReturnType<typeof createRuntime>, ticketStatus = "InProgress") => create(
   <RmaAccessProvider service={runtime.accessService as any} userEmail={runtime.actor.email}>
-    <TicketRmaExtension ticketId={25} runtime={runtime as any} />
+    <TicketRmaExtension ticketId={25} ticketStatus={ticketStatus} runtime={runtime as any} />
   </RmaAccessProvider>,
 );
 
@@ -106,5 +106,16 @@ describe("TicketRmaExtension", () => {
 
     expect(renderer.root.findAllByProps({ "data-control": "ActionButton" })).toHaveLength(0);
     expect(runtime.caseService.prepareCreate).not.toHaveBeenCalled();
+  });
+
+  test.each(["Closed", "Cancelled"])("hides RMA creation for %s tickets", async (status) => {
+    const runtime = createRuntime(jest.fn().mockResolvedValue({ can: () => true }));
+    let renderer: any;
+    await act(async () => {
+      renderer = renderExtension(runtime, status);
+      await Promise.resolve();
+    });
+    expect(renderer.root.findAllByProps({ "data-control": "ActionButton" })).toHaveLength(0);
+    expect(createPanelSpy).not.toHaveBeenCalled();
   });
 });

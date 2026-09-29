@@ -311,7 +311,7 @@ implements ISlaTicketAdministrationWorkspace {
         resolvedAt: ticket.resolvedAt || stored.actuals.resolvedAt,
         closedAt: ticket.closedAt || stored.actuals.closedAt,
       },
-      createdAt: ticket.sla?.startedAt || stored.createdAt,
+      createdAt: stored.createdAt,
     };
     if (!hydrated.policyId) return hydrated;
     const policy = policies.find((candidate) => candidate.id === hydrated.policyId);
@@ -350,6 +350,11 @@ implements ISlaTicketAdministrationWorkspace {
     ordered.forEach((event) => {
       const audit = this.parseAuditSnapshot(event.newValueJson);
       if (!audit) return;
+      const restartedAt = event.type === "TICKET_REOPENED"
+        ? this.parseDate(audit.startedAt)
+        : undefined;
+      const isRestart = !!restartedAt &&
+        Math.abs(restartedAt.getTime() - event.occurredAt.getTime()) <= 1000;
       const hasActivePause = Object.prototype.hasOwnProperty.call(audit, "activePause");
       const nextState = this.parseLifecycleState(audit.state);
       const nextPauseHistory = Array.isArray(audit.pauseHistory)
@@ -369,11 +374,26 @@ implements ISlaTicketAdministrationWorkspace {
         ...restored,
         ...(nextState ? { state: nextState } : {}),
         ...(hasActivePause ? { activePause: nextActivePause } : {}),
-        projection: restored.projection && hasPauseReason
-          ? { ...restored.projection, pauseReason }
+        projection: restored.projection
+          ? isRestart
+            ? {
+              ...restored.projection,
+              startedAt: restartedAt,
+              pauseReason: undefined,
+              clocks: Object.keys(restored.projection.clocks).reduce<NonNullable<ITicketSlaSnapshot["projection"]>["clocks"]>((clocks, key) => {
+                const target = key as keyof NonNullable<ITicketSlaSnapshot["projection"]>["clocks"];
+                const clock = restored.projection?.clocks[target];
+                if (clock) clocks[target] = {
+                  ...clock,
+                  clock: { startedAt: restartedAt!, pausedMinutes: 0 },
+                };
+                return clocks;
+              }, {}),
+            }
+            : hasPauseReason ? { ...restored.projection, pauseReason } : restored.projection
           : restored.projection,
         pauseHistory: nextPauseHistory,
-        actuals: nextActuals ? { ...restored.actuals, ...nextActuals } : restored.actuals,
+        actuals: isRestart ? nextActuals || {} : nextActuals ? { ...restored.actuals, ...nextActuals } : restored.actuals,
         updatedAt: event.occurredAt > restored.updatedAt ? event.occurredAt : restored.updatedAt,
       };
     });
@@ -518,10 +538,12 @@ implements ISlaTicketAdministrationWorkspace {
     const onsiteAt = this.parseDate(source.onsiteAt);
     const workaroundAt = this.parseDate(source.workaroundAt);
     const resolvedAt = this.parseDate(source.resolvedAt);
+    const cancelledAt = this.parseDate(source.cancelledAt);
     if (firstResponseAt) result.firstResponseAt = firstResponseAt;
     if (onsiteAt) result.onsiteAt = onsiteAt;
     if (workaroundAt) result.workaroundAt = workaroundAt;
     if (resolvedAt) result.resolvedAt = resolvedAt;
+    if (cancelledAt) result.cancelledAt = cancelledAt;
     if (typeof source.responseMinutesActual === "number") {
       result.responseMinutesActual = source.responseMinutesActual;
     }

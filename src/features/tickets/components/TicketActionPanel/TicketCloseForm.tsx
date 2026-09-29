@@ -1,6 +1,5 @@
 import * as React from "react";
 import { ActionButton } from "@core/ui/buttons";
-import { ConfirmDialog } from "@core/ui/fields";
 import type { ITicket } from "../../models/ITicket";
 import { toTicketUserMessage } from "../../viewmodels/ticketUserMessage";
 import styles from "../../styles/TicketActionPanel.module.scss";
@@ -21,20 +20,21 @@ export const TicketCloseForm: React.FC<ITicketCloseFormProps> = ({
   onError,
 }) => {
   const [closeNote, setCloseNote] = React.useState("");
-  const [showConfirm, setShowConfirm] = React.useState(false);
   const [isSubmitting, setIsSubmitting] = React.useState(false);
+  const submissionRef = React.useRef(false);
   const hasClosureResponse = Number.isInteger(ticket.closureFormResponseId) && (ticket.closureFormResponseId || 0) > 0;
 
   const handleSubmit = async (): Promise<void> => {
-    if (!onCloseTicket) return;
+    if (!onCloseTicket || submissionRef.current || !hasClosureResponse) return;
+    submissionRef.current = true;
     setIsSubmitting(true);
     try {
       await onCloseTicket(ticket.id, closeNote, ticket.version);
       onSuccess("Đã đóng phiếu yêu cầu.");
-      setShowConfirm(false);
     } catch (err) {
       onError(toTicketUserMessage(err, "Không thể đóng phiếu yêu cầu."));
     } finally {
+      submissionRef.current = false;
       setIsSubmitting(false);
     }
   };
@@ -59,23 +59,16 @@ export const TicketCloseForm: React.FC<ITicketCloseFormProps> = ({
         />
       </div>
       <div className={styles.stickyFooter}>
-        <ActionButton iconName="Cancel" label="Quay lại" onClick={onBack} variant="ghost" />
+        <ActionButton disabled={isSubmitting} iconName="Cancel" label="Quay lại" onClick={onBack} variant="ghost" />
         <ActionButton
           disabled={isSubmitting || !hasClosureResponse}
           iconName="Lock"
-          label="Xác nhận đóng phiếu"
-          onClick={() => setShowConfirm(true)}
+          label={isSubmitting ? "Đang xử lý..." : "Đóng phiếu"}
+          loading={isSubmitting}
+          onClick={() => void handleSubmit()}
           variant="full"
         />
       </div>
-
-      <ConfirmDialog
-        open={showConfirm}
-        title="Xác nhận đóng phiếu"
-        subText={`Bạn có chắc muốn đóng phiếu yêu cầu ${ticket.ticketNumber || `#${ticket.id}`}? Hành động này sẽ chuyển phiếu sang trạng thái Đã đóng.`}
-        onConfirm={() => void handleSubmit()}
-        onCancel={() => setShowConfirm(false)}
-      />
     </div>
   );
 };

@@ -144,6 +144,8 @@ describe("Tickets - Policies Suite", () => {
       expect(canTransitionTktStatus("Resolved", "PendingApproval")).toBe(true);
       expect(canTransitionTktStatus("PendingApproval", "Closed")).toBe(true);
       expect(canTransitionTktStatus("Closed", "InProgress")).toBe(true);
+      expect(canTransitionTktStatus("Cancelled", "InProgress")).toBe(true);
+      expect(canTransitionTktStatus("Cancelled", "New")).toBe(true);
     });
   });
 
@@ -177,6 +179,10 @@ describe("Tickets - Policies Suite", () => {
     it("keeps status action restricted to InProgress and canWait", () => {
       expect(hasTicketActionCapability("status", { status: "InProgress" } as any, { canWait: true })).toBe(true);
       expect(hasTicketActionCapability("status", { status: "Waiting" } as any, { canWait: true })).toBe(false);
+    });
+
+    it.each(["Closed", "Cancelled"])("blocks scope correction on %s Tickets", (status) => {
+      expect(hasTicketActionCapability("correctScope", { status } as any, { canCorrectScope: true })).toBe(false);
     });
 
     it("allows editMetadata for New, Triage, Triaged, and Assigned statuses while rejecting others", () => {

@@ -18,6 +18,7 @@ const firstContext: IIntakeEmailReplyContext = {
   referenceCode: "INT-0001",
   recipientEmail: "first@example.com",
   recipientName: "Nguyễn Văn A",
+  sourceToRecipients: ["original-to@example.com"],
   sourceCcRecipients: ["support@example.com"],
   summary: "Yêu cầu thứ nhất",
 };
@@ -27,6 +28,7 @@ const secondContext: IIntakeEmailReplyContext = {
   referenceCode: "INT-0002",
   recipientEmail: "second@example.com",
   recipientName: "Nguyễn Văn B",
+  sourceToRecipients: [],
   sourceCcRecipients: [],
   summary: "Yêu cầu thứ hai",
 };
@@ -81,10 +83,12 @@ describe("useIntakeEmailReplyVM", () => {
     expect(hook.getResult().body).toBe("Kính gửi Nguyễn Văn A");
     expect(hook.getResult().recipientEmail).toBe("first@example.com");
     expect(hook.getResult().requiredCcRecipients).toBe(
-      "support@example.com; flow.erp@ctin.vn",
+      "original-to@example.com; support@example.com; flow.erp@ctin.vn",
     );
     expect(hook.getResult().additionalCcRecipients).toBe("");
-    expect(hook.getResult().ccRecipients).toBe("support@example.com; flow.erp@ctin.vn");
+    expect(hook.getResult().ccRecipients).toBe(
+      "original-to@example.com; support@example.com; flow.erp@ctin.vn",
+    );
     expect(hook.getResult().ccWarning).toBeUndefined();
     hook.unmount();
   });
@@ -125,7 +129,7 @@ describe("useIntakeEmailReplyVM", () => {
 
     expect(hook.getResult().additionalCcRecipients).toBe("copied@example.com");
     expect(hook.getResult().ccRecipients).toBe(
-      "support@example.com; flow.erp@ctin.vn; copied@example.com",
+      "original-to@example.com; support@example.com; flow.erp@ctin.vn; copied@example.com",
     );
 
     await act(async () => {
@@ -134,6 +138,7 @@ describe("useIntakeEmailReplyVM", () => {
 
     expect(service.send).toHaveBeenCalledWith(expect.objectContaining({
       context: expect.objectContaining({
+        sourceToRecipients: ["original-to@example.com"],
         sourceCcRecipients: ["support@example.com"],
       }),
       additionalCcRecipients: ["copied@example.com"],
@@ -222,6 +227,37 @@ describe("useIntakeEmailReplyVM", () => {
     hook.unmount();
   });
 
+  it("blocks concurrent sends before React updates the sending state", async () => {
+    let resolveSend!: (value: { status: "sent" }) => void;
+    const service = createService();
+    service.send.mockReturnValue(new Promise((resolve) => {
+      resolveSend = resolve;
+    }));
+    const hook = await renderHook(
+      () => useIntakeEmailReplyVM({
+        isOpen: true,
+        context: firstContext,
+        runtime: createRuntime(service),
+      }),
+      {},
+    );
+
+    let firstSend!: Promise<void>;
+    let duplicateSend!: Promise<void>;
+    act(() => {
+      firstSend = hook.getResult().send();
+      duplicateSend = hook.getResult().send();
+    });
+
+    expect(service.send).toHaveBeenCalledTimes(1);
+
+    await act(async () => {
+      resolveSend({ status: "sent" });
+      await Promise.all([firstSend, duplicateSend]);
+    });
+    hook.unmount();
+  });
+
   it("locks duplicate sends after partial success and exposes its warning", async () => {
     const service = createService();
     service.send.mockResolvedValue({
@@ -299,6 +335,12 @@ describe("useIntakeEmailReplyVM", () => {
 
     expect(hook.getResult().error).toBe("Dịch vụ gửi email không phản hồi.");
     expect(onSendFailed).toHaveBeenCalledWith("Dịch vụ gửi email không phản hồi.");
+
+    service.send.mockResolvedValue({ status: "sent" });
+    await act(async () => {
+      await hook.getResult().send();
+    });
+    expect(service.send).toHaveBeenCalledTimes(2);
     hook.unmount();
   });
 
@@ -322,39 +364,48 @@ describe("useIntakeEmailReplyVM", () => {
     hook.unmount();
   });
 
-  it("warns when the original CC was not captured but still adds the system CC", async () => {
+  it("warns when the original To/CC was not captured but still adds the system CC", async () => {
     const service = createService();
     const hook = await renderHook(
       () => useIntakeEmailReplyVM({
         isOpen: true,
-        context: { ...firstContext, sourceCcRecipients: undefined },
+        context: {
+          ...firstContext,
+          sourceToRecipients: undefined,
+          sourceCcRecipients: undefined,
+        },
         runtime: createRuntime(service),
       }),
       {},
     );
 
     expect(hook.getResult().ccRecipients).toBe("flow.erp@ctin.vn");
-    expect(hook.getResult().ccWarning).toContain("chưa lưu hoặc chưa đọc được CC gốc");
+    expect(hook.getResult().ccWarning).toContain("chưa lưu hoặc chưa đọc được To/Cc gốc");
     hook.unmount();
   });
 
-  it("uses source CC returned while preparing an auto-opened Ticket reply", async () => {
+  it("uses source To/CC returned while preparing an auto-opened Ticket reply", async () => {
     const service = createService();
     service.prepare.mockResolvedValue({
       ...choices,
+      sourceToRecipients: ["original-to@example.com"],
       sourceCcRecipients: ["original-copy@example.com"],
     });
     const hook = await renderHook(
       () => useIntakeEmailReplyVM({
         isOpen: true,
-        context: { ...firstContext, sourceCcRecipients: undefined },
+        context: {
+          ...firstContext,
+          sourceToRecipients: undefined,
+          sourceCcRecipients: undefined,
+        },
         runtime: createRuntime(service),
       }),
       {},
     );
 
     expect(hook.getResult().ccRecipients).toBe(
-      "original-copy@example.com; flow.erp@ctin.vn",
+      "original-to@example.com; original-copy@example.com; flow.erp@ctin.vn",
     );
 
     await act(async () => {
@@ -362,6 +413,7 @@ describe("useIntakeEmailReplyVM", () => {
     });
     expect(service.send).toHaveBeenCalledWith(expect.objectContaining({
       context: expect.objectContaining({
+        sourceToRecipients: ["original-to@example.com"],
         sourceCcRecipients: ["original-copy@example.com"],
       }),
     }));

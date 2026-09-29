@@ -117,8 +117,8 @@ export default class TicketSlaRepository extends ListRepository implements ITick
       [TICKET_SLA_FIELDS.policyRevisionLabel]:
         snapshot.projection?.policy.revisionLabel ||
         snapshot.policyRevisionLabel,
-      [TICKET_SLA_FIELDS.responseMinutesActual]: snapshot.actuals.responseMinutesActual,
-      [TICKET_SLA_FIELDS.resolutionMinutesActual]: snapshot.actuals.resolutionMinutesActual,
+      [TICKET_SLA_FIELDS.responseMinutesActual]: snapshot.actuals.responseMinutesActual ?? null,
+      [TICKET_SLA_FIELDS.resolutionMinutesActual]: snapshot.actuals.resolutionMinutesActual ?? null,
       [TICKET_SLA_FIELDS.nextSlaActionAt]: snapshot.nextSlaActionAt?.toISOString() ?? null,
     };
     const policyId = snapshot.projection?.policy.id || snapshot.policyId;

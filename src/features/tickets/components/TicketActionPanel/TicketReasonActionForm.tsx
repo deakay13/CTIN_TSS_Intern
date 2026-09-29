@@ -29,6 +29,7 @@ export interface ITicketReasonActionFormProps {
   submitLabel: string;
   placeholder: string;
   reasonRequired?: boolean;
+  requireConfirmation?: boolean;
   dynamicFormAction?: TicketDynamicFormAction;
   closureFormGateway?: ITicketWorkflowFormGateway;
   resolutionContentMode?: Extract<TicketResolutionContentMode, "close" | "readonly">;
@@ -44,6 +45,7 @@ export const TicketReasonActionForm: React.FC<ITicketReasonActionFormProps> = ({
   submitLabel,
   placeholder,
   reasonRequired = true,
+  requireConfirmation = true,
   dynamicFormAction,
   closureFormGateway,
   resolutionContentMode,
@@ -60,6 +62,7 @@ export const TicketReasonActionForm: React.FC<ITicketReasonActionFormProps> = ({
   });
   const [isConfirmOpen, setIsConfirmOpen] = React.useState(false);
   const [isSubmitting, setIsSubmitting] = React.useState(false);
+  const submissionRef = React.useRef(false);
   const [resolvedForm, setResolvedForm] = React.useState<ITicketResolvedDynamicForm>();
   const [answers, setAnswers] = React.useState<TicketDynamicFormAnswers>({});
   const [formFindings, setFormFindings] = React.useState<readonly ITicketDynamicFormFinding[]>([]);
@@ -112,8 +115,10 @@ export const TicketReasonActionForm: React.FC<ITicketReasonActionFormProps> = ({
   }, [closureFormGateway, dynamicFormAction, reloadKey, ticket.customerSnapshot?.code, ticket.id, ticket.projectSnapshot?.code, ticket.severityCode, ticket.status, ticket.ticketType]);
 
   const handleSubmit = async (): Promise<void> => {
+    if (submissionRef.current) return;
     if (reasonRequired && !reason.trim()) return;
     if (resolutionContentIncomplete) return;
+    submissionRef.current = true;
     setIsSubmitting(true);
     try {
       let response = storedResponse;
@@ -154,6 +159,7 @@ export const TicketReasonActionForm: React.FC<ITicketReasonActionFormProps> = ({
     } catch (error) {
       onError(toTicketUserMessage(error, `Không thể ${submitLabel.toLowerCase()}.`));
     } finally {
+      submissionRef.current = false;
       setIsSubmitting(false);
     }
   };
@@ -235,17 +241,19 @@ export const TicketReasonActionForm: React.FC<ITicketReasonActionFormProps> = ({
           iconName="Completed"
           label={isSubmitting ? "Đang xử lý..." : submitLabel}
           loading={isSubmitting}
-          onClick={() => setIsConfirmOpen(true)}
+          onClick={() => requireConfirmation ? setIsConfirmOpen(true) : void handleSubmit()}
           variant="full"
         />
       </div>
-      <ConfirmDialog
-        open={isConfirmOpen}
-        title={`Xác nhận ${submitLabel.toLowerCase()}`}
-        subText={`Bạn có chắc muốn ${submitLabel.toLowerCase()} Ticket ${ticket.ticketNumber || `#${ticket.id}`}?`}
-        onConfirm={() => void handleSubmit()}
-        onCancel={() => setIsConfirmOpen(false)}
-      />
+      {requireConfirmation && (
+        <ConfirmDialog
+          open={isConfirmOpen}
+          title={`Xác nhận ${submitLabel.toLowerCase()}`}
+          subText={`Bạn có chắc muốn ${submitLabel.toLowerCase()} Ticket ${ticket.ticketNumber || `#${ticket.id}`}?`}
+          onConfirm={() => void handleSubmit()}
+          onCancel={() => setIsConfirmOpen(false)}
+        />
+      )}
     </div>
   );
 };

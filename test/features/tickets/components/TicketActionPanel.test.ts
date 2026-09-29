@@ -79,7 +79,10 @@ jest.mock("@features/tickets/components/TicketActionPanel/TicketActionMenu", () 
 });
 jest.mock("@features/tickets/components/TicketActionPanel/TicketResolveForm", () => ({ TicketResolveForm: (): null => null }));
 jest.mock("@features/tickets/components/TicketActionPanel/TicketCloseForm", () => ({ TicketCloseForm: (): null => null }));
-jest.mock("@features/tickets/components/TicketActionPanel/TicketReasonActionForm", () => ({ TicketReasonActionForm: (): null => null }));
+jest.mock("@features/tickets/components/TicketActionPanel/TicketReasonActionForm", () => {
+  const ReactRenderer = require("react");
+  return { TicketReasonActionForm: (props: unknown) => ReactRenderer.createElement("reason-form", { "data-component": "reason-form", ...(props as object) }) };
+});
 jest.mock("@features/tickets/components/TicketActionPanel/TicketWorklogForm", () => ({ TicketWorklogForm: (): null => null }));
 jest.mock("@features/tickets/components/TicketActionPanel/TicketMilestoneForm", () => ({ TicketMilestoneForm: (): null => null }));
 jest.mock("@features/tickets/components/TicketActionPanel/TicketMetadataEditForm", () => {
@@ -105,6 +108,27 @@ const ticket: ITicket = {
 };
 
 describe("TicketActionPanel workflow feedback", () => {
+  it.each([
+    ["reopen", "Closed", "canReopen"],
+    ["cancel", "InProgress", "canCancel"],
+    ["close", "Resolved", "canClose"],
+  ] as const)("submits %s from its form without another confirmation", async (action, status, capability) => {
+    let renderer!: ReturnType<typeof create>;
+    await act(async () => {
+      renderer = create(React.createElement(TicketActionPanel, {
+        isOpen: true,
+        ticket: { ...ticket, status, workflowCapabilities: { [capability]: true } },
+        initialAction: action,
+        onClose: jest.fn(),
+        onReopen: jest.fn(),
+        onCancel: jest.fn(),
+        onCloseTicket: jest.fn(),
+      }));
+    });
+    expect(renderer.root.findByProps({ "data-component": "reason-form" }).props.requireConfirmation).toBe(false);
+    act(() => renderer.unmount());
+  });
+
   it("does not offer a return to classification when an in-progress ticket cannot be triaged", async () => {
     let renderer!: ReturnType<typeof create>;
     await act(async () => {

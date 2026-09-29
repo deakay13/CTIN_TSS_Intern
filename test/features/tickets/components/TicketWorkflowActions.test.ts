@@ -62,7 +62,24 @@ const getMenuItems = (renderer: any): any[] => {
   return button?.props.menuProps.items || [];
 };
 
-const getMenuItem = (renderer: any, key: string): any => getMenuItems(renderer).find((item) => item.key === key);
+const getMenuItem = (renderer: any, key: string): any => {
+  const menuItem = getMenuItems(renderer).find((item) => item.key === key);
+  if (menuItem) return menuItem;
+  if (key === "apply-customization") return undefined;
+  const icons: Record<string, string> = {
+    status: "Sync", assign: "Contact", resolve: "Completed", worklog: "AddNotes",
+    resolutionContent: "EditNote", milestone: "Clock", editMetadata: "Edit",
+    correctScope: "Edit", triage: "Tag", cancel: "Delete", reopen: "Undo",
+  };
+  if (!icons[key]) return undefined;
+  const button = renderer.root.findAllByType("button").find((item: any) => {
+    if (key === "assign" && item.props.label === "Cập nhật thông tin") return true;
+    if (key === "correctScope") return item.props.label === "Hiệu chỉnh phạm vi";
+    if (key === "editMetadata") return item.props.label === "Chỉnh sửa thông tin phiếu";
+    return item.props.iconName === icons[key];
+  });
+  return button && { key, text: button.props.label, checked: true, onClick: button.props.onClick };
+};
 
 describe("TicketWorkflowActions", () => {
   const defaultMatchMedia = window.matchMedia;
@@ -99,15 +116,18 @@ describe("TicketWorkflowActions", () => {
         canAssign: true,
         canUpdateResolutionContent: true,
         canCancel: true,
+        canWorklog: true,
       },
       onSubmitAssignment: jest.fn(),
       onUpdateResolutionContent: jest.fn(),
       onCancel: jest.fn(),
+      onWorklog: jest.fn(),
     }));
     const items = getMenuItems(renderer);
 
     expect(items.map((item) => item.key)).toEqual([
       "assign",
+      "worklog",
       "resolutionContent",
       "cancel",
       "apply-divider",
@@ -121,7 +141,9 @@ describe("TicketWorkflowActions", () => {
     const moreButton = renderer.root.findByType("default-button");
     expect(moreButton.props.text).toBe("Tùy chỉnh thao tác");
     expect(moreButton.props.styles.root.height).toBe(32);
-    expect(moreButton.props.menuProps.styles.container.minWidth).toBe(220);
+    expect(moreButton.props.menuProps.useTargetWidth).toBe(true);
+    expect(moreButton.props.menuProps.styles.root.minWidth).toBe(0);
+    expect(moreButton.props.menuProps.styles.container.minWidth).toBeUndefined();
     expect(moreButton.props.menuProps.styles.container.maxWidth).toBe("calc(100vw - 32px)");
   });
 
@@ -133,12 +155,16 @@ describe("TicketWorkflowActions", () => {
     const renderer = create(React.createElement(TicketWorkflowActions, {
       ticket,
       availableStatuses: [],
-      capabilities: { canAssign: true },
+      capabilities: { canAssign: true, canResolve: true, canWorklog: true, canCancel: true },
       onSubmitAssignment: jest.fn(),
+      onResolve: jest.fn(),
+      onWorklog: jest.fn(),
+      onCancel: jest.fn(),
     }));
     const menuStyles = renderer.root.findByType("default-button").props.menuProps.styles;
 
-    expect(menuStyles.container.minWidth).toBeLessThan(width - 32);
+    expect(renderer.root.findByType("default-button").props.menuProps.useTargetWidth).toBe(true);
+    expect(menuStyles.root.minWidth).toBe(0);
     expect(menuStyles.container.maxWidth).toBe("calc(100vw - 32px)");
   });
 
@@ -190,16 +216,51 @@ describe("TicketWorkflowActions", () => {
     ["mobile", 375, true],
     ["tablet", 900, false],
     ["desktop", 1280, false],
+  ])("shows every available action directly without customization at %s width", (_viewport, width, isMobile) => {
+    setViewportWidth(width);
+    const renderer = create(React.createElement(TicketWorkflowActions, {
+      ticket: { ...ticket, status: "Cancelled" },
+      availableStatuses: [],
+      capabilities: { canReopen: true },
+      onReopen: jest.fn(),
+    }));
+    expect(renderer.root.findAllByType("default-button")).toHaveLength(0);
+    expect(mockRegisteredMobileActions.map((action) => action.label)).toEqual(["Mở lại phiếu"]);
+    expect(renderer.root.findAllByType("button").filter((button) => button.props.label === "Mở lại phiếu"))
+      .toHaveLength(isMobile ? 0 : 1);
+    act(() => renderer.unmount());
+  });
+
+  it.each([2, 3])("shows all %i available actions without a customization menu", (count) => {
+    const renderer = create(React.createElement(TicketWorkflowActions, {
+      ticket,
+      availableStatuses: [],
+      capabilities: { canAssign: true, canResolve: true, canWorklog: true },
+      onSubmitAssignment: jest.fn(),
+      onResolve: jest.fn(),
+      onWorklog: count === 3 ? jest.fn() : undefined,
+    }));
+    expect(renderer.root.findAllByType("button").filter((button) => button.props.variant === "full"))
+      .toHaveLength(count);
+    expect(renderer.root.findAllByType("default-button")).toHaveLength(0);
+    act(() => renderer.unmount());
+  });
+
+  it.each([
+    ["mobile", 375, true],
+    ["tablet", 900, false],
+    ["desktop", 1280, false],
   ])("moves selected actions into the floating menu only at the %s breakpoint", async (_viewport, width, isMobile) => {
     setViewportWidth(width);
     const onBack = jest.fn();
     const renderer = create(React.createElement(TicketWorkflowActions, {
       ticket: { ...ticket, assigneeEmail: "agent@ctin.vn" },
       availableStatuses: ["Waiting"],
-      capabilities: { canWait: true, canAssign: true, canResolve: true },
+      capabilities: { canWait: true, canAssign: true, canResolve: true, canWorklog: true },
       onChangeStatus: jest.fn(),
       onSubmitAssignment: jest.fn(),
       onResolve: jest.fn(),
+      onWorklog: jest.fn(),
       onBack,
     }));
 
@@ -240,7 +301,7 @@ describe("TicketWorkflowActions", () => {
     }));
 
     expect(getMenuItem(renderer, "milestone")?.text).toBe("Ghi nhận mốc SLA");
-    expect(renderer.root.findAllByType("button").some((button) => button.props.iconName === "Clock")).toBe(false);
+    expect(renderer.root.findAllByType("button").some((button) => button.props.iconName === "Clock")).toBe(true);
   });
 
   it("loads active support teams for assignment through the injected catalog adapter", async () => {
@@ -417,6 +478,16 @@ describe("TicketWorkflowActions", () => {
       onCorrectScope,
     }));
     expect(getMenuItem(outOfScope, "correctScope")).toBeDefined();
+
+    for (const status of ["Closed", "Cancelled"] as const) {
+      const terminal = create(React.createElement(TicketWorkflowActions, {
+        ticket: { ...ticket, status, scopeStatus: "OutOfScope", scopeResolutionState: "OutOfScope" },
+        availableStatuses: [],
+        capabilities: { canCorrectScope: true },
+        onCorrectScope,
+      }));
+      expect(getMenuItem(terminal, "correctScope")).toBeUndefined();
+    }
   });
 
   it("opens both update-information forms for an OutOfScope ticket", async () => {

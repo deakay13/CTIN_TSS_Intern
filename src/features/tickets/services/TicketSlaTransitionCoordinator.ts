@@ -89,6 +89,7 @@ const reviveChanges = (changes: Record<string, unknown>): Record<string, unknown
 };
 
 const ticketValuesEqual = (left: unknown, right: unknown): boolean => {
+  if (left == null && right == null) return true;
   if (left instanceof Date || right instanceof Date) {
     // SharePoint persists DateTime values with second-level precision, while
     // commands can contain milliseconds. Treat the persisted read-back as the

@@ -18,6 +18,7 @@ const context: IIntakeEmailReplyContext = {
   referenceCode: "TKT-0084",
   recipientEmail: "khachhang@example.com",
   recipientName: "Nguyễn Văn A",
+  sourceToRecipients: ["original-to@example.com"],
   sourceCcRecipients: ["support@example.com", "KHACHHANG@example.com"],
   summary: "Không thể đăng nhập",
 };
@@ -103,7 +104,7 @@ describe("IntakeEmailReplyService", () => {
     expect(sender.send).toHaveBeenCalledWith({
       recipientEmail: "khachhang@example.com",
       recipientName: "Nguyễn Văn A",
-      ccRecipients: ["support@example.com", "flow.erp@ctin.vn"],
+      ccRecipients: ["original-to@example.com", "support@example.com", "flow.erp@ctin.vn"],
       subject: "Đã tiếp nhận TKT-0084",
       body: "Kính gửi Nguyễn Văn A",
     });
@@ -128,7 +129,12 @@ describe("IntakeEmailReplyService", () => {
     })).resolves.toEqual({ status: "sent" });
 
     expect(sender.send).toHaveBeenCalledWith(expect.objectContaining({
-      ccRecipients: ["support@example.com", "flow.erp@ctin.vn", "copied@example.com"],
+      ccRecipients: [
+        "original-to@example.com",
+        "support@example.com",
+        "flow.erp@ctin.vn",
+        "copied@example.com",
+      ],
     }));
   });
 

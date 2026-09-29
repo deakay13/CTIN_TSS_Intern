@@ -51,7 +51,7 @@ import { hasCompleteClosureContent, mergeResolutionContent, normalizeResolutionT
 import { isExpectedTicketVersion, nextTicketVersion } from "./policies/TicketVersionPolicy";
 import { getTicketCreateRequester, validateTicketCreateInput } from "./policies/TicketCreateInputPolicy";
 import { classifyTicketMasterDataError } from "./policies/TicketMasterDataErrorPolicy";
-import { TicketSlaTransitionCoordinator } from "./TicketSlaTransitionCoordinator";
+import { TicketSlaTransitionCoordinator, parsePayload } from "./TicketSlaTransitionCoordinator";
 import { isInvalidTicketSerial, ticketTypeAllowsMissingSerial } from "@features/supportCore";
 
 /** @deprecated Import ITicketCommandStore from contracts/ITicketCommandStore. */
@@ -422,6 +422,9 @@ export class TicketCommandService implements ITicketCommandService {
   public async correctScope(command: ICorrectTicketScopeCommand): Promise<ITicketCommandResult<ITicketReadModel>> {
     const current = await this.store.getById(command.ticketId);
     if (!current) return this.failure("NotFound", `Ticket #${command.ticketId} was not found.`);
+    if (current.status === "Closed" || current.status === "Cancelled") {
+      return this.failure("TransitionConflict", "Cần mở lại Ticket trước khi hiệu chỉnh phạm vi.");
+    }
     const currentState = current.scopeResolutionState || normalizeTicketScopeResolutionState(current.scopeStatus);
     if (currentState !== "OutOfScope") return this.failure("ValidationFailed", "Chỉ Ticket ngoài phạm vi mới được hiệu chỉnh phạm vi.");
     if (!isExpectedTicketVersion(current, command.expectedVersion)) return this.failure("ConcurrencyConflict", "Ticket đã thay đổi; vui lòng tải lại trước khi hiệu chỉnh.");
@@ -694,8 +697,16 @@ export class TicketCommandService implements ITicketCommandService {
       return this.failure(classification.code, error instanceof Error ? error.message : "Triage master data validation failed.", classification.context);
     }
 
+    const reopenActivities = await this.store.listActivities?.(current.id) || [];
+    const lastReopenedAt = reopenActivities
+      .filter((activity) => activity.persistenceState === "Completed" &&
+        parsePayload(activity.newValueJson)?.operationType === "Reopened")
+      .reduce<Date | undefined>((latest, activity) =>
+        !latest || activity.occurredAt > latest ? activity.occurredAt : latest, undefined);
+    const slaOpenedAt = lastReopenedAt || current.createdAt;
     const candidate: ITicketReadModel = {
       ...current,
+      createdAt: slaOpenedAt,
       status: "Triage",
       severityId: command.severityId,
       ticketType: command.ticketType.trim(),
@@ -729,7 +740,7 @@ export class TicketCommandService implements ITicketCommandService {
     let finalTicket = updated;
     let slaWarning: string | undefined;
     try {
-      const startedSla = await this.sla.start(updated);
+      const startedSla = await this.sla.start({ ...updated, createdAt: slaOpenedAt });
       finalTicket = { ...updated, slaSnapshot: startedSla || preparedSlaSnapshot };
     } catch (error) {
       slaWarning = `Ticket ${updated.ticketCode} đã phân loại nhưng chưa khởi tạo được SLA.`;
@@ -1161,16 +1172,20 @@ export class TicketCommandService implements ITicketCommandService {
     return this.action(command, "Cancelled", "Cancelled", "ticket.cancel");
   }
 
-  private async action(command: ITicketActionCommand, status: "InProgress" | "Cancelled" | undefined, eventType: "Reopened" | "Cancelled", actionCode: TicketPermissionActionCode): Promise<ITicketCommandResult<ITicketReadModel>> {
+  private async action(command: ITicketActionCommand, status: "New" | "InProgress" | "Cancelled" | undefined, eventType: "Reopened" | "Cancelled", actionCode: TicketPermissionActionCode): Promise<ITicketCommandResult<ITicketReadModel>> {
     const current = await this.store.getById(command.ticketId);
     if (!current) return this.failure("NotFound", `Ticket #${command.ticketId} was not found.`);
     if (!(await this.isActionAllowed(command.actor, current, actionCode))) return this.failure("Forbidden", "Actor cannot perform this ticket action.");
+    if (eventType === "Reopened" && current.status === "Cancelled" && (!current.assignedTeamId || !current.primaryAssigneeId)) {
+      status = "New";
+    }
     if (status) {
       const decision = evaluateTktTransition({ current: current.status, target: status, hasAssignedTeam: !!current.assignedTeamId, hasPrimaryAssignee: !!current.primaryAssigneeId });
       if (!decision.allowed) return this.failure("TransitionConflict", decision.reason || "Transition is not allowed.");
     }
     if (!isExpectedTicketVersion(current, command.expectedVersion)) return this.failure("ConcurrencyConflict", "Ticket version has changed.");
     if (!status) return { ok: true, value: current };
+    const restartTerminalSla = eventType === "Reopened" && (current.status === "Cancelled" || current.status === "Closed");
     const result = await this.slaTransitionCoordinator.execute({
       ticket: current,
       command,
@@ -1181,6 +1196,19 @@ export class TicketCommandService implements ITicketCommandService {
       changes: {
         status,
         approvalStatus: status === "InProgress" ? "NotRequired" : current.approvalStatus,
+        ...(restartTerminalSla ? {
+          firstResponseAt: null,
+          onsiteAt: null,
+          workaroundAt: null,
+          resolvedAt: null,
+          closedAt: null,
+          slaSnapshot: {
+            policyCode: current.slaSnapshot?.policyCode,
+            policyRevisionLabel: current.slaSnapshot?.policyRevisionLabel,
+            policyVersion: current.slaSnapshot?.policyVersion,
+            state: current.severityId ? "OnTrack" : "NotStarted",
+          },
+        } : {}),
         version: nextTicketVersion(current),
       },
       slaStep: { kind: "milestone", milestone: eventType === "Reopened" ? "Reopen" : "Cancel" },

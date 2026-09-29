@@ -69,12 +69,13 @@ export class SharePointTicketWorkflowCapabilities implements ITicketWorkflowCapa
         canCorrectWorklog: Boolean(grants[TICKET_PERMISSION_ACTION_CODES.worklogCorrect]),
         canCorrectScope: (ticket.scopeResolutionState === "OutOfScope"
           || ticket.scopeStatus === "OutOfScope")
+          && !isTerminal
           && Boolean(grants[TICKET_PERMISSION_ACTION_CODES.statusUpdate]),
         canMilestone: grants[TICKET_PERMISSION_ACTION_CODES.milestoneRecord] && ticket.status === "InProgress",
         canApprove: grants[TICKET_PERMISSION_ACTION_CODES.approve] && ticket.status === "PendingApproval",
         canReject: grants[TICKET_PERMISSION_ACTION_CODES.rejectResolution] && ticket.status === "PendingApproval",
         canClose: grants[TICKET_PERMISSION_ACTION_CODES.close] && ticket.status === "Resolved",
-        canReopen: grants[TICKET_PERMISSION_ACTION_CODES.reopen] && ticket.status === "Closed",
+        canReopen: grants[TICKET_PERMISSION_ACTION_CODES.reopen] && isTerminal,
         canCancel: grants[TICKET_PERMISSION_ACTION_CODES.cancel] && !isTerminal && ticket.status !== "Resolved" && ticket.status !== "PendingApproval",
         canEscalate: grants[TICKET_PERMISSION_ACTION_CODES.escalate] && !isTerminal && ticket.status !== "Resolved",
       };

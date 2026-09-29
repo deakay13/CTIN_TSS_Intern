@@ -4,6 +4,7 @@ export interface IIntakeEmailReplyContext {
   readonly referenceCode: string;
   readonly recipientEmail: string;
   readonly recipientName: string;
+  readonly sourceToRecipients?: readonly string[];
   readonly sourceCcRecipients?: readonly string[];
   readonly customerKey?: string;
   readonly projectKey?: string;
@@ -31,6 +32,7 @@ export interface IIntakeEmailTemplateChoiceSet {
   readonly choices: readonly IIntakeEmailTemplateChoice[];
   readonly recommendedKey?: string;
   readonly warning?: string;
+  readonly sourceToRecipients?: readonly string[];
   readonly sourceCcRecipients?: readonly string[];
 }
 

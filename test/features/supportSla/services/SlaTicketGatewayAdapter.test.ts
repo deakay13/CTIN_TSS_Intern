@@ -162,6 +162,27 @@ describe("SlaTicketGatewayAdapter", () => {
     )).toBe(120);
   });
 
+  it.each(["Closed", "Cancelled"] as const)("restarts SLA when reopening a %s Ticket", async (ticketStatus) => {
+    const previous = aggregate();
+    previous.snapshot = { ...previous.snapshot, ticketStatus };
+    const integration = {
+      restartTerminal: jest.fn(async () => previous),
+      recordMilestone: jest.fn(async () => previous),
+    };
+    const gateway = new SlaTicketGatewayAdapter(
+      {} as any,
+      integration as any,
+      { loadByTicketId: async () => previous },
+    );
+
+    await gateway.signalMilestone(839, "Reopen", new Date("2026-08-13T08:00:00.000Z"));
+
+    expect(integration.restartTerminal).toHaveBeenCalledWith(
+      previous, expect.any(Date), "TKT", expect.objectContaining({ kind: "BusinessHours" }),
+    );
+    expect(integration.recordMilestone).not.toHaveBeenCalled();
+  });
+
   it("records a FirstResponse for an OutOfScope aggregate without a Project", async () => {
     const integration = {
       recordFirstResponse: jest.fn(async (...args: unknown[]) => args[0] as ITicketSlaAggregate),

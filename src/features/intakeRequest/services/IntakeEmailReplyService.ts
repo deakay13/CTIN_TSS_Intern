@@ -46,6 +46,7 @@ export default class IntakeEmailReplyService implements IIntakeEmailReplyService
   ): Promise<IntakeEmailReplySendResult> {
     const recipients = resolveIntakeEmailReplyRecipients(
       input.recipientEmail,
+      input.context.sourceToRecipients,
       input.context.sourceCcRecipients,
       input.additionalCcRecipients,
     );

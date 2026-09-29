@@ -8,9 +8,11 @@ import type { RmaCaseService } from "../services/RmaCaseService";
 import type { RmaBulkCreateService } from "../services/RmaBulkCreateService";
 import type { RmaWorkflowService } from "../services/RmaWorkflowService";
 import { RmaCreatePanel } from "./RmaCreatePanel";
+import { RMA_TERMINAL_TICKET_STATUSES } from "../policies/RmaEligibilityPolicy";
 
 export interface ITicketRmaExtensionProps {
   readonly ticketId: number;
+  readonly ticketStatus: string;
   readonly runtime: {
     readonly actor: IRmaActor;
     readonly accessService: RmaAccessService;
@@ -24,7 +26,7 @@ const logRmaEligibility = (details: Readonly<Record<string, string | number | bo
   console.log("[RMA_CREATE_ELIGIBILITY]", JSON.stringify(details));
 };
 
-export const TicketRmaExtension: React.FC<ITicketRmaExtensionProps> = ({ ticketId, runtime }) => {
+export const TicketRmaExtension: React.FC<ITicketRmaExtensionProps> = ({ ticketId, ticketStatus, runtime }) => {
   const [isOpen, setIsOpen] = React.useState(false);
   const { isLoading, access } = useRmaAccess();
   const canCreate = access?.can("rma.create") === true;
@@ -42,7 +44,7 @@ export const TicketRmaExtension: React.FC<ITicketRmaExtensionProps> = ({ ticketI
     });
   }, [access, canCreate, isLoading, ticketId]);
 
-  if (!isLoading && !canCreate) return null;
+  if (RMA_TERMINAL_TICKET_STATUSES.some((status) => status === ticketStatus) || (!isLoading && !canCreate)) return null;
   return (
     <React.Fragment>
       <ActionButton

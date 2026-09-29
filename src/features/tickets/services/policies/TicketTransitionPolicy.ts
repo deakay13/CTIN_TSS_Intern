@@ -9,7 +9,7 @@ const TRANSITIONS: Record<TktStatus, readonly TktStatus[]> = {
   Resolved: ["PendingApproval", "Closed"],
   PendingApproval: ["Closed", "InProgress"],
   Closed: ["InProgress"],
-  Cancelled: [],
+  Cancelled: ["New", "InProgress"],
 };
 
 export interface ITransitionCheck {

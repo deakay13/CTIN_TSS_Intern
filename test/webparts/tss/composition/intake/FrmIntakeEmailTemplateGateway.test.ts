@@ -271,6 +271,7 @@ describe("createIntakeEmailReplyRuntime", () => {
     mockGetIntakeById.mockReset();
     mockGetIntakeById.mockResolvedValue({
       id: 42,
+      emailToRecipients: ["original-to@example.com"],
       emailCcRecipients: ["original-copy@example.com"],
     });
   });
@@ -303,6 +304,7 @@ describe("createIntakeEmailReplyRuntime", () => {
     await expect(runtime.service!.prepare(replyContext)).resolves.toEqual(
       expect.objectContaining({
         recommendedKey: "EMAIL_TEMPLATE_ID::3",
+        sourceToRecipients: ["original-to@example.com"],
         sourceCcRecipients: ["original-copy@example.com"],
       }),
     );
@@ -351,26 +353,42 @@ describe("createIntakeEmailReplyRuntime", () => {
     }
   });
 
-  it("stops preparation when the source Intake cannot be loaded for CC", async () => {
+  it("stops preparation when the source Intake cannot be loaded for To/CC", async () => {
     mockGetIntakeById.mockResolvedValue(undefined);
     const { runtime, runtimeEmailService } = createRuntime();
 
     await expect(runtime.service!.prepare(replyContext)).rejects.toThrow(
-      "Không thể tải email tiếp nhận gốc để lấy danh sách CC.",
+      "Không thể tải email tiếp nhận gốc để lấy danh sách To/Cc.",
     );
     expect(runtimeEmailService.prepareChoices).not.toHaveBeenCalled();
   });
 
-  it("keeps the supplied source CC without loading the Intake again", async () => {
+  it("keeps supplied source To/CC without loading the Intake again", async () => {
     const { runtime } = createRuntime();
 
     await expect(runtime.service!.prepare({
       ...replyContext,
+      sourceToRecipients: ["supplied-to@example.com"],
       sourceCcRecipients: ["supplied-copy@example.com"],
     })).resolves.toEqual(expect.objectContaining({
+      sourceToRecipients: ["supplied-to@example.com"],
       sourceCcRecipients: ["supplied-copy@example.com"],
     }));
     expect(mockGetIntakeById).not.toHaveBeenCalled();
+  });
+
+  it("loads only the missing source recipient list", async () => {
+    const { runtime } = createRuntime();
+
+    await expect(runtime.service!.prepare({
+      ...replyContext,
+      sourceToRecipients: ["supplied-to@example.com"],
+      sourceCcRecipients: undefined,
+    })).resolves.toEqual(expect.objectContaining({
+      sourceToRecipients: ["supplied-to@example.com"],
+      sourceCcRecipients: ["original-copy@example.com"],
+    }));
+    expect(mockGetIntakeById).toHaveBeenCalledWith(42);
   });
 
   it("keeps context assignee as source of truth and skips ticket lookup when present", async () => {

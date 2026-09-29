@@ -60,6 +60,60 @@ const start = () => new TicketSlaLifecycleService().start({
 });
 
 describe("TicketSlaLifecycleService", () => {
+  it("freezes SLA at cancellation and starts a fresh cycle when reopened", () => {
+    const service = new TicketSlaLifecycleService();
+    const calendar = { kind: "AlwaysOn" } as const;
+    const firstResponse = service.recordFirstResponse(start(), new Date("2026-07-30T00:10:00.000Z"), "Agent");
+    const cancelledAt = new Date("2026-07-30T01:00:00.000Z");
+    const cancelled = service.recordMilestone(firstResponse, "Cancel", cancelledAt, "Agent", calendar);
+    expect(cancelled.snapshot.actuals.cancelledAt).toEqual(cancelledAt);
+    expect(cancelled.snapshot.actuals.resolutionMinutesActual).toBe(60);
+    expect(service.toReadModel(cancelled, new Date("2026-07-31T00:00:00.000Z"), calendar).state).toBe("Met");
+    expect(service.evaluate(cancelled, new Date("2026-07-31T00:00:00.000Z"), "Monitor", calendar).snapshot.state).toBe("Met");
+
+    const reopenedAt = new Date("2026-07-31T00:00:00.000Z");
+    const reopened = service.restartTerminal(cancelled, reopenedAt, "Agent", calendar);
+    expect(reopened.snapshot.projection?.startedAt).toEqual(reopenedAt);
+    expect(reopened.snapshot.projection?.clocks.resolution?.dueAt).toEqual(new Date("2026-07-31T08:00:00.000Z"));
+    expect(reopened.snapshot.actuals).toEqual({});
+    expect(reopened.events.filter((event) => event.type === "TICKET_CANCELLED")).toHaveLength(1);
+    expect(reopened.events.filter((event) => event.type === "TICKET_REOPENED")).toHaveLength(1);
+    expect(service.restartTerminal(reopened, new Date("2026-07-31T00:01:00.000Z"), "Agent", calendar))
+      .toBe(reopened);
+
+    const respondedAgain = service.recordFirstResponse(reopened, new Date("2026-07-31T00:05:00.000Z"), "Agent", calendar);
+    expect(respondedAgain.snapshot.actuals.responseMinutesActual).toBe(5);
+    expect(respondedAgain.events.filter((event) => event.type === "FIRST_RESPONSE_RECORDED")).toHaveLength(2);
+    const cancelledAgain = service.recordMilestone(respondedAgain, "Cancel", new Date("2026-07-31T01:00:00.000Z"), "Agent", calendar);
+    expect(cancelledAgain.snapshot.actuals.cancelledAt).toEqual(new Date("2026-07-31T01:00:00.000Z"));
+    expect(cancelledAgain.events.filter((event) => event.type === "TICKET_CANCELLED")).toHaveLength(2);
+
+    const legacyCancelled = { ...cancelled, snapshot: {
+      ...cancelled.snapshot,
+      actuals: { ...cancelled.snapshot.actuals, cancelledAt: undefined },
+    } };
+    expect(service.restartTerminal(legacyCancelled, reopenedAt, "Agent", calendar).snapshot.projection?.startedAt)
+      .toEqual(reopenedAt);
+  });
+
+  it("keeps the resolved SLA outcome when closed and restarts it on reopen", () => {
+    const service = new TicketSlaLifecycleService();
+    const calendar = { kind: "AlwaysOn" } as const;
+    const resolved = service.recordResolved(start(), new Date("2026-07-30T07:00:00.000Z"), "Agent", calendar);
+    const closed = service.recordMilestone(resolved, "Closed", new Date("2026-07-30T07:30:00.000Z"), "Agent", calendar);
+    expect(closed.snapshot.state).toBe("Met");
+    expect(closed.snapshot.nextSlaActionAt).toBeUndefined();
+    expect(service.toReadModel(closed, new Date("2026-08-01T00:00:00.000Z"), calendar).state).toBe("Met");
+
+    const reopenedAt = new Date("2026-07-31T00:00:00.000Z");
+    const reopened = service.restartTerminal(closed, reopenedAt, "Agent", calendar);
+    expect(reopened.snapshot.state).toBe("OnTrack");
+    expect(reopened.snapshot.actuals).toEqual({});
+    expect(reopened.snapshot.projection?.clocks.resolution?.dueAt).toEqual(new Date("2026-07-31T08:00:00.000Z"));
+    expect(reopened.events.filter((event) => event.type === "TICKET_CLOSED")).toHaveLength(1);
+    expect(service.restartTerminal(reopened, new Date("2026-07-31T00:01:00.000Z"), "Agent", calendar))
+      .toBe(reopened);
+  });
   it("pins policy/version/calendar and projects every configured target", () => {
     const aggregate = start();
 

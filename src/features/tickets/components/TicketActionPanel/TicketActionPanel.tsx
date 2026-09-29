@@ -344,7 +344,7 @@ export const TicketActionPanel: React.FC<ITicketActionPanelProps> = ({
     && ticket.status !== "New"
     && isOutOfScope
     && Boolean(onCorrectScope)
-    && allows("canCorrectScope"),
+    && hasCapability("correctScope"),
   );
   const isCombinedUpdateInformation = activeAction === "assign" && canCombineAssignmentAndScope;
   const hasPrimaryAssignee = Boolean(ticket.assigneeEmail?.trim());
@@ -603,7 +603,7 @@ export const TicketActionPanel: React.FC<ITicketActionPanelProps> = ({
           canWorklog={effectiveCanWorklog}
           canUpdateResolutionContent={effectiveCanUpdateResolutionContent}
           canMilestone={effectiveCanMilestone}
-          canCorrectScope={Boolean(onCorrectScope) && allows("canCorrectScope")}
+          canCorrectScope={Boolean(onCorrectScope) && hasCapability("correctScope")}
           canEditMetadata={Boolean(onUpdateMetadata) && (ticket.status === "New" || (ticket.status as string) === "Triage" || ticket.status === "Triaged" || ticket.status === "Assigned")}
           onSelectAction={(action) => {
             resetCombinedState();
@@ -771,6 +771,7 @@ export const TicketActionPanel: React.FC<ITicketActionPanelProps> = ({
           onError={setError}
           placeholder="Nhập ghi chú / bằng chứng đóng yêu cầu..."
           reasonRequired={false}
+          requireConfirmation={false}
           submitLabel="Đóng phiếu yêu cầu"
           title="Đóng phiếu yêu cầu"
         />
@@ -828,6 +829,7 @@ export const TicketActionPanel: React.FC<ITicketActionPanelProps> = ({
           onSubmit={(ticketId, reason, expectedVersion) => onReopen(ticketId, reason, expectedVersion)}
           onSuccess={(msg) => { setSuccessMessage(msg); onClose(); }}
           placeholder="Nhập lý do mở lại phiếu..."
+          requireConfirmation={false}
           submitLabel="Mở lại phiếu"
           ticket={ticket}
           title="Mở lại Ticket"
@@ -841,6 +843,7 @@ export const TicketActionPanel: React.FC<ITicketActionPanelProps> = ({
           onSubmit={(ticketId, reason, expectedVersion) => onCancel(ticketId, reason, expectedVersion)}
           onSuccess={(msg) => { setSuccessMessage(msg); onClose(); }}
           placeholder="Nhập lý do hủy phiếu..."
+          requireConfirmation={false}
           submitLabel="Hủy phiếu"
           ticket={ticket}
           title="Hủy Ticket"

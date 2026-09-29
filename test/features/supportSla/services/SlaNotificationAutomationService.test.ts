@@ -45,6 +45,27 @@ const aggregate = () => new TicketSlaLifecycleService().start({
 });
 
 describe("SlaNotificationAutomationService", () => {
+  it("uses a new notification key after reopening a closed SLA", () => {
+    const lifecycle = new TicketSlaLifecycleService();
+    const notification = new SlaNotificationAutomationService();
+    const first = aggregate();
+    const firstAt = new Date("2026-07-30T01:00:00.000Z");
+    const evaluate = (current: typeof first, asOf: Date) => notification.evaluate({
+      aggregate: current,
+      readModel: lifecycle.toReadModel(current, asOf),
+      rules: [rules[0]],
+      recipients: { targets: { Assignee: ["agent@example.test"], TeamLead: ["lead@example.test"] } },
+      asOf,
+    }).candidates[0].idempotencyKey;
+    const firstKey = evaluate(first, firstAt);
+    const resolved = lifecycle.recordResolved(first, new Date("2026-07-30T02:00:00.000Z"), "Agent");
+    const closed = lifecycle.recordMilestone(resolved, "Closed", new Date("2026-07-30T02:05:00.000Z"), "Agent");
+    const reopenedAt = new Date("2026-07-31T00:00:00.000Z");
+    const reopened = lifecycle.restartTerminal(closed, reopenedAt, "Agent");
+    const nextKey = evaluate(reopened, new Date("2026-07-31T01:00:00.000Z"));
+    expect(firstKey).toBe("99:2.0:10:response:Warn:Email");
+    expect(nextKey).toBe(`${firstKey}:${reopenedAt.toISOString()}`);
+  });
   it("resolves recipients from Ticket assignment targets", () => {
     const lifecycle = new TicketSlaLifecycleService();
     const current = aggregate();

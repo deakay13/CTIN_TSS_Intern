@@ -152,9 +152,14 @@ export default class SlaTicketGatewayAdapter {
         case "Onsite":
         case "Workaround":
         case "Closed":
-        case "Reopen":
         case "Cancel":
           updated = await this.integration.recordMilestone(aggregate, milestone, occurredAt, actor, calendar);
+          break;
+        case "Reopen":
+          updated = aggregate.snapshot.ticketStatus === "Cancelled" || aggregate.snapshot.ticketStatus === "Closed" ||
+            aggregate.snapshot.actuals.cancelledAt || aggregate.snapshot.actuals.closedAt
+            ? await this.integration.restartTerminal(aggregate, occurredAt, actor, calendar)
+            : await this.integration.recordMilestone(aggregate, milestone, occurredAt, actor, calendar);
           break;
         default:
           throw new Error(`Unsupported SLA milestone '${milestone}'.`);

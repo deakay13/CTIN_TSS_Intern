@@ -60,12 +60,16 @@ const resolveAssigneeContext = async (
   };
 };
 
-const resolveSourceCcContext = async (
+const resolveSourceRecipientContext = async (
   replyContext: IIntakeEmailReplyContext,
   queryRepository: IntakeRequestRepository,
   signal?: AbortSignal,
 ): Promise<IIntakeEmailReplyContext> => {
-  if (replyContext.sourceCcRecipients !== undefined || replyContext.intakeId === undefined) {
+  if (
+    (replyContext.sourceToRecipients !== undefined
+      && replyContext.sourceCcRecipients !== undefined)
+    || replyContext.intakeId === undefined
+  ) {
     return replyContext;
   }
   if (signal?.aborted) throw createAbortError();
@@ -73,11 +77,12 @@ const resolveSourceCcContext = async (
   const intake = await queryRepository.getIntakeById(replyContext.intakeId);
   if (signal?.aborted) throw createAbortError();
   if (!intake) {
-    throw new Error("Không thể tải email tiếp nhận gốc để lấy danh sách CC.");
+    throw new Error("Không thể tải email tiếp nhận gốc để lấy danh sách To/Cc.");
   }
   return {
     ...replyContext,
-    sourceCcRecipients: intake.emailCcRecipients,
+    sourceToRecipients: replyContext.sourceToRecipients ?? intake.emailToRecipients,
+    sourceCcRecipients: replyContext.sourceCcRecipients ?? intake.emailCcRecipients,
   };
 };
 
@@ -124,17 +129,18 @@ export const createIntakeEmailReplyRuntime = (
   const service = new IntakeEmailReplyService(
     {
       prepare: async (replyContext, signal) => {
-        const contextWithSourceCc = await resolveSourceCcContext(
+        const contextWithSourceRecipients = await resolveSourceRecipientContext(
           replyContext, queryRepository, signal,
         );
         const resolvedContext = await resolveAssigneeContext(
-          contextWithSourceCc,
+          contextWithSourceRecipients,
           ticketStore,
           signal,
         );
         const choices = await gateway.prepare(resolvedContext, signal);
         return {
           ...choices,
+          sourceToRecipients: resolvedContext.sourceToRecipients,
           sourceCcRecipients: resolvedContext.sourceCcRecipients,
         };
       },

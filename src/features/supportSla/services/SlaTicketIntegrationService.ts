@@ -61,6 +61,15 @@ export default class SlaTicketIntegrationService {
     return this.persist(this.lifecycle.recordMilestone(aggregate, milestone, occurredAt, actor, calendar));
   }
 
+  public async restartTerminal(
+    aggregate: ITicketSlaAggregate,
+    occurredAt: Date,
+    actor: string,
+    calendar?: ISlaProjectionCalendar,
+  ): Promise<ITicketSlaAggregate> {
+    return this.persist(this.lifecycle.restartTerminal(aggregate, occurredAt, actor, calendar));
+  }
+
   public async evaluate(
     aggregate: ITicketSlaAggregate,
     asOf: Date,

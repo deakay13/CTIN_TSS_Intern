@@ -65,6 +65,7 @@ describe("Tickets - Action Forms Suite", () => {
       status: "Resolved",
       summary: "QA Ticket 22",
       requesterEmail: "qa.user22@ctin.vn",
+      closureFormResponseId: 70,
       version: '"8"',
     };
 
@@ -84,11 +85,9 @@ describe("Tickets - Action Forms Suite", () => {
       await act(async () => {
         renderer.root.findAllByType("button").find((button) => button.props.iconName === "Lock")?.props.onClick();
       });
-      await act(async () => {
-        await renderer.root.findByProps({ "data-component": "confirm-dialog" }).props.onConfirm();
-      });
 
       expect(onCloseTicket).toHaveBeenCalledWith(22, "Đã xác nhận nghiệm thu", '"8"');
+      expect(renderer.root.findAllByProps({ "data-component": "confirm-dialog" })).toHaveLength(0);
       renderer.unmount();
     });
   });
@@ -410,6 +409,69 @@ describe("Tickets - Action Forms Suite", () => {
       severityCode: "SVRT-03",
       version: '"9"',
     };
+
+    it.each([
+      ["Mở lại phiếu", 375, true],
+      ["Hủy phiếu", 900, true],
+      ["Đóng phiếu yêu cầu", 1280, false],
+    ])("submits %s immediately with visible loading feedback at %ipx", async (submitLabel, viewportWidth, reasonRequired) => {
+      const originalWidth = window.innerWidth;
+      Object.defineProperty(window, "innerWidth", { configurable: true, value: viewportWidth });
+      let finishSubmit: () => void = () => undefined;
+      const onSubmit = jest.fn(() => new Promise<void>((resolve) => { finishSubmit = resolve; }));
+      const onSuccess = jest.fn();
+      const renderer = create(React.createElement(TicketReasonActionForm, {
+        ticket: actionTicket,
+        title: submitLabel,
+        submitLabel,
+        placeholder: "Lý do",
+        reasonRequired,
+        requireConfirmation: false,
+        onBack: jest.fn(),
+        onSubmit,
+        onSuccess,
+        onError: jest.fn(),
+      }));
+      act(() => renderer.root.findByType("input").props.onChange({ target: { value: "Đã kiểm tra" } }));
+      const submitButton = renderer.root.findAllByType("button").find((button) => button.props.iconName === "Completed");
+      act(() => {
+        submitButton?.props.onClick();
+        submitButton?.props.onClick();
+      });
+      expect(onSubmit).toHaveBeenCalledTimes(1);
+      expect(renderer.root.findAllByType("button").find((button) => button.props.iconName === "Completed")?.props)
+        .toEqual(expect.objectContaining({ loading: true, disabled: true, label: "Đang xử lý..." }));
+      expect(renderer.root.findAllByProps({ "data-component": "confirm-dialog" })).toHaveLength(0);
+      expect(onSuccess).not.toHaveBeenCalled();
+      await act(async () => { finishSubmit(); await Promise.resolve(); });
+      expect(onSuccess).toHaveBeenCalledTimes(1);
+      act(() => renderer.unmount());
+      Object.defineProperty(window, "innerWidth", { configurable: true, value: originalWidth });
+    });
+
+    it("restores the submit button after a failed direct action", async () => {
+      const onError = jest.fn();
+      const renderer = create(React.createElement(TicketReasonActionForm, {
+        ticket: actionTicket,
+        title: "Mở lại Ticket",
+        submitLabel: "Mở lại phiếu",
+        placeholder: "Lý do",
+        requireConfirmation: false,
+        onBack: jest.fn(),
+        onSubmit: jest.fn().mockRejectedValue(new Error("Lưu thất bại")),
+        onSuccess: jest.fn(),
+        onError,
+      }));
+      act(() => renderer.root.findByType("input").props.onChange({ target: { value: "Nhập nhầm" } }));
+      await act(async () => {
+        renderer.root.findAllByType("button").find((button) => button.props.iconName === "Completed")?.props.onClick();
+        await Promise.resolve();
+      });
+      expect(onError).toHaveBeenCalledTimes(1);
+      expect(renderer.root.findAllByType("button").find((button) => button.props.iconName === "Completed")?.props)
+        .toEqual(expect.objectContaining({ loading: false, disabled: false, label: "Mở lại phiếu" }));
+      act(() => renderer.unmount());
+    });
 
     it.each(["Close", "Approve", "Escalate"] as const)(
       "resolves, stores and forwards the %s response",
