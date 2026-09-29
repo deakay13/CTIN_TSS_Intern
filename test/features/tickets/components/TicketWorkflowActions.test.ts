@@ -479,7 +479,7 @@ describe("TicketWorkflowActions", () => {
     }));
     expect(getMenuItem(outOfScope, "correctScope")).toBeDefined();
 
-    for (const status of ["Closed", "Cancelled"] as const) {
+    for (const status of ["Resolved", "Closed", "Cancelled"] as const) {
       const terminal = create(React.createElement(TicketWorkflowActions, {
         ticket: { ...ticket, status, scopeStatus: "OutOfScope", scopeResolutionState: "OutOfScope" },
         availableStatuses: [],

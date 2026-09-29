@@ -53,7 +53,7 @@ export class SharePointTicketWorkflowCapabilities implements ITicketWorkflowCapa
       if (!grants) return DENIED_CAPABILITIES;
       const assignment = grants[ticket.primaryAssigneeId
         ? TICKET_PERMISSION_ACTION_CODES.reassign : TICKET_PERMISSION_ACTION_CODES.assign];
-      const isTerminal = ticket.status === "Closed" || ticket.status === "Cancelled";
+      const isTerminal = ticket.status === "Resolved" || ticket.status === "Closed" || ticket.status === "Cancelled";
       const hasCompleteAssignment = Boolean(ticket.assignedTeamId && ticket.primaryAssigneeId);
       return {
         canTriage: grants[TICKET_PERMISSION_ACTION_CODES.triage] && (ticket.status === "New" || ticket.status === "Triage"),
@@ -75,9 +75,9 @@ export class SharePointTicketWorkflowCapabilities implements ITicketWorkflowCapa
         canApprove: grants[TICKET_PERMISSION_ACTION_CODES.approve] && ticket.status === "PendingApproval",
         canReject: grants[TICKET_PERMISSION_ACTION_CODES.rejectResolution] && ticket.status === "PendingApproval",
         canClose: grants[TICKET_PERMISSION_ACTION_CODES.close] && ticket.status === "Resolved",
-        canReopen: grants[TICKET_PERMISSION_ACTION_CODES.reopen] && isTerminal,
-        canCancel: grants[TICKET_PERMISSION_ACTION_CODES.cancel] && !isTerminal && ticket.status !== "Resolved" && ticket.status !== "PendingApproval",
-        canEscalate: grants[TICKET_PERMISSION_ACTION_CODES.escalate] && !isTerminal && ticket.status !== "Resolved",
+        canReopen: grants[TICKET_PERMISSION_ACTION_CODES.reopen] && (ticket.status === "Closed" || ticket.status === "Cancelled"),
+        canCancel: grants[TICKET_PERMISSION_ACTION_CODES.cancel] && !isTerminal && ticket.status !== "PendingApproval",
+        canEscalate: grants[TICKET_PERMISSION_ACTION_CODES.escalate] && !isTerminal,
       };
     });
   }

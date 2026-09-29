@@ -322,6 +322,7 @@ export const TicketWorkflowActions: React.FC<ITicketWorkflowActionsProps> = ({
     onCorrectScope &&
     can("canCorrectScope") &&
     ticket.status !== "New" &&
+    ticket.status !== "Resolved" &&
     ticket.status !== "Closed" &&
     ticket.status !== "Cancelled" &&
     isOutOfScopeTicket,

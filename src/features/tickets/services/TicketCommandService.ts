@@ -422,7 +422,7 @@ export class TicketCommandService implements ITicketCommandService {
   public async correctScope(command: ICorrectTicketScopeCommand): Promise<ITicketCommandResult<ITicketReadModel>> {
     const current = await this.store.getById(command.ticketId);
     if (!current) return this.failure("NotFound", `Ticket #${command.ticketId} was not found.`);
-    if (current.status === "Closed" || current.status === "Cancelled") {
+    if (current.status === "Resolved" || current.status === "Closed" || current.status === "Cancelled") {
       return this.failure("TransitionConflict", "Cần mở lại Ticket trước khi hiệu chỉnh phạm vi.");
     }
     const currentState = current.scopeResolutionState || normalizeTicketScopeResolutionState(current.scopeStatus);

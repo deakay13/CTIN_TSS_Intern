@@ -1247,7 +1247,7 @@ describe("TicketCommandService", () => {
     expect(store.activities.filter((item) => item.persistenceState === "Pending")).toHaveLength(0);
   });
 
-  it.each(["Closed", "Cancelled"] as const)("rejects scope correction on %s Tickets", async (status) => {
+  it.each(["Resolved", "Closed", "Cancelled"] as const)("rejects scope correction on %s Tickets", async (status) => {
     const { service, store } = createService();
     const created = await service.create({
       actor, occurredAt: new Date(), correlationId: `corr-correct-${status}-create`,

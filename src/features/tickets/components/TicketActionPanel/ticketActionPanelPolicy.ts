@@ -15,7 +15,7 @@ export const hasTicketActionCapability = (
   capabilities: Readonly<Record<string, boolean>> | undefined,
 ): boolean => {
   if (action === "status") return (ticket?.status as string) === "InProgress" && capabilities?.canWait === true;
-  if (action === "correctScope" && (ticket?.status === "Closed" || ticket?.status === "Cancelled")) return false;
+  if (action === "correctScope" && (ticket?.status === "Resolved" || ticket?.status === "Closed" || ticket?.status === "Cancelled")) return false;
   if (action === "editMetadata") {
     const status = ticket?.status as string | undefined;
     return (

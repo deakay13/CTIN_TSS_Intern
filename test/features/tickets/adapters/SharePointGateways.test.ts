@@ -932,7 +932,7 @@ describe("SharePoint Gateways Unit Test Suite", () => {
       );
     });
 
-    it.each(["Closed", "Cancelled"] as const)("hides scope correction for %s Tickets", async (status) => {
+    it.each(["Resolved", "Closed", "Cancelled"] as const)("hides scope correction for %s Tickets", async (status) => {
       const mockAccess: ITicketAccessGateway = {
         canPerform: jest.fn().mockResolvedValue(true),
         canPerformMany: jest.fn().mockResolvedValue([{ "ticket.status.update": true }]),
