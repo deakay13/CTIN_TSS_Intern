@@ -1,5 +1,6 @@
 import type { WebPartContext } from "@microsoft/sp-webpart-base";
 
+import { ENV_TSS_CUSTOMER_COMM_MAILBOX } from "@config/EnvConfig";
 import { PowerAutomateEmailService } from "@core/services/PowerAutomateEmailService";
 import type { IIntakeEmailReplyRuntime } from "@features/intakeRequest";
 import {
@@ -153,11 +154,17 @@ export const createIntakeEmailReplyRuntime = (
         },
         subject: payload.subject,
         cc: payload.ccRecipients.map((email) => ({ email, name: email })),
+        sender: {
+          email: ENV_TSS_CUSTOMER_COMM_MAILBOX,
+          name: "CTIN TSS",
+        },
+        idempotencyKey: payload.idempotencyKey,
         emailContent: payload.body,
       }),
     },
     commandRepository,
     logRepository,
+    ENV_TSS_CUSTOMER_COMM_MAILBOX,
   );
 
   return { status: "ready", service, retry };

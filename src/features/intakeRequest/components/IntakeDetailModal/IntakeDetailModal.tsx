@@ -85,7 +85,6 @@ export const IntakeDetailModal: React.FC<IIntakeDetailModalProps> = ({
   if (!item) return null;
 
   const detailContent = formatSupportText(item.content || item.bodyOriginal);
-
   const canProcessIntake = isActionableIntake(item);
   const hasCreateTicketBtn = access.can('intake.convert') && !!onCreateTicket && canProcessIntake;
   const hasRejectBtn = access.can('intake.reject') && !!onOpenReject && canProcessIntake;
@@ -315,7 +314,11 @@ export const IntakeDetailModal: React.FC<IIntakeDetailModalProps> = ({
           <h4 className={styles.sectionTitle}>Thông tin người gửi</h4>
           <div className={styles.infoRow}>
             <Icon iconName="Mail" className={styles.icon} />
-            <span><strong>To:</strong> {formatSupportContact(item.senderName, item.senderEmail)}</span>
+            <span><strong>Người gửi:</strong> {formatSupportContact(item.senderName, item.senderEmail)}</span>
+          </div>
+          <div className={styles.infoRow}>
+            <Icon iconName="MailForward" className={styles.icon} />
+            <span><strong>To:</strong> {renderRecipientValue(item.emailToRecipients)}</span>
           </div>
           <div className={styles.infoRow}>
             <Icon iconName="People" className={styles.icon} />

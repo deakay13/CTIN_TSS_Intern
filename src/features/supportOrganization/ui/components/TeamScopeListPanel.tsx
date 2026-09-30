@@ -298,7 +298,7 @@ export const TeamScopeListPanel: React.FC<ITeamScopeListPanelProps> = ({
             style={{
               fontSize: '11px',
               padding: '2px 8px',
-              borderRadius: '6px',
+              borderRadius: '8px',
               fontWeight: 700,
               backgroundColor: styleInfo.bg,
               color: styleInfo.color,
@@ -324,7 +324,7 @@ export const TeamScopeListPanel: React.FC<ITeamScopeListPanelProps> = ({
           style={{
             fontSize: '11px',
             padding: '2px 8px',
-            borderRadius: '10px',
+            borderRadius: '8px',
             fontWeight: 600,
             display: 'inline-flex',
             alignItems: 'center',

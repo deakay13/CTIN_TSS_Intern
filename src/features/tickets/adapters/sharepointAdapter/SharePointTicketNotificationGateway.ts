@@ -7,7 +7,11 @@ import {
   ENV_TSS_TARGET_SITE_URL,
 } from "@config/EnvConfig";
 import ListRepository from "@core/repositories/ListRepository";
-import { formatTicketSeverityDisplay, formatTicketTypeDisplay } from "@features/supportCore";
+import {
+  formatSupportText,
+  formatTicketSeverityDisplay,
+  formatTicketTypeDisplay,
+} from "@features/supportCore";
 
 import type {
   ITicketEmailTemplateRenderer,
@@ -110,7 +114,7 @@ export class SharePointTicketNotificationGateway extends ListRepository implemen
           AssigneeName: ticket.primaryAssigneeName,
           AssigneeEmail: ticket.primaryAssigneeId,
           AssigneePhone: assigneePhone,
-          IssueDescription: ticket.description,
+          IssueDescription: formatSupportText(ticket.description),
           RootCause: ticket.rootCause,
           Workaround: ticket.workaround,
           Resolution: ticket.resolution,

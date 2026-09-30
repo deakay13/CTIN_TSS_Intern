@@ -1,5 +1,3 @@
-import { INTAKE_SYSTEM_CC_EMAIL } from "../../constants";
-
 export const isValidIntakeEmailAddress = (address: string): boolean =>
   /^[^\s@,;<>]+@[^\s@,;<>]+\.[^\s@,;<>]+$/.test(address);
 
@@ -14,6 +12,7 @@ export const resolveIntakeEmailReplyRecipients = (
   sourceTo: readonly string[] = [],
   sourceCc: readonly string[] = [],
   additionalCc: readonly string[] = [],
+  systemCc: readonly string[] = [],
 ): { readonly to: readonly string[]; readonly cc: readonly string[] } => {
   const toRecipients = Array.from(new Set(splitIntakeEmailRecipients(to)));
   const seen = new Set(toRecipients);
@@ -21,7 +20,7 @@ export const resolveIntakeEmailReplyRecipients = (
   for (const value of [
     ...sourceTo,
     ...sourceCc,
-    INTAKE_SYSTEM_CC_EMAIL,
+    ...systemCc,
     ...additionalCc,
   ]) {
     for (const email of splitIntakeEmailRecipients(value)) {

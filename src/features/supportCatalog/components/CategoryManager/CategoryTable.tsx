@@ -50,7 +50,7 @@ const RegionBadge: React.FC<{ region?: string | null }> = ({ region }) => {
         alignItems: "center",
         gap: "5px",
         padding: "3px 9px",
-        borderRadius: "999px",
+        borderRadius: "8px",
         border: `1px solid ${style.borderColor}`,
         backgroundColor: style.backgroundColor,
         color: style.color,
@@ -138,7 +138,7 @@ export const CategoryTable: React.FC<ICategoryTableProps> = ({
       id: "isActive", title: "Trạng thái", width: "140px", sortAccessor: (item) => (item.isActive ? "Active" : "Inactive"),
       render: (item) => (
         <div style={{ textAlign: "center" }}>
-          <span style={{ display: "inline-block", padding: "4px 10px", borderRadius: "12px", fontSize: "12px", fontWeight: 600, color: item.isActive ? "#107c41" : "#a80000", backgroundColor: item.isActive ? "#dff6dd" : "#fde7e9", whiteSpace: "nowrap" }}>
+          <span style={{ display: "inline-block", padding: "4px 10px", borderRadius: "8px", fontSize: "12px", fontWeight: 600, color: item.isActive ? "#107c41" : "#a80000", backgroundColor: item.isActive ? "#dff6dd" : "#fde7e9", whiteSpace: "nowrap" }}>
             {item.isActive ? "Hoạt động" : "Không hoạt động"}
           </span>
         </div>
@@ -169,7 +169,7 @@ export const CategoryTable: React.FC<ICategoryTableProps> = ({
           display: "inline-flex",
           alignItems: "center",
           padding: "3px 8px",
-          borderRadius: "999px",
+          borderRadius: "8px",
           fontSize: "12px",
           fontWeight: 600,
           color: item.isActive ? "#107c41" : "#a80000",

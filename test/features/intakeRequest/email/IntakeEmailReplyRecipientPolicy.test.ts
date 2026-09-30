@@ -8,6 +8,8 @@ describe("IntakeEmailReplyRecipientPolicy", () => {
       "customer@example.com",
       ["support@example.com"],
       ["copied@example.com"],
+      [],
+      ["flow.erp@ctin.vn"],
     )).toEqual({
       to: ["customer@example.com"],
       cc: ["support@example.com", "copied@example.com", "flow.erp@ctin.vn"],
@@ -19,6 +21,8 @@ describe("IntakeEmailReplyRecipientPolicy", () => {
       "CUSTOMER@example.com; second@example.com",
       ["customer@example.com", "SUPPORT@example.com"],
       ["support@example.com", "SECOND@example.com"],
+      [],
+      ["flow.erp@ctin.vn"],
     )).toEqual({
       to: ["customer@example.com", "second@example.com"],
       cc: ["support@example.com", "flow.erp@ctin.vn"],
@@ -31,6 +35,7 @@ describe("IntakeEmailReplyRecipientPolicy", () => {
       [],
       ["support@example.com"],
       ["COPIED@example.com", "support@example.com"],
+      ["flow.erp@ctin.vn"],
     )).toEqual({
       to: ["customer@example.com"],
       cc: ["support@example.com", "flow.erp@ctin.vn", "copied@example.com"],
@@ -42,6 +47,8 @@ describe("IntakeEmailReplyRecipientPolicy", () => {
       "customer@example.com",
       ["FIRST@example.com; second@example.com"],
       ["second@example.com, third@example.com"],
+      [],
+      ["flow.erp@ctin.vn"],
     ).cc).toEqual([
       "first@example.com",
       "second@example.com",

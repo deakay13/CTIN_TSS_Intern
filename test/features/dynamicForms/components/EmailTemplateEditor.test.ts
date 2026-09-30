@@ -535,4 +535,86 @@ describe("EmailTemplateEditor", () => {
     expect(Number.isNaN(onChange.mock.calls[0][0].priority)).toBe(true);
     renderer.unmount();
   });
+
+  it("displays validation summary banner when multiple blocking findings occur", () => {
+    const renderer = create(React.createElement(EmailTemplateEditor, {
+      templates: [TEMPLATE],
+      selected: { ...TEMPLATE, subject: "", body: "" },
+      findings: [
+        { code: "ERR_1", severity: "blocking", message: "Tiêu đề không được để trống.", fieldCode: "Subject" },
+        { code: "ERR_2", severity: "blocking", message: "Nội dung không được để trống.", fieldCode: "Body" },
+      ],
+      onTemplates: jest.fn(),
+      onSelect: jest.fn(),
+      onStartDraft: jest.fn(),
+      onArchive: jest.fn(),
+      onChange: jest.fn(),
+      onSave: jest.fn(),
+      onPreview: jest.fn(),
+      onPublish: jest.fn(),
+    }));
+
+    const output = JSON.stringify(renderer.toJSON());
+    expect(output).toContain("Vui lòng kiểm tra và sửa 2 lỗi sau:");
+    expect(output).toContain("Tiêu đề không được để trống.");
+    expect(output).toContain("Nội dung không được để trống.");
+    renderer.unmount();
+  });
+
+  it("inserts variable from quick chip bar into body", () => {
+    const onChange = jest.fn();
+    const renderer = create(React.createElement(EmailTemplateEditor, {
+      templates: [TEMPLATE],
+      selected: { ...TEMPLATE, body: "Xin chào " },
+      onTemplates: jest.fn(),
+      onSelect: jest.fn(),
+      onStartDraft: jest.fn(),
+      onArchive: jest.fn(),
+      onChange,
+      onSave: jest.fn(),
+      onPreview: jest.fn(),
+      onPublish: jest.fn(),
+    }));
+
+    const bodyField = renderer.root.findAllByType(TextField)
+      .find((field) => field.props.label === "Nội dung email");
+    act(() => {
+      bodyField?.props.onFocus({
+        currentTarget: { value: "Xin chào ", selectionStart: 9, selectionEnd: 9 },
+      });
+    });
+
+    const quickChip = renderer.root.findByProps({
+      title: "Chèn biến {{RequesterName}} vào Nội dung email",
+    });
+    act(() => quickChip.props.onClick());
+
+    expect(onChange).toHaveBeenCalledWith({ body: "Xin chào {{RequesterName}}" });
+    renderer.unmount();
+  });
+
+  it("renders preview validation success indicator when preview is free of findings", () => {
+    const renderer = create(React.createElement(EmailTemplateEditor, {
+      templates: [TEMPLATE],
+      selected: TEMPLATE,
+      preview: {
+        subject: "Tiêu đề đã render",
+        body: "Nội dung đã render",
+        findings: [],
+      },
+      onTemplates: jest.fn(),
+      onSelect: jest.fn(),
+      onStartDraft: jest.fn(),
+      onArchive: jest.fn(),
+      onChange: jest.fn(),
+      onSave: jest.fn(),
+      onPreview: jest.fn(),
+      onPublish: jest.fn(),
+    }));
+
+    const output = JSON.stringify(renderer.toJSON());
+    expect(output).toContain("Nội dung email hợp lệ, tất cả biến đã khớp dữ liệu thực tế.");
+    renderer.unmount();
+  });
 });
+

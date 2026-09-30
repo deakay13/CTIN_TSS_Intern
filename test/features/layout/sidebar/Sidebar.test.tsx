@@ -27,6 +27,7 @@ describe("Sidebar", () => {
     const importPosition = renderedMenu.indexOf("Nhập dữ liệu");
     const utilitiesHeading = renderedMenu.indexOf("THIẾT LẬP & TIỆN ÍCH");
     const formPosition = renderedMenu.indexOf("Biểu mẫu");
+    const intakeSettingsPosition = renderedMenu.indexOf("Thiết lập tiếp nhận");
     const administrationPosition = renderedMenu.indexOf("Quản trị hệ thống");
 
     expect(renderedMenu).not.toContain("NGHIỆP VỤ");
@@ -36,7 +37,8 @@ describe("Sidebar", () => {
     expect(importPosition).toBeGreaterThan(slaPosition);
     expect(utilitiesHeading).toBeGreaterThan(importPosition);
     expect(formPosition).toBeGreaterThan(utilitiesHeading);
-    expect(administrationPosition).toBeGreaterThan(formPosition);
+    expect(intakeSettingsPosition).toBeGreaterThan(formPosition);
+    expect(administrationPosition).toBeGreaterThan(intakeSettingsPosition);
   });
 
   it("hides section headings when the sidebar is collapsed", () => {
@@ -86,14 +88,19 @@ describe("Sidebar", () => {
     expect(projectPosition).toBeGreaterThan(devicePosition);
   });
 
-  it("shows the ticket channel destination inside Support Catalog when not hidden", () => {
+  it("shows the intake settings destinations in their own utility group", () => {
     const renderer = create(
       <MemoryRouter initialEntries={["/support-categories"]}>
         <Sidebar />
       </MemoryRouter>,
     );
 
-    expect(JSON.stringify(renderer.toJSON())).toContain("Kênh tiếp nhận");
+    const renderedMenu = JSON.stringify(renderer.toJSON());
+    const intakeSettingsPosition = renderedMenu.indexOf("Thiết lập tiếp nhận");
+
+    expect(intakeSettingsPosition).toBeGreaterThanOrEqual(0);
+    expect(renderedMenu.indexOf("Kênh tiếp nhận")).toBeGreaterThan(intakeSettingsPosition);
+    expect(renderedMenu.indexOf("Quy tắc loại trừ email")).toBeGreaterThan(intakeSettingsPosition);
   });
 
   it("hides the ticket channel destination before or without a view grant", () => {
@@ -155,7 +162,7 @@ describe("Sidebar", () => {
     expect(groupedButton?.props.className).toContain("active");
   });
 
-  it("shows the email exclusion rules destination in system administration", () => {
+  it("shows the email exclusion rules destination in intake settings", () => {
     const renderer = create(
       <MemoryRouter initialEntries={["/adm?tab=intake-email-exclusions"]}>
         <Sidebar />

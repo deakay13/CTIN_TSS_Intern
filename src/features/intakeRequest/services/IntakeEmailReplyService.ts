@@ -26,19 +26,30 @@ const isValidRecipientList = (value: string): boolean => {
 const errorMessage = (error: unknown): string =>
   error instanceof Error ? error.message : String(error);
 
+const sha256Hex = async (value: string): Promise<string> => {
+  const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(value));
+  return Array.from(new Uint8Array(digest))
+    .map((part) => part.toString(16).padStart(2, "0"))
+    .join("");
+};
+
 export default class IntakeEmailReplyService implements IIntakeEmailReplyService {
   public constructor(
     private readonly templates: IIntakeEmailTemplateGateway,
     private readonly sender: IIntakeEmailSender,
     private readonly commands: IIntakeCommandRepository,
     private readonly logs: IIntakeLogRepository,
+    private readonly systemCcEmail: string,
   ) {}
 
   public prepare(
     context: IIntakeEmailReplyContext,
     signal?: AbortSignal,
   ): Promise<IIntakeEmailTemplateChoiceSet> {
-    return this.templates.prepare(context, signal);
+    return this.templates.prepare(context, signal).then((result) => ({
+      ...result,
+      systemCcRecipient: this.systemCcEmail,
+    }));
   }
 
   public async send(
@@ -46,15 +57,24 @@ export default class IntakeEmailReplyService implements IIntakeEmailReplyService
   ): Promise<IntakeEmailReplySendResult> {
     const recipients = resolveIntakeEmailReplyRecipients(
       input.recipientEmail,
-      input.context.sourceToRecipients,
-      input.context.sourceCcRecipients,
-      input.additionalCcRecipients,
+      [],
+      [],
+      [...(input.additionalCcRecipients ?? []), this.systemCcEmail],
     );
     this.validate(input);
     if (!recipients.cc.every(isValidIntakeEmailAddress)) {
       throw new Error("Danh sách CC không hợp lệ. Vui lòng kiểm tra lại.");
     }
     const normalizedInput = { ...input, recipientEmail: recipients.to.join(";") };
+    const entityId = input.context.intakeId
+      ?? input.context.ticketId
+      ?? input.context.referenceCode;
+    const idempotencyKey = `IntakeReply:v1:${entityId}:${await sha256Hex(JSON.stringify({
+      to: recipients.to,
+      cc: recipients.cc,
+      subject: input.subject.trim(),
+      body: input.body,
+    }))}`;
 
     try {
       const sent = await this.sender.send({
@@ -63,11 +83,14 @@ export default class IntakeEmailReplyService implements IIntakeEmailReplyService
         ccRecipients: recipients.cc,
         subject: input.subject.trim(),
         body: input.body,
+        idempotencyKey,
       });
       if (!sent) throw new Error("Dịch vụ gửi email không xác nhận thành công.");
     } catch (error) {
       const detail = errorMessage(error);
-      await this.safeLog(this.logPayload(normalizedInput, recipients.cc, "Failed", detail));
+      await this.safeLog(this.logPayload(
+        normalizedInput, recipients.cc, idempotencyKey, "Failed", detail,
+      ));
       throw new Error(`Không thể gửi email phản hồi. ${detail}`);
     }
 
@@ -80,7 +103,9 @@ export default class IntakeEmailReplyService implements IIntakeEmailReplyService
       }
     }
 
-    await this.safeLog(this.logPayload(normalizedInput, recipients.cc, "Success", trackingError));
+    await this.safeLog(this.logPayload(
+      normalizedInput, recipients.cc, idempotencyKey, "Success", trackingError,
+    ));
 
     if (trackingError) {
       return {
@@ -108,6 +133,7 @@ export default class IntakeEmailReplyService implements IIntakeEmailReplyService
   private logPayload(
     input: IIntakeEmailReplySendInput,
     ccRecipients: readonly string[],
+    idempotencyKey: string,
     status: "Success" | "Failed",
     lastError?: string,
   ): Partial<INotificationLog> {
@@ -127,7 +153,7 @@ export default class IntakeEmailReplyService implements IIntakeEmailReplyService
         subject: input.subject.trim(),
         templateKey: input.selectedTemplateKey,
       }),
-      idempotencyKey: `Intake-EmailReply-${entityId}-${Date.now()}`,
+      idempotencyKey,
       entityKey: `IntakeReply-${entityId}`,
       lastError,
     };

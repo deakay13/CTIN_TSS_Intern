@@ -51,6 +51,7 @@ const choices: IIntakeEmailTemplateChoiceSet = {
     },
   ],
   recommendedKey: "customer-template",
+  systemCcRecipient: "flow.erp@ctin.vn",
 };
 
 const createRuntime = (
@@ -83,13 +84,38 @@ describe("useIntakeEmailReplyVM", () => {
     expect(hook.getResult().body).toBe("Kính gửi Nguyễn Văn A");
     expect(hook.getResult().recipientEmail).toBe("first@example.com");
     expect(hook.getResult().requiredCcRecipients).toBe(
-      "original-to@example.com; support@example.com; flow.erp@ctin.vn",
+      "flow.erp@ctin.vn",
     );
-    expect(hook.getResult().additionalCcRecipients).toBe("");
+    expect(hook.getResult().additionalCcRecipients).toBe(
+      "original-to@example.com; support@example.com",
+    );
     expect(hook.getResult().ccRecipients).toBe(
       "original-to@example.com; support@example.com; flow.erp@ctin.vn",
     );
     expect(hook.getResult().ccWarning).toBeUndefined();
+    hook.unmount();
+  });
+
+  it("keeps the customer sender visible when it was included in the original Cc", async () => {
+    const service = createService();
+    const hook = await renderHook(
+      () => useIntakeEmailReplyVM({
+        isOpen: true,
+        context: {
+          ...firstContext,
+          sourceCcRecipients: ["first@example.com", "support@example.com"],
+        },
+        runtime: createRuntime(service),
+      }),
+      {},
+    );
+
+    expect(hook.getResult().additionalCcRecipients).toBe(
+      "original-to@example.com; first@example.com; support@example.com",
+    );
+    expect(hook.getResult().ccRecipients).toBe(
+      "original-to@example.com; support@example.com; flow.erp@ctin.vn",
+    );
     hook.unmount();
   });
 
@@ -125,11 +151,15 @@ describe("useIntakeEmailReplyVM", () => {
       {},
     );
 
-    act(() => hook.getResult().setAdditionalCcRecipients("copied@example.com"));
+    act(() => hook.getResult().setAdditionalCcRecipients(
+      "original-to@example.com; support@example.com; copied@example.com",
+    ));
 
-    expect(hook.getResult().additionalCcRecipients).toBe("copied@example.com");
+    expect(hook.getResult().additionalCcRecipients).toBe(
+      "original-to@example.com; support@example.com; copied@example.com",
+    );
     expect(hook.getResult().ccRecipients).toBe(
-      "original-to@example.com; support@example.com; flow.erp@ctin.vn; copied@example.com",
+      "original-to@example.com; support@example.com; copied@example.com; flow.erp@ctin.vn",
     );
 
     await act(async () => {
@@ -141,7 +171,38 @@ describe("useIntakeEmailReplyVM", () => {
         sourceToRecipients: ["original-to@example.com"],
         sourceCcRecipients: ["support@example.com"],
       }),
-      additionalCcRecipients: ["copied@example.com"],
+      additionalCcRecipients: [
+        "original-to@example.com",
+        "support@example.com",
+        "copied@example.com",
+      ],
+    }));
+    hook.unmount();
+  });
+
+  it("removes an original recipient from the outgoing CC when the user deletes it", async () => {
+    const service = createService();
+    const hook = await renderHook(
+      () => useIntakeEmailReplyVM({
+        isOpen: true,
+        context: firstContext,
+        runtime: createRuntime(service),
+      }),
+      {},
+    );
+
+    act(() => hook.getResult().setAdditionalCcRecipients("support@example.com"));
+
+    expect(hook.getResult().ccRecipients).toBe(
+      "support@example.com; flow.erp@ctin.vn",
+    );
+
+    await act(async () => {
+      await hook.getResult().send();
+    });
+
+    expect(service.send).toHaveBeenCalledWith(expect.objectContaining({
+      additionalCcRecipients: ["support@example.com"],
     }));
     hook.unmount();
   });

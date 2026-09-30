@@ -167,6 +167,32 @@ describe("SharePointTicketNotificationGateway", () => {
     }));
   });
 
+  it("decodes SharePoint entities in the ticket description before rendering the assignment email", async () => {
+    const renderer = { render: jest.fn().mockResolvedValue({ subject: "Assigned", body: "Body" }) };
+    const sender = { sendEmail: jest.fn().mockResolvedValue(true) };
+    const gateway = arrange(renderer, sender);
+    gateway.tickets.getById.mockResolvedValue({
+      ...ticket,
+      description: [
+        "Người yêu cầu&#58; tester03",
+        "Đơn vị&amp;#58; Phòng CNTT",
+        "Thời điểm phát sinh&#58; 21/09/2026 13&#58;53",
+      ].join("\n"),
+    });
+
+    await gateway.notify({ ticketId: 3007, type: "Assigned", actorId: "lead@ctin.vn" });
+
+    expect(renderer.render).toHaveBeenCalledWith(expect.objectContaining({
+      variables: expect.objectContaining({
+        IssueDescription: [
+          "Người yêu cầu: tester03",
+          "Đơn vị: Phòng CNTT",
+          "Thời điểm phát sinh: 21/09/2026 13:53",
+        ].join("\n"),
+      }),
+    }));
+  });
+
   it("does not render or resend an idempotency key already marked Sent", async () => {
     const renderer = { render: jest.fn() };
     const sender = { sendEmail: jest.fn() };

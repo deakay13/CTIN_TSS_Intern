@@ -293,7 +293,7 @@ export const TssEmployeeListPanel: React.FC<ITssEmployeeListPanelProps> = ({
                 alignItems: 'center',
                 gap: '5px',
                 padding: '3px 10px',
-                borderRadius: '12px',
+                borderRadius: '8px',
                 fontSize: '12px',
                 fontWeight: 600,
                 backgroundColor: isActive ? '#f0fdf4' : '#fff1f2',

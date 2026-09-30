@@ -39,7 +39,6 @@ const sidebarItems: readonly SidebarItem[] = [
       { id: "supportCategories", title: "Khách hàng", icon: "People", path: "/support-categories" },
       { id: "assets", title: "Thiết bị", icon: "Devices3", path: "/assets" },
       { id: "supportProjects", title: "Dự án", icon: "ProjectCollection", path: "/support-projects" },
-      { id: "ticketChannels", title: "Kênh tiếp nhận", icon: "ContactInfo", path: "/ticket-channels" },
     ],
   },
   {
@@ -72,6 +71,18 @@ const sidebarItems: readonly SidebarItem[] = [
     ],
   },
   {
+    id: "intakeSettings",
+    title: "Thiết lập tiếp nhận",
+    section: "THIẾT LẬP & TIỆN ÍCH",
+    icon: "Settings",
+    iconFilled: "Settings",
+    path: "/ticket-channels",
+    children: [
+      { id: "ticketChannels", title: "Kênh tiếp nhận", icon: "ContactInfo", path: "/ticket-channels" },
+      { id: "admIntakeEmailExclusions", title: "Quy tắc loại trừ email", icon: "Blocked2", path: "/adm?tab=intake-email-exclusions" },
+    ],
+  },
+  {
     id: "admHub",
     title: "Quản trị hệ thống",
     section: "THIẾT LẬP & TIỆN ÍCH",
@@ -85,7 +96,6 @@ const sidebarItems: readonly SidebarItem[] = [
       { id: "admRbac", title: "Ma trận phân quyền", icon: "Permissions", path: "/adm?tab=rbac" },
       { id: "admDataScope", title: "Phạm vi dữ liệu", icon: "Filter", path: "/adm?tab=datascope" },
       { id: "admRouting", title: "Mô phỏng định tuyến", icon: "BranchMerge", path: "/adm?tab=routing" },
-      { id: "admIntakeEmailExclusions", title: "Quy tắc loại trừ email", icon: "Blocked2", path: "/adm?tab=intake-email-exclusions" },
     ],
   },
 ];

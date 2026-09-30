@@ -21,12 +21,14 @@ import type { IEmailTemplatePreview } from "../../services/TemplatePreviewServic
 import { PageLayout } from "@core/ui/page/PageLayout";
 import { ActionButton } from "@core/ui/buttons";
 import { useIsMobile } from "@core/hooks";
+import { VariableChipBar } from "@core/ui/VariableChipBar/VariableChipBar";
 import { TemplatePreview } from "../TemplatePreview/TemplatePreview";
 import styles from "../../styles/EmailTemplateEditor.module.scss";
 import { getTemplateStatusLabel } from "../frmUiLabels";
 import { EmailTemplateStartDraft } from "./EmailTemplateStartDraft";
 import {
   EmailVariablePicker,
+  QUICK_EMAIL_VARIABLES,
   type EmailVariableInsertionTarget,
 } from "./EmailVariablePicker";
 import { EmailTemplateMetadataCard } from "./EmailTemplateMetadataCard";
@@ -105,6 +107,7 @@ export const EmailTemplateEditor: React.FC<IEmailTemplateEditorProps> = ({
   openStartDraftRequest = 0,
 }) => {
   const isMobile = useIsMobile(768);
+  const [mobileTab, setMobileTab] = React.useState<"editor" | "preview">("editor");
   const [isStartingDraft, setIsStartingDraft] = React.useState(false);
   const [isVariablesExpanded, setIsVariablesExpanded] = React.useState(false);
   const [isTicketSearchOpen, setIsTicketSearchOpen] = React.useState(false);
@@ -115,12 +118,14 @@ export const EmailTemplateEditor: React.FC<IEmailTemplateEditorProps> = ({
     start: Number.MAX_SAFE_INTEGER,
     end: Number.MAX_SAFE_INTEGER,
   });
+
   const handleTicketSelection = React.useCallback((sample: IFrmTicketSample | undefined): void => {
     onPreviewTicketChange?.(sample);
     if (sample) setIsTicketSearchOpen(false);
   }, [onPreviewTicketChange]);
 
   const isDraft = selected?.status === "Draft";
+  const blockingFindings = findings.filter((finding) => finding.severity === "blocking");
   const hasBlockingValidation = hasBlockingFindings(findings);
   const errorFor = (fieldCode: string): string | undefined => findings
     .find((finding) => finding.fieldCode === fieldCode)?.message;
@@ -131,6 +136,12 @@ export const EmailTemplateEditor: React.FC<IEmailTemplateEditorProps> = ({
       setIsStartingDraft(true);
     }
   }, [openStartDraftRequest]);
+
+  React.useEffect(() => {
+    if (focusPreviewFindings && isMobile) {
+      setMobileTab("preview");
+    }
+  }, [focusPreviewFindings, isMobile]);
 
   const rememberInsertionPoint = (
     field: EmailVariableInsertionTarget,
@@ -163,6 +174,10 @@ export const EmailTemplateEditor: React.FC<IEmailTemplateEditorProps> = ({
       ? { subject: nextValue }
       : { body: nextValue });
   };
+
+  const targetLabel = insertionTarget === "subject"
+    ? "Tiêu đề email"
+    : "Nội dung email";
 
   return (
     <div className={styles.container}>
@@ -198,7 +213,6 @@ export const EmailTemplateEditor: React.FC<IEmailTemplateEditorProps> = ({
           )
         }
       >
-
         {isStartingDraft && (
           <EmailTemplateStartDraft
             scopeCatalogPort={scopeCatalogPort}
@@ -212,6 +226,7 @@ export const EmailTemplateEditor: React.FC<IEmailTemplateEditorProps> = ({
 
         <div className={styles.emailFullWidthLayout}>
           <div className={styles.emailTemplateWorkspace}>
+            {/* Metadata Banner Strip */}
             <EmailTemplateMetadataCard
               templates={templates}
               selected={selected}
@@ -223,188 +238,264 @@ export const EmailTemplateEditor: React.FC<IEmailTemplateEditorProps> = ({
               onChange={onChange}
             />
 
-            <section
-              className={styles.contentEditorCard}
-              aria-labelledby="frm-email-content-title"
-            >
-              <div className={styles.contentEditorHeader}>
-                <h2 id="frm-email-content-title" className={styles.sectionHeading}>
+            {/* Mobile Tabbed Switcher */}
+            {isMobile && (
+              <div role="tablist" aria-label="Phân vùng làm việc email" className={styles.mobileTabNav}>
+                <button
+                  type="button"
+                  role="tab"
+                  id="tab-email-editor"
+                  aria-controls="tabpanel-email-editor"
+                  aria-selected={mobileTab === "editor"}
+                  className={`${styles.mobileTabButton} ${mobileTab === "editor" ? styles.mobileTabActive : ""}`}
+                  onClick={() => setMobileTab("editor")}
+                >
                   <Icon iconName="Edit" />
-                  Soạn nội dung
-                </h2>
-                <p>Chỉ dùng văn bản thường và các biến được phép.</p>
+                  <span>Soạn nội dung</span>
+                </button>
+                <button
+                  type="button"
+                  role="tab"
+                  id="tab-email-preview"
+                  aria-controls="tabpanel-email-preview"
+                  aria-selected={mobileTab === "preview"}
+                  className={`${styles.mobileTabButton} ${mobileTab === "preview" ? styles.mobileTabActive : ""}`}
+                  onClick={() => setMobileTab("preview")}
+                >
+                  <Icon iconName="Preview" />
+                  <span>Xem trước</span>
+                  {preview && <span className={styles.previewIndicatorDot} aria-label="Có dữ liệu xem trước" />}
+                </button>
               </div>
+            )}
 
-              <div className={styles.toggleVariablesBar}>
-                <DefaultButton
-                  text={isVariablesExpanded
-                    ? "Ẩn danh sách biến"
-                    : isDraft
-                      ? `Hiện biến có thể chèn (${EMAIL_VARIABLE_WHITELIST.length})`
-                      : `Xem danh sách biến (${EMAIL_VARIABLE_WHITELIST.length})`}
-                  iconProps={{ iconName: isVariablesExpanded ? "ChevronUp" : "ChevronDown" }}
-                  aria-expanded={isVariablesExpanded}
-                  onClick={() => setIsVariablesExpanded((current) => !current)}
-                />
-              </div>
-
-              {isVariablesExpanded && (
-                <EmailVariablePicker
-                  disabled={!isDraft}
-                  insertionTarget={insertionTarget}
-                  onInsert={handleInsertVariable}
-                />
-              )}
-
-              {!isDraft && selected && (
-                <p className={styles.readOnlyNotice} role="status">
-                  Mẫu {getTemplateStatusLabel(selected.status).toLocaleLowerCase("vi")} chỉ dùng để xem trước và không thể chỉnh sửa.
-                </p>
-              )}
-
-              {isDraft ? (
-                <>
-                  <TextField
-                    label="Tiêu đề email"
-                    value={selected?.subject || ""}
-                    disabled={!selected}
-                    errorMessage={errorFor("Subject")}
-                    placeholder="Nhập tiêu đề email (ví dụ: Xác nhận tiếp nhận {{TicketNumber}})"
-                    onFocus={(event) => rememberInsertionPoint("subject", event)}
-                    onSelect={(event) => rememberInsertionPoint("subject", event)}
-                    onChange={(_event, value) => onChange({ subject: value || "" })}
-                  />
-
-                  <TextField
-                    label="Nội dung email"
-                    multiline
-                    rows={8}
-                    value={selected?.body || ""}
-                    disabled={!selected}
-                    errorMessage={errorFor("Body")}
-                    placeholder="Nhập nội dung mẫu email..."
-                    onFocus={(event) => rememberInsertionPoint("body", event)}
-                    onSelect={(event) => rememberInsertionPoint("body", event)}
-                    onChange={(_event, value) => onChange({ body: value || "" })}
-                  />
-                </>
-              ) : (
-                <div className={styles.readOnlyContent}>
-                  <div>
-                    <span className={styles.fieldLabel}>Tiêu đề email</span>
-                    <p>{selected?.subject || "—"}</p>
+            {/* Split Workspace Layout (52% Left Editor, 48% Right Preview on Desktop) */}
+            <div className={styles.workspaceGrid}>
+              {/* Left Pane: Editor */}
+              <div
+                id="tabpanel-email-editor"
+                role={isMobile ? "tabpanel" : undefined}
+                aria-labelledby={isMobile ? "tab-email-editor" : undefined}
+                className={`${styles.editorPane} ${isMobile && mobileTab !== "editor" ? styles.mobileHidden : ""}`}
+              >
+                <section
+                  className={styles.contentEditorCard}
+                  aria-labelledby="frm-email-content-title"
+                >
+                  <div className={styles.contentEditorHeader}>
+                    <h2 id="frm-email-content-title" className={styles.sectionHeading}>
+                      <Icon iconName="Edit" />
+                      Soạn nội dung
+                    </h2>
+                    <p>Chỉ dùng văn bản thường và các biến được phép.</p>
                   </div>
-                  <div>
-                    <span className={styles.fieldLabel}>Nội dung email</span>
-                    <p>{selected?.body || "—"}</p>
-                  </div>
-                </div>
-              )}
 
-              {(isDraft || (selected?.status === "Published" &&
-                (canCreateEditDraft || canArchive))) && (
-                <div className={styles.actionToolbar}>
-                  <div className={styles.primaryActionGroup} aria-label="Thao tác mẫu email">
+                  {/* Multi-field Validation Summary Banner */}
+                  {blockingFindings.length > 1 && (
+                    <div className={styles.validationSummary} role="alert" aria-label="Danh sách lỗi cần khắc phục">
+                      <div className={styles.validationSummaryHeader}>
+                        <Icon iconName="ErrorBadge" />
+                        <strong>{`Vui lòng kiểm tra và sửa ${blockingFindings.length} lỗi sau:`}</strong>
+                      </div>
+                      <ul className={styles.validationSummaryList}>
+                        {blockingFindings.map((finding, idx) => (
+                          <li key={`${finding.code}-${idx}`}>{finding.message}</li>
+                        ))}
+                      </ul>
+                    </div>
+                  )}
+
+                  {/* Quick Variable Chips Bar */}
                   {isDraft && (
+                    <VariableChipBar
+                      chips={QUICK_EMAIL_VARIABLES}
+                      disabled={!isDraft}
+                      targetLabel={targetLabel}
+                      onSelect={handleInsertVariable}
+                    />
+                  )}
+
+                  {/* Toggle Full Variable Catalog */}
+                  <div className={styles.toggleVariablesBar}>
                     <DefaultButton
-                      text="Lưu bản nháp"
-                      onClick={onSave}
-                      disabled={isSaving || !isDirty}
+                      text={isVariablesExpanded
+                        ? "Ẩn danh sách biến"
+                        : isDraft
+                          ? `Hiện biến có thể chèn (${EMAIL_VARIABLE_WHITELIST.length})`
+                          : `Xem danh sách biến (${EMAIL_VARIABLE_WHITELIST.length})`}
+                      iconProps={{ iconName: isVariablesExpanded ? "ChevronUp" : "ChevronDown" }}
+                      aria-expanded={isVariablesExpanded}
+                      onClick={() => setIsVariablesExpanded((current) => !current)}
                     />
-                  )}
-                  {isDraft && canPublish && (
-                    <PrimaryButton
-                      text="Phát hành"
-                      onClick={onPublish}
-                      disabled={isSaving || hasBlockingValidation}
-                    />
-                  )}
-                  {selected?.status === "Published" && canArchive && (
-                    <DefaultButton
-                      text="Lưu trữ"
-                      onClick={onArchive}
-                      disabled={isSaving}
-                    />
-                  )}
-                  {selected?.status === "Published" && canCreateEditDraft && (
-                    <PrimaryButton
-                      text="Tạo bản nháp chỉnh sửa"
-                      onClick={() => onCreateEditDraft?.()}
-                      disabled={isSaving}
-                    />
-                  )}
                   </div>
-                </div>
-              )}
 
-              {isDraft && hasBlockingValidation && (
-                <p className={styles.unsavedChangesNotice} role="status">
-                  Thay đổi chưa được lưu. Hãy sửa các trường được đánh dấu trước khi lưu bản nháp hoặc phát hành.
-                </p>
-              )}
-            </section>
+                  {isVariablesExpanded && (
+                    <EmailVariablePicker
+                      disabled={!isDraft}
+                      insertionTarget={insertionTarget}
+                      onInsert={handleInsertVariable}
+                    />
+                  )}
 
-            <section className={styles.previewSection} aria-labelledby="frm-email-preview-section-title">
-              <div className={styles.previewSectionHeader}>
-                <div>
-                  <h2 id="frm-email-preview-section-title" className={styles.sectionHeading}>
-                    <Icon iconName="Preview" />
-                    Xem trước
-                  </h2>
-                  <p>Có thể chọn một phiếu yêu cầu thật để kiểm tra nội dung trước khi phát hành.</p>
-                </div>
-                {ticketSamples && onPreviewTicketChange && (
-                  <DefaultButton
-                    text={previewTicket ? "Đổi dữ liệu xem trước" : "Chọn dữ liệu xem trước"}
-                    iconProps={{ iconName: "Search" }}
-                    aria-expanded={isTicketSearchOpen}
-                    aria-controls="frm-email-ticket-search"
-                    onClick={() => setIsTicketSearchOpen((current) => !current)}
-                    disabled={!selected}
-                  />
-                )}
+                  {!isDraft && selected && (
+                    <p className={styles.readOnlyNotice} role="status">
+                      Mẫu {getTemplateStatusLabel(selected.status).toLocaleLowerCase("vi")} chỉ dùng để xem trước và không thể chỉnh sửa.
+                    </p>
+                  )}
+
+                  {isDraft ? (
+                    <>
+                      <TextField
+                        label="Tiêu đề email"
+                        value={selected?.subject || ""}
+                        disabled={!selected}
+                        errorMessage={errorFor("Subject")}
+                        placeholder="Nhập tiêu đề email (ví dụ: Xác nhận tiếp nhận {{TicketNumber}})"
+                        onFocus={(event) => rememberInsertionPoint("subject", event)}
+                        onSelect={(event) => rememberInsertionPoint("subject", event)}
+                        onChange={(_event, value) => onChange({ subject: value || "" })}
+                      />
+
+                      <TextField
+                        label="Nội dung email"
+                        multiline
+                        rows={10}
+                        value={selected?.body || ""}
+                        disabled={!selected}
+                        errorMessage={errorFor("Body")}
+                        placeholder="Nhập nội dung mẫu email..."
+                        onFocus={(event) => rememberInsertionPoint("body", event)}
+                        onSelect={(event) => rememberInsertionPoint("body", event)}
+                        onChange={(_event, value) => onChange({ body: value || "" })}
+                      />
+                    </>
+                  ) : (
+                    <div className={styles.readOnlyContent}>
+                      <div>
+                        <span className={styles.fieldLabel}>Tiêu đề email</span>
+                        <p>{selected?.subject || "—"}</p>
+                      </div>
+                      <div>
+                        <span className={styles.fieldLabel}>Nội dung email</span>
+                        <p>{selected?.body || "—"}</p>
+                      </div>
+                    </div>
+                  )}
+
+                  {(isDraft || (selected?.status === "Published" &&
+                    (canCreateEditDraft || canArchive))) && (
+                    <div className={styles.actionToolbar}>
+                      <div className={styles.primaryActionGroup} aria-label="Thao tác mẫu email">
+                        {isDraft && (
+                          <DefaultButton
+                            text="Lưu bản nháp"
+                            onClick={onSave}
+                            disabled={isSaving || !isDirty}
+                          />
+                        )}
+                        {isDraft && canPublish && (
+                          <PrimaryButton
+                            text="Phát hành"
+                            onClick={onPublish}
+                            disabled={isSaving || hasBlockingValidation}
+                          />
+                        )}
+                        {selected?.status === "Published" && canArchive && (
+                          <DefaultButton
+                            text="Lưu trữ"
+                            onClick={onArchive}
+                            disabled={isSaving}
+                          />
+                        )}
+                        {selected?.status === "Published" && canCreateEditDraft && (
+                          <PrimaryButton
+                            text="Tạo bản nháp chỉnh sửa"
+                            onClick={() => onCreateEditDraft?.()}
+                            disabled={isSaving}
+                          />
+                        )}
+                      </div>
+                    </div>
+                  )}
+
+                  {isDraft && hasBlockingValidation && (
+                    <p className={styles.unsavedChangesNotice} role="status">
+                      Thay đổi chưa được lưu. Hãy sửa các trường được đánh dấu trước khi lưu bản nháp hoặc phát hành.
+                    </p>
+                  )}
+                </section>
               </div>
 
-              {isTicketSearchOpen && ticketSamples && onPreviewTicketChange && (
-                <div id="frm-email-ticket-search" className={styles.emailTicketSearch}>
-                  <TicketSamplePicker
-                    query={ticketSamples}
-                    selectedId={previewTicket?.id}
-                    onChange={handleTicketSelection}
-                    label="Phiếu dùng để xem trước email"
-                    hideHeader
-                    autoSelectFirst={false}
-                  />
-                </div>
-              )}
+              {/* Right Pane: Live Preview */}
+              <div
+                id="tabpanel-email-preview"
+                role={isMobile ? "tabpanel" : undefined}
+                aria-labelledby={isMobile ? "tab-email-preview" : undefined}
+                className={`${styles.previewPane} ${isMobile && mobileTab !== "preview" ? styles.mobileHidden : ""}`}
+              >
+                <section className={styles.previewSection} aria-labelledby="frm-email-preview-section-title">
+                  <div className={styles.previewSectionHeader}>
+                    <div>
+                      <h2 id="frm-email-preview-section-title" className={styles.sectionHeading}>
+                        <Icon iconName="Preview" />
+                        Xem trước
+                      </h2>
+                      <p>Có thể chọn một phiếu yêu cầu thật để kiểm tra nội dung trước khi phát hành.</p>
+                    </div>
+                    {ticketSamples && onPreviewTicketChange && (
+                      <DefaultButton
+                        text={previewTicket ? "Đổi dữ liệu xem trước" : "Chọn dữ liệu xem trước"}
+                        iconProps={{ iconName: "Search" }}
+                        aria-expanded={isTicketSearchOpen}
+                        aria-controls="frm-email-ticket-search"
+                        onClick={() => setIsTicketSearchOpen((current) => !current)}
+                        disabled={!selected}
+                      />
+                    )}
+                  </div>
 
-              {previewTicket ? (
-                <TicketSampleContext
-                  sample={previewTicket}
-                  heading="Ngữ cảnh phiếu yêu cầu dùng cho email"
-                />
-              ) : (
-                <p className={styles.previewGuidance} role="status">
-                  Chưa chọn dữ liệu xem trước. Hãy chọn một phiếu yêu cầu để kiểm tra các biến trong mẫu.
-                </p>
-              )}
+                  {isTicketSearchOpen && ticketSamples && onPreviewTicketChange && (
+                    <div id="frm-email-ticket-search" className={styles.emailTicketSearch}>
+                      <TicketSamplePicker
+                        query={ticketSamples}
+                        selectedId={previewTicket?.id}
+                        onChange={handleTicketSelection}
+                        label="Phiếu dùng để xem trước email"
+                        hideHeader
+                        autoSelectFirst={false}
+                      />
+                    </div>
+                  )}
 
-              <div className={styles.previewControls} aria-label="Xem trước email">
-                <DefaultButton
-                  text="Xem trước"
-                  onClick={onPreview}
-                  disabled={!canPreview}
-                />
+                  {previewTicket ? (
+                    <TicketSampleContext
+                      sample={previewTicket}
+                      heading="Ngữ cảnh phiếu yêu cầu dùng cho email"
+                    />
+                  ) : (
+                    <p className={styles.previewGuidance} role="status">
+                      Chưa chọn dữ liệu xem trước. Hãy chọn một phiếu yêu cầu để kiểm tra các biến trong mẫu.
+                    </p>
+                  )}
+
+                  <div className={styles.previewControls} aria-label="Xem trước email">
+                    <DefaultButton
+                      text="Xem trước"
+                      onClick={onPreview}
+                      disabled={!canPreview}
+                    />
+                  </div>
+
+                  {preview && (
+                    <TemplatePreview
+                      title="Kết quả xem trước email"
+                      preview={preview}
+                      focusOnBlockingFindings={focusPreviewFindings}
+                    />
+                  )}
+                </section>
               </div>
-
-              {preview && (
-                <TemplatePreview
-                  title="Kết quả xem trước email"
-                  preview={preview}
-                  focusOnBlockingFindings={focusPreviewFindings}
-                />
-              )}
-            </section>
+            </div>
           </div>
         </div>
       </PageLayout>

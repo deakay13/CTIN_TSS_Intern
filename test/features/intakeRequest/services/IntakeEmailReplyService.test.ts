@@ -39,6 +39,7 @@ const sendInput: IIntakeEmailReplySendInput = {
   selectedTemplateKey: "template-customer",
   recipientEmail: context.recipientEmail,
   recipientName: context.recipientName,
+  additionalCcRecipients: ["original-to@example.com", "support@example.com"],
   subject: choiceSet.choices[0].subject,
   body: choiceSet.choices[0].body,
 };
@@ -66,6 +67,7 @@ const createFixture = () => {
     sender,
     commandRepository,
     logRepository,
+    "flow.erp@ctin.vn",
   );
   return { service, gateway, sender, commandRepository, logRepository };
 };
@@ -75,7 +77,10 @@ describe("IntakeEmailReplyService", () => {
     const { service, gateway } = createFixture();
     const controller = new AbortController();
 
-    await expect(service.prepare(context, controller.signal)).resolves.toBe(choiceSet);
+    await expect(service.prepare(context, controller.signal)).resolves.toEqual({
+      ...choiceSet,
+      systemCcRecipient: "flow.erp@ctin.vn",
+    });
     expect(gateway.prepare).toHaveBeenCalledWith(context, controller.signal);
   });
 
@@ -107,6 +112,7 @@ describe("IntakeEmailReplyService", () => {
       ccRecipients: ["original-to@example.com", "support@example.com", "flow.erp@ctin.vn"],
       subject: "Đã tiếp nhận TKT-0084",
       body: "Kính gửi Nguyễn Văn A",
+      idempotencyKey: expect.stringMatching(/^IntakeReply:v1:42:[a-f0-9]{64}$/),
     });
     expect(commandRepository.updateIntake).toHaveBeenCalledWith(42, { IsReply: true });
     expect(logRepository.addNotificationLog).toHaveBeenCalledWith(
@@ -120,7 +126,7 @@ describe("IntakeEmailReplyService", () => {
     );
   });
 
-  it("sends additional CC after the original and required system recipients", async () => {
+  it("sends only the edited CC list plus the required system recipient", async () => {
     const { service, sender } = createFixture();
 
     await expect(service.send({
@@ -130,12 +136,22 @@ describe("IntakeEmailReplyService", () => {
 
     expect(sender.send).toHaveBeenCalledWith(expect.objectContaining({
       ccRecipients: [
-        "original-to@example.com",
-        "support@example.com",
-        "flow.erp@ctin.vn",
         "copied@example.com",
+        "flow.erp@ctin.vn",
       ],
     }));
+  });
+
+  it("reuses the delivery key for the same content and changes it with content", async () => {
+    const { service, sender } = createFixture();
+
+    await service.send(sendInput);
+    await service.send(sendInput);
+    await service.send({ ...sendInput, body: `${sendInput.body} cập nhật` });
+
+    const keys = sender.send.mock.calls.map(([payload]) => payload.idempotencyKey);
+    expect(keys[0]).toBe(keys[1]);
+    expect(keys[2]).not.toBe(keys[0]);
   });
 
   it("returns partial success and does not resend when tracking fails", async () => {

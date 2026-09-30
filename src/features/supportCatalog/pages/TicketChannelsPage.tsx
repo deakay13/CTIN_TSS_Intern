@@ -48,7 +48,7 @@ const ChannelStatusBadge: React.FC<{ isActive: boolean }> = ({ isActive }) => {
         alignItems: "center",
         gap: "5px",
         padding: "3px 8px",
-        borderRadius: "999px",
+        borderRadius: "8px",
         border: `1px solid ${borderColor}`,
         backgroundColor,
         color,

@@ -34,6 +34,7 @@ export interface IIntakeEmailTemplateChoiceSet {
   readonly warning?: string;
   readonly sourceToRecipients?: readonly string[];
   readonly sourceCcRecipients?: readonly string[];
+  readonly systemCcRecipient?: string;
 }
 
 export interface IIntakeEmailTemplateGateway {
@@ -49,6 +50,7 @@ export interface IIntakeEmailSenderPayload {
   readonly ccRecipients: readonly string[];
   readonly subject: string;
   readonly body: string;
+  readonly idempotencyKey: string;
 }
 
 export interface IIntakeEmailSender {

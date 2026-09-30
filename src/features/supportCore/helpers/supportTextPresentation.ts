@@ -23,7 +23,7 @@ const decodeHtmlEntities = (value: string): string => value.replace(
 
 const decodeRepeatedHtmlEntities = (value: string): string => {
   let decoded = value;
-  for (let attempt = 0; attempt < 3; attempt += 1) {
+  for (let attempt = 0; attempt < 10; attempt += 1) {
     const next = decodeHtmlEntities(decoded);
     if (next === decoded) return next;
     decoded = next;
@@ -40,6 +40,8 @@ export const formatSupportText = (raw?: unknown): string => {
 
   let text = decodeRepeatedHtmlEntities(String(raw));
   text = text
+    .replace(/<!--[\s\S]*?-->/g, "")
+    .replace(/<(head|style|script)\b[^>]*>[\s\S]*?<\/\1\s*>/gi, "")
     .replace(/<br\s*\/?\s*>/gi, "\n")
     .replace(/<li\b[^>]*>/gi, "• ")
     .replace(/<\/(?:p|div|li|tr|h[1-6]|blockquote|pre|table|ul|ol)>/gi, "\n")

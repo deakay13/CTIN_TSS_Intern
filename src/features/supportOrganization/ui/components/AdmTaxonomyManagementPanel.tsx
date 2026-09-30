@@ -388,7 +388,7 @@ const statusBadge = (isActive: boolean): React.ReactElement => (
       display: "inline-flex",
       alignItems: "center",
       gap: 5,
-      borderRadius: 999,
+      borderRadius: 8,
       padding: "3px 8px",
       fontSize: 12,
       fontWeight: 600,

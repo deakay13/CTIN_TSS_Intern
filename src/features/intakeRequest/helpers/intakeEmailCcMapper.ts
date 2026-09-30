@@ -1,8 +1,10 @@
+import { formatSupportText } from "@features/supportCore";
+
 /** Reads a canonical recipient JSON array without guessing addresses from email bodies. */
 export const readIntakeEmailRecipients = (raw: unknown): readonly string[] | undefined => {
   if (typeof raw !== "string" || !raw.trim()) return undefined;
   try {
-    const items: unknown = JSON.parse(raw);
+    const items: unknown = JSON.parse(formatSupportText(raw));
     if (!Array.isArray(items)) return undefined;
     const recipients: string[] = [];
     for (const item of items) {

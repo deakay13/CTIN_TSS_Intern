@@ -49,6 +49,15 @@ const VARIABLE_HINTS: Readonly<Record<string, string>> = {
   EscalationReason: "Lý do chuyển cấp",
 };
 
+export const QUICK_EMAIL_VARIABLES: readonly string[] = [
+  "TicketNumber",
+  "Summary",
+  "Status",
+  "RequesterName",
+  "AssigneeName",
+  "Resolution",
+];
+
 export type EmailVariableInsertionTarget = "subject" | "body";
 
 export interface IEmailVariablePickerProps {
@@ -63,11 +72,20 @@ export const EmailVariablePicker: React.FC<IEmailVariablePickerProps> = ({
   onInsert,
 }) => {
   const [insertedToken, setInsertedToken] = React.useState<string | null>(null);
+  const timeoutRef = React.useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  React.useEffect(() => {
+    return () => {
+      if (timeoutRef.current) clearTimeout(timeoutRef.current);
+    };
+  }, []);
 
   const handleInsert = (variable: string): void => {
+    if (disabled) return;
     onInsert(variable);
     setInsertedToken(variable);
-    setTimeout(() => {
+    if (timeoutRef.current) clearTimeout(timeoutRef.current);
+    timeoutRef.current = setTimeout(() => {
       setInsertedToken((current) => (current === variable ? null : current));
     }, 2000);
   };
@@ -92,6 +110,27 @@ export const EmailVariablePicker: React.FC<IEmailVariablePickerProps> = ({
             : `Đang chèn vào: ${targetLabel}`}
         </span>
       </div>
+
+      {/* Quick Chips Row */}
+      <div className={styles.quickChipsBar} role="toolbar" aria-label="Biến thông dụng chèn nhanh">
+        <span className={styles.quickChipsLabel}>Biến thường dùng:</span>
+        <div className={styles.quickChipsList}>
+          {QUICK_EMAIL_VARIABLES.map((variable) => (
+            <button
+              key={variable}
+              type="button"
+              className={styles.quickChipButton}
+              disabled={disabled}
+              title={`Chèn biến {{${variable}}} vào ${targetLabel}`}
+              aria-label={`Chèn biến {{${variable}}} vào ${targetLabel}`}
+              onClick={() => handleInsert(variable)}
+            >
+              <span>{`+ {{${variable}}}`}</span>
+            </button>
+          ))}
+        </div>
+      </div>
+
       <div className={styles.variableGroups}>
         {VARIABLE_GROUPS.map((group) => (
           <section key={group.key} className={styles.variableGroup} aria-labelledby={`email-variable-group-${group.key}`}>

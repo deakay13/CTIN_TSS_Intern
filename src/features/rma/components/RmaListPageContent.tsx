@@ -237,7 +237,7 @@ const StatusBadge: React.FC<{ value: string }> = ({ value }) => {
         display: "inline-flex",
         alignItems: "center",
         gap: "5px",
-        borderRadius: "12px",
+        borderRadius: "8px",
         padding: "4px 10px",
         fontSize: "12px",
         fontWeight: 600,
@@ -258,7 +258,7 @@ const OutcomeBadge: React.FC<{ value: string }> = ({ value }) => {
     <span
       style={{
         display: "inline-block",
-        borderRadius: "12px",
+        borderRadius: "8px",
         padding: "4px 10px",
         fontSize: "12px",
         fontWeight: 600,

@@ -37,6 +37,15 @@ const isValidRecipientList = (value: string): boolean => {
 const getErrorMessage = (error: unknown, fallback: string): string =>
   toSupportDataAccessMessage(error, fallback, "Mẫu email");
 
+const getCarriedForwardCc = (
+  sourceToRecipients?: readonly string[],
+  sourceCcRecipients?: readonly string[],
+): string => resolveIntakeEmailReplyRecipients(
+  "",
+  sourceToRecipients,
+  sourceCcRecipients,
+).cc.join("; ");
+
 export const useIntakeEmailReplyVM = ({
   isOpen,
   context,
@@ -51,6 +60,7 @@ export const useIntakeEmailReplyVM = ({
   const [recipientName, setRecipientName] = React.useState("");
   const [sourceToRecipients, setSourceToRecipients] = React.useState<readonly string[] | undefined>();
   const [sourceCcRecipients, setSourceCcRecipients] = React.useState<readonly string[] | undefined>();
+  const [systemCcRecipient, setSystemCcRecipient] = React.useState<string>();
   const [additionalCcRecipients, setAdditionalCcRecipientsState] = React.useState("");
   const [subject, setSubjectState] = React.useState("");
   const [body, setBodyState] = React.useState("");
@@ -68,14 +78,19 @@ export const useIntakeEmailReplyVM = ({
   const contextKey = context ? JSON.stringify(context) : "";
   const requiredCcRecipients = resolveIntakeEmailReplyRecipients(
     recipientEmail,
-    sourceToRecipients,
-    sourceCcRecipients,
+    [],
+    [],
+    [],
+    systemCcRecipient ? [systemCcRecipient] : [],
   ).cc;
   const ccRecipients = resolveIntakeEmailReplyRecipients(
     recipientEmail,
-    sourceToRecipients,
-    sourceCcRecipients,
-    splitIntakeEmailRecipients(additionalCcRecipients),
+    [],
+    [],
+    [
+      ...splitIntakeEmailRecipients(additionalCcRecipients),
+      ...(systemCcRecipient ? [systemCcRecipient] : []),
+    ],
   ).cc;
   const ccError = ccRecipients.every(isValidIntakeEmailAddress)
     ? undefined : "Danh sách CC không hợp lệ. Vui lòng kiểm tra lại.";
@@ -91,7 +106,11 @@ export const useIntakeEmailReplyVM = ({
     setRecipientName(context?.recipientName || "");
     setSourceToRecipients(context?.sourceToRecipients);
     setSourceCcRecipients(context?.sourceCcRecipients);
-    setAdditionalCcRecipientsState("");
+    setSystemCcRecipient(undefined);
+    setAdditionalCcRecipientsState(getCarriedForwardCc(
+      context?.sourceToRecipients,
+      context?.sourceCcRecipients,
+    ));
     setSubjectState("");
     setBodyState("");
     setIsSending(false);
@@ -135,8 +154,15 @@ export const useIntakeEmailReplyVM = ({
       .then((result) => {
         if (disposed) return;
         setChoices(result.choices);
-        setSourceToRecipients(result.sourceToRecipients ?? context.sourceToRecipients);
-        setSourceCcRecipients(result.sourceCcRecipients ?? context.sourceCcRecipients);
+        const preparedSourceTo = result.sourceToRecipients ?? context.sourceToRecipients;
+        const preparedSourceCc = result.sourceCcRecipients ?? context.sourceCcRecipients;
+        setSourceToRecipients(preparedSourceTo);
+        setSourceCcRecipients(preparedSourceCc);
+        setAdditionalCcRecipientsState(getCarriedForwardCc(
+          preparedSourceTo,
+          preparedSourceCc,
+        ));
+        setSystemCcRecipient(result.systemCcRecipient);
         setWarning(result.warning);
         if (!result.choices.length) {
           setError("Không có mẫu email đã phát hành phù hợp.");

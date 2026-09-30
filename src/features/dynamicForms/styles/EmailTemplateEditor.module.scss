@@ -1,32 +1,63 @@
 @import "./frmTokens";
 @import "./frmMixins";
 
+// Scoped Palette Tokens (Aligned with CTIN-TSS Ticket Queue)
+$tkt-bg-page: #f8fafc;
+$tkt-surface-card: #ffffff;
+$tkt-border-subtle: #e2e8f0;
+$tkt-border-input: #cbd5e1;
+$tkt-border-hover: #93c5fd;
+
+$tkt-text-primary: #0f172a;
+$tkt-text-secondary: #475569;
+$tkt-text-muted: #64748b;
+
+$tkt-primary-blue: #0078d4;
+$tkt-primary-hover: #106ebe;
+$tkt-primary-pressed: #005a9e;
+
+$tkt-btn-secondary-bg: #ffffff;
+$tkt-btn-secondary-border: #cbd5e1;
+$tkt-btn-secondary-text: #334155;
+
+$tkt-status-published-bg: #ecfdf5;
+$tkt-status-published-border: #bbf7d0;
+$tkt-status-published-text: #166534;
+
+$tkt-status-draft-bg: #eff6ff;
+$tkt-status-draft-border: #bfdbfe;
+$tkt-status-draft-text: #1d4ed8;
+
+$tkt-status-archived-bg: #f1f5f9;
+$tkt-status-archived-border: #e2e8f0;
+$tkt-status-archived-text: #475569;
+
 .container {
   box-sizing: border-box;
   display: flex;
   flex-direction: column;
-  gap: $frm-spacing-lg;
+  gap: $frm-spacing-md;
   max-width: 100%;
   min-width: 0;
   width: 100%;
 }
 
 .headerActions {
-  display: flex;
   align-items: center;
+  display: flex;
   gap: 12px;
 }
 
 .headerActionButtons {
-  display: flex;
   align-items: center;
+  display: flex;
   gap: 8px;
 }
 
 .desktopAddTemplateButton {
   align-items: center;
-  background-color: #0078d4 !important;
-  border: none !important;
+  background-color: $tkt-primary-blue !important;
+  border: 1px solid $tkt-primary-blue !important;
   border-radius: 4px !important;
   box-shadow: 0 1px 2px rgba(0, 0, 0, 0.05) !important;
   box-sizing: border-box !important;
@@ -34,38 +65,33 @@
   cursor: pointer;
   display: inline-flex;
   font-family: inherit;
-  font-size: 14px !important;
+  font-size: 13px !important;
   font-weight: 500 !important;
   height: 32px !important;
-  min-height: 32px !important;
   justify-content: center;
+  min-height: 32px !important;
   outline: none;
-  padding: 6px 12px !important;
-  position: relative;
-  transition: all 0.2s ease-in-out !important;
+  padding: 0 14px !important;
+  transition: all 0.15s ease-in-out !important;
 
   &:hover:not(:disabled) {
-    background-color: #106ebe !important;
-    border-color: transparent !important;
-    box-shadow: 0 2px 4px rgba(0, 0, 0, 0.1) !important;
-    transform: none !important;
+    background-color: $tkt-primary-hover !important;
+    border-color: $tkt-primary-hover !important;
   }
 
   &:active:not(:disabled) {
-    background-color: #005a9e !important;
-    transform: none !important;
+    background-color: $tkt-primary-pressed !important;
+    border-color: $tkt-primary-pressed !important;
   }
 
   &:focus {
-    outline: 2px solid #0078d4 !important;
+    outline: 2px solid $tkt-primary-blue !important;
     outline-offset: 2px;
   }
 
   &:disabled {
-    opacity: 0.6;
-    box-shadow: none !important;
     cursor: not-allowed;
-    transform: none !important;
+    opacity: 0.6;
   }
 
   :global(.ms-Button-flexContainer) {
@@ -77,17 +103,14 @@
 
   :global(.ms-Button-icon) {
     color: #ffffff !important;
-    font-size: 14px !important;
-    height: 14px !important;
-    line-height: 14px !important;
+    font-size: 13px !important;
     margin: 0 !important;
   }
 
   :global(.ms-Button-label) {
     color: #ffffff !important;
-    font-size: 14px !important;
+    font-size: 13px !important;
     font-weight: 500 !important;
-    line-height: 1 !important;
     margin: 0 !important;
   }
 
@@ -100,64 +123,78 @@
   box-sizing: border-box;
   display: flex;
   flex-direction: column;
-  gap: $frm-spacing-lg;
+  gap: $frm-spacing-md;
   max-width: 100%;
   min-width: 0;
   width: 100%;
 }
 
 .emailTemplateWorkspace {
-  background: transparent;
-  border: none;
   box-sizing: border-box;
   display: flex;
   flex-direction: column;
-  gap: $frm-spacing-lg;
-  max-width: 100%;
-  min-width: 0;
-  padding: 0;
-  width: 100%;
-}
-
-.emailTicketSearch {
-  background: #ffffff;
-  border: 1px solid #dbeafe;
-  border-radius: $frm-border-radius-md;
-  box-sizing: border-box;
-  display: grid;
   gap: $frm-spacing-md;
   max-width: 100%;
   min-width: 0;
-  padding: $frm-spacing-lg;
   width: 100%;
 }
 
+/* Metadata Banner Strip */
 .metadataCard {
-  @include frm-card;
+  background: $tkt-surface-card;
+  border: 1px solid $tkt-border-subtle;
+  border-radius: 8px;
+  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04);
   box-sizing: border-box;
   display: flex;
   flex-direction: column;
   gap: $frm-spacing-md;
   max-width: 100%;
   min-width: 0;
+  padding: $frm-spacing-md $frm-spacing-lg;
   width: 100%;
 }
 
-.metadataCardHeader,
-.contentEditorHeader {
-  display: grid;
-  gap: $frm-spacing-xs;
+.metadataCardHeader {
+  align-items: center;
+  display: flex;
+  justify-content: space-between;
 
   h2 {
-    @include frm-heading-section;
-    margin-bottom: 0;
+    align-items: center;
+    color: $tkt-text-primary;
+    display: flex;
+    font-size: 15px;
+    font-weight: 600;
+    gap: 6px;
+    margin: 0;
+
+    :global(.ms-Icon) {
+      color: $tkt-primary-blue;
+    }
   }
 
   p {
-    color: $frm-color-text-secondary;
-    font-size: 13px;
-    line-height: 1.5;
-    margin: 0;
+    color: $tkt-text-muted;
+    font-size: 12.5px;
+    line-height: 1.4;
+    margin: 2px 0 0 0;
+  }
+}
+
+.templateSelectField {
+  max-width: 100%;
+  min-width: 0;
+  width: 100%;
+
+  :global(.ms-Dropdown),
+  :global(.ms-Dropdown-title),
+  :global(.ms-Dropdown-container) {
+    max-width: 100%;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
   }
 }
 
@@ -171,34 +208,8 @@
   width: 100%;
 }
 
-.metadataCardHeader h2,
-.contentEditorHeader h2 {
-  align-items: center;
-  display: flex;
-  gap: 6px;
-
-  :global(.ms-Icon) {
-    color: #0078d4;
-  }
-}
-
 .nameField {
   grid-column: span 4;
-}
-
-.templateSelectField {
-  max-width: 680px;
-  min-width: 0;
-  width: 100%;
-}
-
-.metadataCardHeader {
-  align-items: start;
-  grid-template-columns: minmax(0, 1fr) auto;
-
-  > :global(.ms-Button) {
-    min-height: $frm-touch-target-min;
-  }
 }
 
 .typeField,
@@ -210,46 +221,6 @@
   grid-column: span 2;
 }
 
-.templateSelectField {
-  max-width: 100%;
-  min-width: 0;
-
-  :global(.ms-Dropdown),
-  :global(.ms-Dropdown-title),
-  :global(.ms-Dropdown-container) {
-    max-width: 100%;
-    min-width: 0;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-  }
-}
-
-.scopeField,
-.valueKeyField {
-  max-width: 100%;
-  min-width: 0;
-
-  :global(.ms-Dropdown),
-  :global(.ms-Dropdown-title),
-  :global(.ms-Dropdown-container) {
-    max-width: 100%;
-    min-width: 0;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-  }
-}
-
-.nameField,
-.typeField,
-.priorityField,
-.idField,
-.statusField {
-  max-width: 100%;
-  min-width: 0;
-}
-
 .readOnlyValue {
   display: grid;
   gap: $frm-spacing-xs;
@@ -257,23 +228,76 @@
 }
 
 .readOnlyValueText {
-  background: $frm-color-bg-neutral-subtle;
-  border: 1px solid $frm-color-border-neutral;
-  border-radius: 8px;
+  background: #f8fafc;
+  border: 1px solid $tkt-border-subtle;
+  border-radius: 6px;
   box-sizing: border-box;
-  color: $frm-color-text-primary;
+  color: $tkt-text-primary;
+  font-size: 13px;
   line-height: 1.45;
-  min-height: $frm-touch-target-min;
+  min-height: 36px;
   overflow-wrap: anywhere;
-  padding: 11px 12px;
+  padding: 8px 12px;
+}
+
+.statusField {
+  display: grid;
+  gap: $frm-spacing-xs;
+  min-height: 36px;
+}
+
+.fieldLabel {
+  color: $tkt-text-secondary;
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.fieldHint {
+  color: $tkt-text-muted;
+  display: block;
+  font-size: 11px;
+  line-height: 1.4;
+  margin-top: 2px;
+}
+
+.statusBadge,
+.statusEmpty {
+  align-items: center;
+  border-radius: $frm-border-radius-pill;
+  display: inline-flex;
+  font-size: 12px;
+  font-weight: 600;
+  gap: 5px;
+  justify-self: start;
+  min-height: 26px;
+  padding: 2px 10px;
+}
+
+.statusDraft {
+  background: $tkt-status-draft-bg;
+  border: 1px solid $tkt-status-draft-border;
+  color: $tkt-status-draft-text;
+}
+
+.statusPublished {
+  background: $tkt-status-published-bg;
+  border: 1px solid $tkt-status-published-border;
+  color: $tkt-status-published-text;
+}
+
+.statusArchived,
+.statusEmpty {
+  background: $tkt-status-archived-bg;
+  border: 1px solid $tkt-status-archived-border;
+  color: $tkt-status-archived-text;
 }
 
 .emptyGuidance,
 .previewGuidance {
-  background: #f0f7ff;
-  border-left: 3px solid #0078d4;
-  border-radius: 6px;
-  color: $frm-color-text-secondary;
+  background: #eff6ff;
+  border-left: 3px solid $tkt-primary-blue;
+  border-radius: 4px;
+  color: $tkt-text-secondary;
   font-size: 13px;
   line-height: 1.5;
   margin: 0;
@@ -281,13 +305,13 @@
 }
 
 .technicalDetails {
-  border-top: 1px solid $frm-color-border-neutral;
-  color: $frm-color-text-secondary;
+  border-top: 1px solid $tkt-border-subtle;
+  color: $tkt-text-muted;
   padding-top: $frm-spacing-sm;
 
   summary {
     cursor: pointer;
-    font-size: 13px;
+    font-size: 12.5px;
     font-weight: 600;
     padding: $frm-spacing-xs 0;
   }
@@ -298,106 +322,235 @@
   }
 }
 
-.metadataCard,
+/* Mobile Segmented Tab Navigation */
+.mobileTabNav {
+  display: none;
+
+  @include frm-mobile {
+    background: #ffffff;
+    border: 1px solid $tkt-border-subtle;
+    border-radius: 6px;
+    box-sizing: border-box;
+    display: flex;
+    gap: 4px;
+    max-width: 100%;
+    min-width: 0;
+    padding: 4px;
+    width: 100%;
+  }
+}
+
+.mobileTabButton {
+  align-items: center;
+  background: transparent;
+  border: none;
+  border-radius: 4px;
+  color: $tkt-text-muted;
+  cursor: pointer;
+  display: inline-flex;
+  flex: 1;
+  font-family: inherit;
+  font-size: 13px;
+  font-weight: 500;
+  gap: 6px;
+  height: 44px;
+  justify-content: center;
+  min-height: 44px;
+  padding: 0 12px;
+  position: relative;
+  transition: all 0.15s ease;
+
+  &:focus-visible {
+    outline: 2px solid $tkt-primary-blue;
+    outline-offset: -2px;
+  }
+}
+
+.mobileTabActive {
+  background: #eff6ff;
+  color: $tkt-primary-blue;
+  font-weight: 600;
+}
+
+.previewIndicatorDot {
+  background-color: $tkt-primary-blue;
+  border-radius: 50%;
+  height: 6px;
+  position: absolute;
+  right: 12px;
+  top: 12px;
+  width: 6px;
+}
+
+.mobileHidden {
+  @include frm-mobile {
+    display: none !important;
+  }
+}
+
+/* Split Workspace (Desktop 52% / 48%) */
+.workspaceGrid {
+  box-sizing: border-box;
+  display: grid;
+  gap: 20px;
+  grid-template-columns: minmax(0, 52fr) minmax(0, 48fr);
+  max-width: 100%;
+  min-width: 0;
+  width: 100%;
+
+  @include frm-tablet {
+    grid-template-columns: 1fr;
+    gap: 16px;
+  }
+
+  @include frm-mobile {
+    grid-template-columns: 1fr;
+    gap: 12px;
+  }
+}
+
+.editorPane,
+.previewPane {
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  max-width: 100%;
+  min-width: 0;
+  width: 100%;
+}
+
+/* Cards */
 .contentEditorCard,
-.previewSection,
-.editorCard {
+.previewSection {
+  background: $tkt-surface-card;
+  border: 1px solid $tkt-border-subtle;
+  border-radius: 8px;
+  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04);
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  gap: $frm-spacing-md;
+  max-width: 100%;
+  min-width: 0;
+  padding: $frm-spacing-lg;
+  width: 100%;
+}
+
+.contentEditorHeader,
+.previewSectionHeader {
+  display: grid;
+  gap: 2px;
+
+  h2 {
+    align-items: center;
+    color: $tkt-text-primary;
+    display: flex;
+    font-size: 15px;
+    font-weight: 600;
+    gap: 6px;
+    margin: 0;
+
+    :global(.ms-Icon) {
+      color: $tkt-primary-blue;
+    }
+  }
+
+  p {
+    color: $tkt-text-muted;
+    font-size: 12.5px;
+    line-height: 1.45;
+    margin: 0;
+  }
+}
+
+.previewSectionHeader {
+  align-items: start;
+  grid-template-columns: minmax(0, 1fr) auto;
+}
+
+/* Validation Summary */
+.validationSummary {
+  background: #fde7e9;
+  border: 1px solid #a4262c;
+  border-radius: 6px;
+  box-sizing: border-box;
+  color: #a4262c;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 10px 14px;
+}
+
+.validationSummaryHeader {
+  align-items: center;
+  display: flex;
+  font-size: 13px;
+  font-weight: 600;
+  gap: 6px;
+}
+
+.validationSummaryList {
+  font-size: 12px;
+  line-height: 1.5;
+  margin: 0;
+  padding-left: 20px;
+}
+
+.validationSuccess {
+  align-items: center;
+  background: #ecfdf5;
+  border: 1px solid #bbf7d0;
+  border-radius: 6px;
+  color: #166534;
+  display: flex;
+  font-size: 12.5px;
+  font-weight: 500;
+  gap: 6px;
+  padding: 8px 12px;
+}
+
+/* Form Controls Inside Cards */
+.contentEditorCard,
+.metadataCard,
+.previewSection {
   :global(.ms-Label) {
     color: #334155;
     font-size: 12px;
     font-weight: 600;
-    margin-bottom: 5px;
+    margin-bottom: 4px;
     padding: 0;
   }
 
   :global(.ms-Dropdown-title),
   :global(.ms-TextField-fieldGroup) {
     background: #ffffff;
-    border: 1px solid #cbd5e1;
-    border-radius: 10px;
-    min-height: 44px;
-    transition: border-color 0.18s ease, box-shadow 0.18s ease, background-color 0.18s ease;
+    border: 1px solid $tkt-border-input;
+    border-radius: 6px;
+    min-height: 36px;
+    transition: border-color 0.15s ease, box-shadow 0.15s ease;
   }
 
   :global(.ms-Dropdown-title:hover),
   :global(.ms-TextField-fieldGroup:hover) {
-    background: #f8fbff;
     border-color: #93c5fd;
   }
 
   :global(.ms-Dropdown-title:focus),
   :global(.ms-TextField-fieldGroup:focus-within) {
-    border-color: #0078d4;
-    box-shadow: 0 0 0 3px rgba(0, 120, 212, 0.14);
+    border-color: $tkt-primary-blue;
+    box-shadow: 0 0 0 2px rgba(0, 120, 212, 0.15);
   }
 
   :global(.ms-Dropdown-title) {
-    line-height: 42px;
-    padding-left: 12px;
+    line-height: 34px;
+    padding-left: 10px;
   }
 
   :global(.ms-TextField-field) {
-    border-radius: 10px;
-    min-height: 42px;
-    padding: 0 12px;
+    border-radius: 6px;
+    min-height: 34px;
+    padding: 0 10px;
   }
-
-  :global(.ms-TextField-fieldGroup) {
-    min-height: 44px;
-  }
-
-  :global(.ms-Button) {
-    border-radius: 8px;
-    min-height: 44px;
-  }
-}
-
-.statusField {
-  display: grid;
-  gap: $frm-spacing-sm;
-  min-height: $frm-touch-target-min;
-}
-
-.fieldLabel {
-  color: $frm-color-text-primary;
-  font-size: 14px;
-  font-weight: 600;
-}
-
-.fieldHint {
-  color: $frm-color-text-secondary;
-  display: block;
-  font-size: 12px;
-  line-height: 1.4;
-  margin-top: $frm-spacing-xs;
-}
-
-.statusBadge,
-.statusEmpty {
-  align-items: center;
-  border-radius: $frm-border-radius-pill;
-  display: inline-flex;
-  font-size: 12px;
-  font-weight: 600;
-  justify-self: start;
-  min-height: 28px;
-  padding: 2px $frm-spacing-md;
-}
-
-.statusDraft {
-  background: $frm-color-status-draft-bg;
-  color: $frm-color-status-draft-text;
-}
-
-.statusPublished {
-  background: $frm-color-status-published-bg;
-  color: $frm-color-status-published-text;
-}
-
-.statusArchived,
-.statusEmpty {
-  background: $frm-color-status-archived-bg;
-  color: $frm-color-status-archived-text;
 }
 
 .toggleVariablesBar {
@@ -406,72 +559,39 @@
   max-width: 100%;
   min-width: 0;
   width: 100%;
-}
 
-.contentEditorCard {
-  @include frm-card;
-  box-sizing: border-box;
-  display: flex;
-  flex-direction: column;
-  gap: $frm-spacing-lg;
-  max-width: 100%;
-  min-width: 0;
-  width: 100%;
-}
+  :global(.ms-Button) {
+    background: #ffffff;
+    border: 1px solid $tkt-border-input;
+    border-radius: 4px;
+    color: $tkt-btn-secondary-text;
+    font-size: 12.5px;
+    font-weight: 500;
+    height: 32px;
+    min-height: 32px;
 
-.contentEditorCard > :global(.ms-TextField) {
-  max-width: 100%;
-  min-width: 0;
-}
-
-.previewSection {
-  @include frm-card;
-  box-sizing: border-box;
-  display: grid;
-  gap: $frm-spacing-lg;
-  max-width: 100%;
-  min-width: 0;
-  width: 100%;
-}
-
-.previewSectionHeader {
-  align-items: start;
-  display: grid;
-  gap: $frm-spacing-md;
-  grid-template-columns: minmax(0, 1fr) auto;
-
-  h2 {
-    align-items: center;
-    display: flex;
-    gap: 6px;
-  }
-
-  p {
-    color: $frm-color-text-secondary;
-    font-size: 13px;
-    line-height: 1.5;
-    margin: $frm-spacing-xs 0 0;
-  }
-
-  > :global(.ms-Button) {
-    min-height: $frm-touch-target-min;
+    &:hover {
+      background: #f1f5f9;
+      border-color: #94a3b8;
+    }
   }
 }
 
 .readOnlyContent {
   display: grid;
-  gap: $frm-spacing-lg;
+  gap: $frm-spacing-md;
 
   > div {
     display: grid;
-    gap: $frm-spacing-sm;
+    gap: $frm-spacing-xs;
   }
 
   p {
-    background: $frm-color-bg-neutral-subtle;
-    border: 1px solid $frm-color-border-neutral;
-    border-radius: 8px;
-    color: $frm-color-text-primary;
+    background: #f8fafc;
+    border: 1px solid $tkt-border-subtle;
+    border-radius: 6px;
+    color: $tkt-text-primary;
+    font-size: 13px;
     line-height: 1.6;
     margin: 0;
     min-height: 22px;
@@ -482,26 +602,26 @@
 }
 
 .readOnlyNotice {
-  background: $frm-color-bg-neutral-subtle;
-  border: 1px solid $frm-color-border-neutral;
-  border-left: 3px solid $frm-color-border-hover;
-  border-radius: 8px;
-  color: $frm-color-text-secondary;
-  font-size: 13px;
-  line-height: 1.5;
+  background: #f8fafc;
+  border: 1px solid $tkt-border-subtle;
+  border-left: 3px solid #94a3b8;
+  border-radius: 4px;
+  color: $tkt-text-secondary;
+  font-size: 12.5px;
+  line-height: 1.45;
   margin: 0;
-  padding: $frm-spacing-sm $frm-spacing-md;
+  padding: 8px 12px;
 }
 
 .unsavedChangesNotice {
+  color: #a4262c;
+  font-size: 12.5px;
   margin: 0;
-  color: $frm-color-error-text;
-  font-size: 13px;
 }
 
 .actionToolbar {
-  align-items: flex-end;
-  border-top: 1px solid $frm-color-border-neutral;
+  align-items: center;
+  border-top: 1px solid $tkt-border-subtle;
   box-sizing: border-box;
   display: flex;
   flex-wrap: wrap;
@@ -513,68 +633,92 @@
   width: 100%;
 }
 
-.previewControls {
-  align-items: flex-end;
-  box-sizing: border-box;
-  display: flex;
-  flex-wrap: wrap;
-  gap: $frm-spacing-sm;
-  max-width: 100%;
-  min-width: 0;
-
-  > div {
-    max-width: 100%;
-    min-width: 0;
-
-    :global(.ms-Dropdown),
-    :global(.ms-Dropdown-title),
-    :global(.ms-Dropdown-container) {
-      max-width: 100%;
-      min-width: 0;
-      overflow: hidden;
-      text-overflow: ellipsis;
-      white-space: nowrap;
-    }
-  }
-}
-
 .primaryActionGroup {
   align-items: center;
   box-sizing: border-box;
   display: flex;
   flex-wrap: wrap;
+  gap: 8px;
+  max-width: 100%;
+  min-width: 0;
+
+  :global(.ms-Button--default) {
+    background-color: $tkt-btn-secondary-bg;
+    border: 1px solid $tkt-btn-secondary-border;
+    border-radius: 4px;
+    color: $tkt-btn-secondary-text;
+    font-weight: 500;
+    height: 32px;
+    min-height: 32px;
+
+    &:hover:not(:disabled) {
+      background-color: #f1f5f9;
+      border-color: #94a3b8;
+    }
+  }
+
+  :global(.ms-Button--primary) {
+    background-color: $tkt-primary-blue;
+    border: 1px solid $tkt-primary-blue;
+    border-radius: 4px;
+    color: #ffffff;
+    font-weight: 500;
+    height: 32px;
+    min-height: 32px;
+
+    &:hover:not(:disabled) {
+      background-color: $tkt-primary-hover;
+      border-color: $tkt-primary-hover;
+    }
+  }
+}
+
+.previewControls {
+  align-items: center;
+  box-sizing: border-box;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  max-width: 100%;
+  min-width: 0;
+
+  :global(.ms-Button--default) {
+    background-color: $tkt-btn-secondary-bg;
+    border: 1px solid $tkt-btn-secondary-border;
+    border-radius: 4px;
+    color: $tkt-btn-secondary-text;
+    font-weight: 500;
+    height: 32px;
+    min-height: 32px;
+
+    &:hover:not(:disabled) {
+      background-color: #f1f5f9;
+      border-color: #94a3b8;
+    }
+  }
+}
+
+.emailTicketSearch {
+  background: #ffffff;
+  border: 1px solid $tkt-border-subtle;
+  border-radius: 6px;
+  box-sizing: border-box;
+  display: grid;
   gap: $frm-spacing-sm;
   max-width: 100%;
   min-width: 0;
-}
-
-.primaryActionGroup > button,
-.previewControls > button {
-  min-height: $frm-touch-target-min;
+  padding: $frm-spacing-md;
+  width: 100%;
 }
 
 .sectionHeading {
-  color: $frm-color-text-primary;
+  color: $tkt-text-primary;
   font-size: 15px;
   font-weight: 600;
   margin: 0;
 }
 
-.editorCard {
-  @include frm-card;
-  box-sizing: border-box;
-  display: grid;
-  gap: $frm-spacing-md;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  max-width: 100%;
-  min-width: 0;
-  width: 100%;
-}
-
-.editorCard > div:last-child {
-  grid-column: 1 / -1;
-}
-
+.editorCard,
 .emailGrid,
 .targetingGrid {
   max-width: 100%;
@@ -582,189 +726,16 @@
   width: 100%;
 }
 
-@mixin compactEmailEditor {
-  .emailFullWidthLayout {
-    box-sizing: border-box;
-    max-width: 100%;
-    min-width: 0;
-    width: 100%;
-  }
-
-  .emailTemplateWorkspace {
-    background: transparent;
-    border: 0;
-    border-radius: 0;
-    box-sizing: border-box;
-    display: grid;
-    gap: 12px;
-    max-width: 100%;
-    min-width: 0;
-    padding: 0;
-    width: 100%;
-  }
-
-  .emailTicketSearch,
-  .metadataCard,
-  .contentEditorCard,
-  .previewSection,
-  .editorCard {
-    background: #ffffff;
-    border: 1px solid #e2e8f0;
-    border-radius: 10px;
-    box-shadow: 0 1px 3px rgba(0, 0, 0, 0.04);
-    box-sizing: border-box;
-    gap: 12px;
-    max-width: 100%;
-    min-width: 0;
-    padding: 12px;
-    width: 100%;
-  }
-
-  .metadataCardHeader,
-  .previewSectionHeader,
-  .contentEditorHeader {
-    gap: 4px;
-
-    h2 {
-      font-size: 14px;
-    }
-
-    p {
-      font-size: 12px;
-    }
-  }
-
-  .metadataCardHeader {
-    grid-template-columns: minmax(0, 1fr);
-
-    > :global(.ms-Button) {
-      max-width: 100%;
-      min-height: 40px;
-      width: 100%;
-    }
-  }
-
-  .previewSectionHeader {
-    grid-template-columns: minmax(0, 1fr);
-
-    > :global(.ms-Button) {
-      margin-top: 6px;
-      max-width: 100%;
-      min-height: 40px;
-      width: 100%;
-    }
-  }
-
-  .editorCard {
-    grid-template-columns: minmax(0, 1fr);
-  }
-
-  .metadataRow {
-    display: grid;
-    gap: 10px;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    width: 100%;
-  }
-
-  .templateSelectField,
-  .nameField {
-    grid-column: 1 / -1;
-    max-width: 100%;
-    min-width: 0;
-    width: 100%;
-  }
-
-  .typeField,
-  .scopeField,
-  .valueKeyField,
-  .priorityField,
-  .idField,
-  .statusField {
-    grid-column: span 1;
-    max-width: 100%;
-    min-width: 0;
-    width: 100%;
-  }
-
-  .statusField {
-    align-self: end;
-    min-height: auto;
-    padding-bottom: 4px;
-  }
-
-  .readOnlyValueText {
-    font-size: 13px;
-    min-height: 38px;
-    padding: 8px 10px;
-  }
-
-  .actionToolbar {
-    align-items: stretch;
-    border-top: 1px solid #f1f5f9;
-    box-sizing: border-box;
-    display: flex;
-    flex-direction: column;
-    gap: 8px;
-    padding-top: 10px;
-    width: 100%;
-  }
-
-  .primaryActionGroup {
-    align-items: stretch;
-    display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(130px, 1fr));
-    gap: 8px;
-    max-width: 100%;
-    min-width: 0;
-    width: 100%;
-
-    > button {
-      height: 42px;
-      justify-content: center;
-      min-height: 42px;
-      width: 100%;
-    }
-  }
-
-  .previewControls {
-    align-items: stretch;
-    display: flex;
-    flex-direction: column;
-    gap: 8px;
-    max-width: 100%;
-    min-width: 0;
-    width: 100%;
-
-    > button {
-      height: 42px;
-      justify-content: center;
-      min-height: 42px;
-      width: 100%;
-    }
-  }
-
-  .toggleVariablesBar > button {
-    height: 38px;
-    min-height: 38px;
-    max-width: 100%;
-    width: 100%;
-  }
-}
-
 @media (min-width: 769px) and (max-width: 1024px) {
   .metadataRow {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 
-  .metadataRow[data-has-scope-value="false"] {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-
-  .templateSelectField {
+  .templateSelectField,
+  .nameField {
     grid-column: span 2;
   }
 
-  .nameField,
   .typeField,
   .scopeField,
   .valueKeyField,
@@ -776,18 +747,23 @@
 }
 
 @include frm-mobile {
-  @include compactEmailEditor;
-}
-
-:global([class*="compactShell"]) {
-  @include compactEmailEditor;
-}
-
-@media (max-width: 375px) {
-  .metadataRow {
-    grid-template-columns: 1fr;
+  .metadataCard,
+  .contentEditorCard,
+  .previewSection {
+    border-radius: 6px;
+    gap: 12px;
+    padding: 12px;
   }
 
+  .metadataRow {
+    display: grid;
+    gap: 10px;
+    grid-template-columns: 1fr;
+    width: 100%;
+  }
+
+  .templateSelectField,
+  .nameField,
   .typeField,
   .scopeField,
   .valueKeyField,
@@ -797,7 +773,25 @@
     grid-column: 1 / -1;
   }
 
-  .primaryActionGroup {
-    grid-template-columns: 1fr;
+  .actionToolbar {
+    flex-direction: column;
+    gap: 10px;
+  }
+
+  .primaryActionGroup,
+  .previewControls {
+    width: 100%;
+
+    :global(.ms-Button) {
+      height: 44px;
+      min-height: 44px;
+      width: 100%;
+    }
+  }
+
+  .toggleVariablesBar > :global(.ms-Button) {
+    height: 44px;
+    min-height: 44px;
+    width: 100%;
   }
 }

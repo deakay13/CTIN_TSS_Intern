@@ -112,6 +112,25 @@ describe("FRM SharePoint mapping", () => {
   });
 
   it.each([
+    "Người yêu cầu&#58; {{RequesterName}}",
+    '<div class="ExternalClass">Người yêu cầu&amp;#58; {{RequesterName}}</div>',
+  ])("decodes SharePoint entities in an email body: %s", (body) => {
+    const email = mapEmailTemplateItem({
+      Id: 23,
+      TemplateEmailName: "Phân công xử lý",
+      TemplateType: "Progress",
+      ScopeType: "Default",
+      ScopeValueKey: null,
+      Priority: 100,
+      Status: "Published",
+      Subject: "Phân công {{TicketNumber}}",
+      Body: body,
+    });
+
+    expect(email.body).toBe("Người yêu cầu: {{RequesterName}}");
+  });
+
+  it.each([
     [{ Id: undefined, TemplateEmailName: "Tên mẫu" }, "Id"],
     [{ Id: "21", TemplateEmailName: "Tên mẫu" }, "Id"],
     [{ Id: 21, TemplateEmailName: undefined }, "TemplateEmailName"],

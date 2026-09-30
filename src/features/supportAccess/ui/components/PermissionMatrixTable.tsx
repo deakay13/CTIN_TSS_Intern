@@ -48,7 +48,7 @@ export const PermissionMatrixTable: React.FC<IPermissionMatrixTableProps> = ({ r
     {
       key: 'decision', name: 'Kết quả', minWidth: 125,
       onRender: (row: IPermissionPreviewRow) => (
-        <span style={{ ...decisionStyle(row.decision), borderRadius: 12, fontSize: 12, fontWeight: 600, padding: '4px 9px' }}>
+        <span style={{ ...decisionStyle(row.decision), borderRadius: 8, fontSize: 12, fontWeight: 600, padding: '4px 9px' }}>
           {row.decision === 'granted' ? 'Được cấp' : row.decision === 'indeterminate' ? 'Chưa xác minh đầy đủ' : 'Không có quyền'}
         </span>
       ),

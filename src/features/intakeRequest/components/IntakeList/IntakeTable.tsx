@@ -43,7 +43,7 @@ const renderIntakeBadge = (
 ): React.ReactElement => (
   <span
     className={styles.chip}
-    style={{ ...INTAKE_BADGE_STYLES[tone], borderRadius: "12px", padding: "2px 8px", width: "auto" }}
+    style={{ ...INTAKE_BADGE_STYLES[tone], borderRadius: "8px", padding: "2px 8px", width: "auto" }}
     title={title}
     role="status"
     aria-label={ariaLabel}

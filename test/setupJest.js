@@ -148,6 +148,10 @@ if (typeof global.navigator === "undefined") {
   global.navigator = global.window.navigator;
 }
 
+if (typeof global.crypto === "undefined") {
+  global.crypto = require("crypto").webcrypto;
+}
+
 // Jest's Node VM does not consistently expose the host AbortController even
 // when the supported Node runtime has one. Reuse the native implementation so
 // repository cancellation tests exercise the same API shape as production.

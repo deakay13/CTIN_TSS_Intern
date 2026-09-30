@@ -42,7 +42,7 @@ export const TssEmployeeCardList: React.FC<ITssEmployeeCardListProps> = ({
                 style={{
                   fontSize: "11px",
                   padding: "2px 8px",
-                  borderRadius: "12px",
+                  borderRadius: "8px",
                   fontWeight: 600,
                   background: isActive ? "#dcfce7" : "#f1f5f9",
                   color: isActive ? "#166534" : "#64748b",

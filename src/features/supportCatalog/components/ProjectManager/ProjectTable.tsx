@@ -58,7 +58,7 @@ const CustomerWarningBadge: React.FC<{ warning?: string }> = ({ warning }) => {
         display: "inline-flex",
         alignItems: "center",
         padding: "3px 8px", 
-        borderRadius: "999px", 
+        borderRadius: "8px",
         backgroundColor: bgColor, 
         border: `1px solid ${borderColor}`,
         color: color, 
