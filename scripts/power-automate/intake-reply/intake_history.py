@@ -38,7 +38,7 @@ def new_or_reply_intake():
             Set_Primary=setvar('IsPrimary', True),
         )),
         Read_Intake_Before_Write=http('GET', "_api/web/lists/getByTitle('TSS_IntakeRequests')/items(@{variables('IntakeId')})?$select=Id,Status,Created,ConfirmedTicketId/Id,MatchedTicketId/Id&$expand=ConfirmedTicketId,MatchedTicketId"),
-        Check_Intake_Not_Converted=guard("@and(empty(body('Read_Intake_Before_Write')?['ConfirmedTicketId']?['Id']),empty(body('Read_Intake_Before_Write')?['MatchedTicketId']?['Id']),not(contains(createArray('Confirmed','Routed'),body('Read_Intake_Before_Write')?['Status'])))", 'INTAKE_CONVERTED_DURING_RUN'),
+        Check_Intake_Not_Converted=guard("@and(equals(int(coalesce(body('Read_Intake_Before_Write')?['ConfirmedTicketId']?['Id'],0)),0),equals(int(coalesce(body('Read_Intake_Before_Write')?['MatchedTicketId']?['Id'],0)),0),not(contains(createArray('Confirmed','Routed'),body('Read_Intake_Before_Write')?['Status'])))", 'INTAKE_CONVERTED_DURING_RUN'),
         If_Primary_Code=condition("@variables('IsPrimary')", {
             'Update_Intake_Code': patch('TSS_IntakeRequests', "variables('IntakeId')", {
                 'IntakeCode': "@concat('INT-',formatDateTime(body('Read_Intake_Before_Write')?['Created'],'yyyy'),'-',string(variables('IntakeId')))"})}),

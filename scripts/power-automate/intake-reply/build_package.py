@@ -1,4 +1,11 @@
-"""Build an update package from the user's exported flow. No network/deployment.
+"""DEPRECATED (2026-09-30): do not build production/staging packages with this script.
+
+The deployed flow's source of truth is the patched ZIP in Downloads
+(TSS-IntakeEmailIngestion-{Production,Staging}-ToCc-Normalized-EmptyFix.zip). This generator
+lacks the To/Cc normalization actions, so rebuilding from it would silently drop them.
+Kept for reference and its offline tests only. Patch the ZIP instead.
+
+Build an update package from the user's exported flow. No network/deployment.
 
 Usage: python build_package.py --source ORIGINAL.zip --output NEW.zip
 """
@@ -7,6 +14,7 @@ import copy
 import hashlib
 import json
 import re
+import sys
 import zipfile
 from pathlib import Path
 from urllib.parse import urlsplit
@@ -43,11 +51,11 @@ def build_actions():
         Check_Parent_Ids=guard("@not(contains(outputs('Distinct_Intakes'),0))", 'MISSING_PARENT'),
         Read_Parents=loop("@outputs('Distinct_Intakes')", chain(
             Read_Parent=http('GET', "_api/web/lists/getByTitle('TSS_IntakeRequests')/items(@{items('Read_Parents')})?$select=Id,Status,ConfirmedTicketId/Id,MatchedTicketId/Id&$expand=ConfirmedTicketId,MatchedTicketId"),
-            Collect_Confirmed=condition("@not(empty(body('Read_Parent')?['ConfirmedTicketId']?['Id']))", {
+            Collect_Confirmed=condition("@greater(int(coalesce(body('Read_Parent')?['ConfirmedTicketId']?['Id'],0)),0)", {
                 'Add_Confirmed_Ticket': append('TicketIds', "@int(body('Read_Parent')?['ConfirmedTicketId']?['Id'])")}),
-            Collect_Matched=condition("@not(empty(body('Read_Parent')?['MatchedTicketId']?['Id']))", {
+            Collect_Matched=condition("@greater(int(coalesce(body('Read_Parent')?['MatchedTicketId']?['Id'],0)),0)", {
                 'Add_Matched_Ticket': append('TicketIds', "@int(body('Read_Parent')?['MatchedTicketId']?['Id'])")}),
-            Flag_Broken_Conversion=condition("@and(contains(createArray('Confirmed','Routed'),body('Read_Parent')?['Status']),empty(body('Read_Parent')?['ConfirmedTicketId']?['Id']),empty(body('Read_Parent')?['MatchedTicketId']?['Id']))", {
+            Flag_Broken_Conversion=condition("@and(contains(createArray('Confirmed','Routed'),body('Read_Parent')?['Status']),equals(int(coalesce(body('Read_Parent')?['ConfirmedTicketId']?['Id'],0)),0),equals(int(coalesce(body('Read_Parent')?['MatchedTicketId']?['Id'],0)),0))", {
                 'Add_Invalid_Parent': append('InvalidParents', "@items('Read_Parents')")}),
         )),
         Read_Mapped_Threads=items('TSS_TicketCommunicationThreads', 'Id,TicketId/Id,Audience',
@@ -201,4 +209,5 @@ if __name__ == '__main__':
     parser.add_argument('--source', required=True)
     parser.add_argument('--output', required=True)
     args = parser.parse_args()
+    print('WARNING: build_package.py is deprecated; output lacks the To/Cc normalization actions.', file=sys.stderr)
     print(json.dumps(build(args.source, args.output), indent=2))

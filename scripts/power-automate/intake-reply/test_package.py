@@ -58,6 +58,13 @@ class Expression:
         return node
 
 
+def empty(value):
+    """Power Automate empty() rejects numbers/booleans; null is empty."""
+    if value is not None and not isinstance(value, (str, list, dict)):
+        raise TypeError('empty() expects string, array or object, got ' + type(value).__name__)
+    return value is None or value == '' or value == [] or value == {}
+
+
 class RouteRunner:
     def __init__(self, messages=(), parents=None, mapped=(), dedup=(), incomplete=False, subject='Subject'):
         self.vars, self.results, self.current = {}, {}, {}
@@ -89,7 +96,7 @@ class RouteRunner:
             'items': lambda n: self.current[n], 'item': lambda: self.item,
             'coalesce': lambda *a: next((v for v in a if v is not None), None),
             'trim': lambda x: x.strip(), 'toLower': lambda x: x.lower(), 'length': len,
-            'empty': lambda x: x is None or x == '' or x == [] or x == {},
+            'empty': empty,
             'equals': lambda x, y: x == y, 'not': lambda x: not x,
             'and': lambda *a: all(a), 'or': lambda *a: any(a),
             'lessOrEquals': lambda x, y: x <= y, 'greater': lambda x, y: x > y,
