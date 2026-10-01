@@ -4,14 +4,13 @@ import { ConfirmDialog, CustomTextField, DropdownField } from "@core/ui/fields";
 import { InlineAlert } from "@core/ui/InlineAlert";
 import { SidePanel } from "@core/ui/SidePanel";
 import { Spinner } from "@core/ui/Spinner";
-import SearchBox from "@core/ui/SearchBox/SearchBox";
 import { formatSupportDataAccessMessage } from "@features/supportCore";
 
 import type { IRmaActor } from "../domain/RmaCommands";
 import type { RmaOutcome } from "../domain/RmaTypes";
 import type { RmaCaseService } from "../services/RmaCaseService";
 import type { RmaBulkCreateService } from "../services/RmaBulkCreateService";
-import type { IRmaBackfillCommand, RmaWorkflowService } from "../services/RmaWorkflowService";
+import type { RmaWorkflowService } from "../services/RmaWorkflowService";
 import { useRmaCreateVM } from "../viewmodels/useRmaCreateVM";
 import { RmaDeviceMultiSelect } from "./RmaDeviceMultiSelect";
 import styles from "../styles/RmaForms.module.scss";
@@ -25,6 +24,7 @@ export interface IRmaCreatePanelProps {
   readonly workflow?: Pick<RmaWorkflowService, "backfill">;
   readonly canCorrect?: boolean;
   readonly onDismiss: () => void;
+  readonly onCreated?: (rmaCaseId: number) => void;
   readonly onOpenDetail?: (rmaCaseId: number) => void;
 }
 
@@ -33,26 +33,6 @@ const outcomeOptions = [
   { value: "Repair", label: "Sửa chữa" },
   { value: "Replacement", label: "Thay thế" },
 ];
-
-const backfillStatusOptions = [
-  { value: "Draft", label: "Nháp" },
-  { value: "SubmittedToVendor", label: "Đã gửi hãng" },
-  { value: "VendorProcessing", label: "Hãng đang xử lý" },
-  { value: "GoodDeviceReceived", label: "Đã nhận thiết bị tốt" },
-  { value: "InstalledAndVerified", label: "Đã lắp đặt và xác minh" },
-  { value: "DefectiveDeviceReceived", label: "Đã nhận thiết bị lỗi" },
-  { value: "Closed", label: "Hoàn tất" },
-];
-
-const backfillRank = (status: IRmaBackfillCommand["targetStatus"]): number => ({
-  Draft: 0,
-  SubmittedToVendor: 1,
-  VendorProcessing: 2,
-  GoodDeviceReceived: 3,
-  InstalledAndVerified: 4,
-  DefectiveDeviceReceived: 5,
-  Closed: 6,
-})[status];
 
 const disabledMessages: Readonly<Record<string, string>> = {
   RMA_PERMISSION_DENIED: formatSupportDataAccessMessage("RMA"),
@@ -72,13 +52,9 @@ export const RmaCreatePanel: React.FC<IRmaCreatePanelProps> = (props) => {
     bulkService: props.bulkService,
     workflow: props.workflow,
     canCorrect: props.canCorrect,
+    onSuccess: props.onCreated,
   });
   const [showCloseConfirm, setShowCloseConfirm] = React.useState(false);
-  const [showAlternativeDevicePicker, setShowAlternativeDevicePicker] = React.useState(false);
-
-  React.useEffect(() => {
-    if (!props.isOpen) setShowAlternativeDevicePicker(false);
-  }, [props.isOpen]);
 
   const requestDismiss = (): void => {
     if (vm.isSubmitting) return;
@@ -91,28 +67,10 @@ export const RmaCreatePanel: React.FC<IRmaCreatePanelProps> = (props) => {
 
   const source = vm.prepared?.source;
   const ticketDeviceOption = vm.prepared?.deviceOptions.find((item) => item.isTicketDevice);
-  const showDevicePicker = showAlternativeDevicePicker || !ticketDeviceOption?.eligible;
-  const targetRank = backfillRank(vm.draft.targetStatus);
-
-  const availableBackfillStatusOptions = backfillStatusOptions.filter((option) => {
-    if (vm.draft.outcomeType === "Replacement") return true;
-    if (vm.draft.outcomeType === "Repair") {
-      return ["Draft", "SubmittedToVendor", "VendorProcessing", "GoodDeviceReceived", "Closed"]
-        .indexOf(option.value) >= 0;
-    }
-    return ["Draft", "SubmittedToVendor", "VendorProcessing"].indexOf(option.value) >= 0;
-  });
 
   const disabledMessage = vm.disabledReason
     ? disabledMessages[vm.disabledReason] || vm.disabledReason
     : undefined;
-
-  const deviceOptions = (vm.prepared?.deviceOptions || [])
-    .filter((item) => item.eligible && !item.isTicketDevice)
-    .map((item) => ({
-      value: String(item.device.id),
-      label: item.device.code,
-    }));
 
   const ownerOptions = (vm.prepared?.owners || []).map((item) => ({
     value: String(item.id),
@@ -233,19 +191,7 @@ export const RmaCreatePanel: React.FC<IRmaCreatePanelProps> = (props) => {
               {vm.resultState !== "success" && <ActionButton iconName="Refresh" label="Thử lại các thiết bị lỗi" onClick={() => void vm.retryFailed()} variant="full" />}
             </section>
           </div>
-        ) : vm.state === "success" && vm.successId ? (
-          <div style={{ padding: 20, display: "flex", flexDirection: "column", gap: 12, alignItems: "flex-start" }}>
-            <InlineAlert message="Hồ sơ RMA đã được tạo thành công." type="success" />
-            {props.onOpenDetail && (
-              <ActionButton
-                iconName="OpenInNewWindow"
-                label="Mở chi tiết RMA"
-                onClick={() => props.onOpenDetail?.(vm.successId as number)}
-                variant="full"
-              />
-            )}
-          </div>
-        ) : vm.state !== "loading" ? (
+        ) : vm.state !== "loading" && vm.state !== "success" ? (
           <div className={styles.formSections}>
             {/* Section 1: Ngữ cảnh phiếu yêu cầu */}
             <section className={styles.formSection}>
@@ -338,44 +284,32 @@ export const RmaCreatePanel: React.FC<IRmaCreatePanelProps> = (props) => {
                   required
                   value={vm.selectedDevice?.serialNumber || ticketDeviceOption?.device.serialNumber || ""}
                 />
-                <div className={styles.fullWidth}>
-                  <ActionButton
-                    iconName="Devices3"
-                    label="Chọn thiết bị khác trong dự án"
-                    onClick={() => setShowAlternativeDevicePicker(true)}
-                    size="small"
-                    variant="ghost"
-                  />
-                </div>
-                {showDevicePicker && <div className={styles.fullWidth}>
-                  <SearchBox
-                    loading={vm.projectDevicesState === "loading"}
-                    onChange={vm.setDeviceSearch}
-                    placeholder="Nhập mã, serial hoặc tên thiết bị"
-                    value={vm.deviceSearch}
-                  />
-                  {vm.deviceSearch.trim().length < 2 && (
-                    <div aria-live="polite" className={styles.deviceEmpty} role="status">
-                      Nhập ít nhất 2 ký tự để tìm thiết bị trong dự án.
-                    </div>
-                  )}
-                  {vm.deviceSearch.trim().length >= 2 && vm.projectDevicesState === "ready" && deviceOptions.length === 0 && (
-                    <div aria-live="polite" className={styles.deviceEmpty} role="status">
-                      Không tìm thấy thiết bị đủ điều kiện.
-                    </div>
-                  )}
-                  {vm.deviceSearch.trim().length >= 2 && deviceOptions.length > 0 && (
-                    <DropdownField
-                      error={vm.fieldErrors.oldDeviceId}
-                      label="Chọn thiết bị khác"
-                      onChange={(value) => vm.selectDevice(value ? Number(value) : undefined)}
-                      options={deviceOptions}
-                      placeholder="Chọn thiết bị trong kết quả tìm kiếm"
-                      required
-                      value={vm.draft.oldDeviceId ? String(vm.draft.oldDeviceId) : ""}
-                    />
-                  )}
-                </div>}
+                <CustomTextField
+                  label="Tên thiết bị mới"
+                  readOnly
+                  value={vm.selectedDevice?.name || ticketDeviceOption?.device.name || vm.selectedDevice?.code || ticketDeviceOption?.device.code || ""}
+                />
+                <CustomTextField
+                  error={vm.fieldErrors.newSerialCandidate}
+                  label="SN mới"
+                  onChange={(value) => vm.setField("newSerialCandidate", value)}
+                  placeholder="Nhập SN mới nếu đã nhận được từ hãng"
+                  value={vm.draft.newSerialCandidate}
+                />
+                <CustomTextField
+                  error={vm.fieldErrors.vendorRmaNumber}
+                  label="Mã RMA"
+                  onChange={(value) => vm.setField("vendorRmaNumber", value)}
+                  required
+                  value={vm.draft.vendorRmaNumber}
+                />
+                <CustomTextField
+                  error={vm.fieldErrors.vendorSrNumber}
+                  label="Mã SR"
+                  onChange={(value) => vm.setField("vendorSrNumber", value)}
+                  required
+                  value={vm.draft.vendorSrNumber}
+                />
                 <DropdownField
                   error={vm.fieldErrors.ownerId}
                   label="Người phụ trách"
@@ -421,17 +355,6 @@ export const RmaCreatePanel: React.FC<IRmaCreatePanelProps> = (props) => {
                   options={outcomeOptions}
                   value={vm.draft.outcomeType || "Pending"}
                 />
-                {vm.mode === "single" && <CustomTextField
-                  error={vm.fieldErrors.vendorSrNumber}
-                  label="Mã SR hãng (không bắt buộc khi nháp)"
-                  onChange={(value) => vm.setField("vendorSrNumber", value)}
-                  value={vm.draft.vendorSrNumber}
-                />}
-                {vm.mode === "single" && <CustomTextField
-                  label="Mã RMA hãng (không bắt buộc khi nháp)"
-                  onChange={(value) => vm.setField("vendorRmaNumber", value)}
-                  value={vm.draft.vendorRmaNumber}
-                />}
                 <div className={styles.fullWidth}>
                   <CustomTextField
                     label="Ghi chú"
@@ -444,121 +367,10 @@ export const RmaCreatePanel: React.FC<IRmaCreatePanelProps> = (props) => {
               </div>
             </section>
 
-            {/* Section 4: Nhập bù trạng thái (nếu có quyền canBackfill) */}
-            {vm.canBackfill && vm.mode === "single" && (
-              <section className={styles.formSection}>
-                <div className={styles.sectionHeader}>
-                  <h3>Nhập bù quy trình RMA</h3>
-                  <p>Dành cho trường hợp bổ sung hồ sơ đã thực hiện trước đó trong thực tế.</p>
-                </div>
-                <div className={styles.formGrid}>
-                  <div className={styles.fullWidth}>
-                    <DropdownField
-                      error={vm.fieldErrors.targetStatus}
-                      label="Nhập bù đến trạng thái"
-                      onChange={(value) =>
-                        vm.setField(
-                          "targetStatus",
-                          (value || "Draft") as IRmaBackfillCommand["targetStatus"],
-                        )
-                      }
-                      options={availableBackfillStatusOptions}
-                      value={vm.draft.targetStatus || "Draft"}
-                    />
-                  </div>
-                  {targetRank > 0 && (
-                    <div className={styles.fullWidth}>
-                      <CustomTextField
-                        error={vm.fieldErrors.backfillReason}
-                        label="Lý do nhập bù"
-                        onChange={(value) => vm.setField("backfillReason", value)}
-                        required
-                        value={vm.draft.backfillReason}
-                      />
-                    </div>
-                  )}
-                  {targetRank >= 1 && (
-                    <CustomTextField
-                      error={vm.fieldErrors.submittedToVendorAt}
-                      label="Ngày gửi hãng"
-                      onChange={(value) => vm.setField("submittedToVendorAt", value)}
-                      required
-                      type="date"
-                      value={vm.draft.submittedToVendorAt}
-                    />
-                  )}
-                  {targetRank >= 2 && (
-                    <CustomTextField
-                      error={vm.fieldErrors.vendorProcessingAt}
-                      label="Ngày hãng bắt đầu xử lý"
-                      onChange={(value) => vm.setField("vendorProcessingAt", value)}
-                      required
-                      type="date"
-                      value={vm.draft.vendorProcessingAt}
-                    />
-                  )}
-                  {targetRank >= 3 && (
-                    <CustomTextField
-                      error={vm.fieldErrors.goodDeviceReceivedAt}
-                      label="Ngày nhận thiết bị tốt"
-                      onChange={(value) => vm.setField("goodDeviceReceivedAt", value)}
-                      required
-                      type="date"
-                      value={vm.draft.goodDeviceReceivedAt}
-                    />
-                  )}
-                  {targetRank >= 3 && vm.draft.outcomeType === "Replacement" && (
-                    <CustomTextField
-                      error={vm.fieldErrors.newSerialCandidate}
-                      label="Serial thiết bị mới"
-                      onChange={(value) => vm.setField("newSerialCandidate", value)}
-                      required
-                      value={vm.draft.newSerialCandidate}
-                    />
-                  )}
-                  {targetRank >= 4 && (
-                    <CustomTextField
-                      error={vm.fieldErrors.customerInstalledAt}
-                      label="Ngày lắp đặt/xác minh"
-                      onChange={(value) => vm.setField("customerInstalledAt", value)}
-                      required
-                      type="date"
-                      value={vm.draft.customerInstalledAt}
-                    />
-                  )}
-                  {targetRank >= 5 && vm.draft.outcomeType === "Replacement" && (
-                    <CustomTextField
-                      error={vm.fieldErrors.defectiveDeviceReceivedAt}
-                      label="Ngày nhận thiết bị lỗi"
-                      onChange={(value) => vm.setField("defectiveDeviceReceivedAt", value)}
-                      required
-                      type="date"
-                      value={vm.draft.defectiveDeviceReceivedAt}
-                    />
-                  )}
-                  {targetRank >= 6 && vm.draft.outcomeType === "Replacement" && (
-                    <CustomTextField
-                      error={vm.fieldErrors.defectiveDeviceReturnedAt}
-                      label="Ngày trả thiết bị lỗi"
-                      onChange={(value) => vm.setField("defectiveDeviceReturnedAt", value)}
-                      required
-                      type="date"
-                      value={vm.draft.defectiveDeviceReturnedAt}
-                    />
-                  )}
-                  {vm.fieldErrors.backfillDates && (
-                    <div className={styles.fullWidth}>
-                      <InlineAlert message={vm.fieldErrors.backfillDates} type="error" />
-                    </div>
-                  )}
-                </div>
-              </section>
-            )}
-
             {/* Lưu ý nghiệp vụ */}
             {vm.draft.outcomeType === "Replacement" && (
               <div className={styles.infoBox}>
-                Serial thiết bị mới sẽ bắt buộc tại mốc “Nhận thiết bị tốt”; các mốc tương lai hiện để trống.
+                Serial thiết bị mới bắt buộc tại mốc “Nhận thiết bị tốt”. Device mới được hệ thống tạo khi xác nhận “Lắp đặt &amp; xác minh”.
               </div>
             )}
             <div className={styles.infoBox}>

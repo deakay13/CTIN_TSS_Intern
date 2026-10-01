@@ -124,26 +124,28 @@ export class RmaCaseService {
     const candidatesPromise: Promise<readonly IRmaDeviceSnapshot[]> = scope === "ticket"
       ? ticketDevicePromise.then((device) => device ? [device] : [])
       : this.mdm.listEligibleDevices(ticket.projectId);
-    const [project, candidates, ticketDevice] = await Promise.all([
+    const candidateAnalysisPromise = candidatesPromise.then(async (candidates) => {
+      const activeCandidates = candidates.filter((device) => this.isOperatingDevice(device));
+      const activeCases = this.cases.getActiveByDeviceIds
+        ? await this.cases.getActiveByDeviceIds(activeCandidates.map((device) => device.id))
+        : await Promise.all(activeCandidates.map((device) => this.cases.getActiveByDeviceId(device.id)))
+            .then((items) => items.filter((item): item is IRmaCase => Boolean(item)));
+      return { candidates, activeCandidates, activeCases };
+    });
+    const [project, ticketDevice, candidateAnalysis, owners, vendors, existingTicketRmas] = await Promise.all([
       this.mdm.getProjectById(ticket.projectId),
-      candidatesPromise,
       ticketDevicePromise,
+      candidateAnalysisPromise,
+      this.employees.listActive().then((items) => items.filter((owner) => owner.active)),
+      this.mdm.listVendors().then((items) => items.filter((vendor) => vendor.active)),
+      this.listAllTicketRmas(ticket.id),
     ]);
+    const { candidates, activeCandidates, activeCases } = candidateAnalysis;
     const ticketDeviceId = ticketDevice?.id || ticket.deviceId;
     if (!project || project.customerId !== ticket.customerId) {
       return this.disabled("RMA_TICKET_SCOPE_INCOMPLETE", { source: this.sourceFromTicket(ticket) });
     }
 
-    const activeCandidates = candidates.filter((device) => this.isOperatingDevice(device));
-    const [activeCases, owners, vendors, existingTicketRmas] = await Promise.all([
-      this.cases.getActiveByDeviceIds
-        ? this.cases.getActiveByDeviceIds(activeCandidates.map((device) => device.id))
-        : Promise.all(activeCandidates.map((device) => this.cases.getActiveByDeviceId(device.id)))
-            .then((items) => items.filter((item): item is IRmaCase => Boolean(item))),
-      this.employees.listActive().then((items) => items.filter((owner) => owner.active)),
-      this.mdm.listVendors().then((items) => items.filter((vendor) => vendor.active)),
-      this.listAllTicketRmas(ticket.id),
-    ]);
     const activeCasesByDeviceId = new Map(activeCases.map((item) => [item.oldDeviceId, item]));
     const activeVendorIds = new Set(vendors.map((vendor) => vendor.id));
     const deviceOptions = candidates.map((device): IRmaCreateDeviceOption => {
@@ -197,10 +199,11 @@ export class RmaCaseService {
       );
     }
 
-    const [assignee, actorEmployee] = await Promise.all([
-      ticket.primaryAssigneeEmail ? this.employees.findByEmail(ticket.primaryAssigneeEmail) : Promise.resolve(undefined),
-      this.employees.findByEmail(actor.email),
-    ]);
+    const ownersByEmail = new Map(owners.map((owner) => [owner.email.trim().toLowerCase(), owner]));
+    const assignee = ticket.primaryAssigneeEmail
+      ? ownersByEmail.get(ticket.primaryAssigneeEmail.trim().toLowerCase())
+      : undefined;
+    const actorEmployee = ownersByEmail.get(actor.email.trim().toLowerCase());
     const selectedOwner = assignee?.active ? assignee : actorEmployee?.active ? actorEmployee : owners[0];
 
     return {
@@ -326,6 +329,14 @@ export class RmaCaseService {
   }> {
     const ticket = await this.requiredTicket(command.ticketId);
     this.assertTicketTypeAllowsRma(ticket);
+    const vendorSrNumber = this.optionalText(command.vendorSrNumber);
+    const vendorRmaNumber = this.optionalText(command.vendorRmaNumber);
+    if (!vendorSrNumber || !vendorRmaNumber) {
+      throw new RmaDomainError(
+        "RMA_REQUIRED_FIELD_MISSING",
+        "Mã RMA hãng và mã SR hãng là bắt buộc khi tạo RMA.",
+      );
+    }
 
     const existing = await this.cases.getByOpenOperationKey(command.openOperationKey);
     if (existing) {
@@ -336,15 +347,15 @@ export class RmaCaseService {
     const resource = this.resourceFromTicket(ticket);
     await this.assertAllowed(command.actor.email, RMA_PERMISSION_ACTION_CODES.create, resource);
 
-    const [device, project, owner] = await Promise.all([
+    const [device, project, owner, active] = await Promise.all([
       this.mdm.getDeviceById(command.oldDeviceId),
       this.mdm.getProjectById(ticket.projectId),
       this.employees.getById(command.ownerId),
+      this.cases.getActiveByDeviceId(command.oldDeviceId),
     ]);
     if (!device || !project) {
       throw new RmaDomainError("RMA_DEVICE_PROJECT_MISMATCH", "Không tìm thấy thiết bị hoặc dự án để tạo RMA.");
     }
-    const active = await this.cases.getActiveByDeviceId(device.id);
     const eligibility = evaluateRmaEligibility({
       ticketStatus: ticket.status,
       ticketCustomerId: ticket.customerId,
@@ -383,10 +394,13 @@ export class RmaCaseService {
       ownerName: owner.displayName,
       ownerEmail: owner.email,
       vendorId: command.vendorId,
-      vendorSrNumber: this.optionalText(command.vendorSrNumber),
-      vendorRmaNumber: this.optionalText(command.vendorRmaNumber),
+      vendorSrNumber,
+      vendorRmaNumber,
       rmaCreatedAt: command.rmaCreatedAt,
       outcomeType: command.outcomeType,
+      newSerialCandidate: command.outcomeType === "Replacement"
+        ? this.optionalText(this.mdm.normalizeSerial(command.newSerialCandidate || ""))
+        : undefined,
       status: "Draft",
       notes: this.optionalText(command.notes),
       activeDeviceKey: buildActiveDeviceKey(device.id),
@@ -576,16 +590,18 @@ export class RmaCaseService {
       persistenceState: "Pending",
       attemptCount: 1,
     });
-    const event = began.event.persistenceState === "Completed"
-      ? began.event
-      : await this.events.markCompleted(began.event.id, began.event.version);
-    const consistent = current.consistencyState === "Consistent"
-      ? current
-      : await this.cases.update(current.id, {
+    const [event, consistent] = await Promise.all([
+      began.event.persistenceState === "Completed"
+        ? Promise.resolve(began.event)
+        : this.events.markCompleted(began.event.id, began.event.version),
+      current.consistencyState === "Consistent"
+        ? Promise.resolve(current)
+        : this.cases.update(current.id, {
           consistencyState: "Consistent",
           pendingOperationKey: undefined,
           lastErrorCode: undefined,
-        }, current.version);
+        }, current.version),
+    ]);
     if (runPostCommit) await this.runEffects({ rmaCase: consistent, event, actor, operationKey });
     return consistent;
   }

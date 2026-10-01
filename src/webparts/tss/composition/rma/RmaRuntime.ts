@@ -229,7 +229,7 @@ class MockRmaMdmPort implements IRmaMdmPort {
   }
   public async ensureOldDeviceReplaced(id: number): Promise<{ value: IRmaDeviceSnapshot; changed: boolean }> {
     const device = this.devices.find((item) => item.id === id) as IRmaDeviceSnapshot;
-    const changed = device.status !== "Replaced"; if (changed) Object.assign(device, { status: "Replaced" });
+    const changed = device.status !== "Retired"; if (changed) Object.assign(device, { status: "Retired" });
     return { value: device, changed };
   }
   public async ensureReplacementLineage(input: Parameters<IRmaMdmPort["ensureReplacementLineage"]>[0]): Promise<{ value: IRmaReplacementLineage; created: boolean }> {

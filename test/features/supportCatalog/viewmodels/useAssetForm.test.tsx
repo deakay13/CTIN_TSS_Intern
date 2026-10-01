@@ -1,46 +1,12 @@
 import { act, create } from "react-test-renderer";
 import * as React from "react";
-import { parseAssetFormDate, useAssetForm } from "../../../../src/features/supportCatalog/viewmodels/useAssetForm";
+import { useAssetForm } from "../../../../src/features/supportCatalog/viewmodels/useAssetForm";
 
 describe("useAssetForm - Unit Tests", () => {
   let onSaveMock: jest.Mock;
 
   beforeEach(() => {
     onSaveMock = jest.fn().mockResolvedValue({});
-  });
-
-  it("parses the date format emitted by DateField", () => {
-    expect(parseAssetFormDate("14/08/2026")?.toISOString()).toBe("2026-08-14T00:00:00.000Z");
-    expect(parseAssetFormDate("30/08/2026")?.toISOString()).toBe("2026-08-30T00:00:00.000Z");
-  });
-
-  it("shows a validation message instead of throwing for an invalid date", async () => {
-    let hook: any;
-    create(<TestHook callback={(res) => (hook = res)} />);
-
-    act(() => {
-      hook.setDraft({
-        assetCode: "AST-INVALID-DATE",
-        assetName: "Thiết bị kiểm tra ngày",
-        assetType: "Switch",
-        techGroup: "Network",
-        serialNumber: "SN-INVALID-DATE",
-        vendorName: "Cisco",
-        partNumber: "PN-INVALID-DATE",
-        installationLocation: "",
-        warrantyStartAt: "31/02/2026",
-        warrantyEndAt: "30/08/2026",
-        supportProjectId: 10,
-        status: "Operating",
-      });
-    });
-
-    await act(async () => {
-      await hook.handleSave();
-    });
-
-    expect(hook.formError).toBe("Ngày hỗ trợ không hợp lệ. Vui lòng nhập theo định dạng ngày/tháng/năm.");
-    expect(onSaveMock).not.toHaveBeenCalled();
   });
 
   function TestHook({ callback, onCreated }: { callback: (hookResult: any) => void; onCreated?: jest.Mock }): JSX.Element | null {
@@ -75,8 +41,6 @@ describe("useAssetForm - Unit Tests", () => {
         vendorName: "Cisco",
         partNumber: "C9300",
         installationLocation: "Rack A1",
-        warrantyStartAt: "2026-01-01",
-        warrantyEndAt: "2028-12-31",
         supportProjectId: 10,
         status: "Operating",
       });
@@ -97,42 +61,12 @@ describe("useAssetForm - Unit Tests", () => {
     );
   });
 
-  it("saves DateField values as ISO dates", async () => {
+  it("does not preload relation dates into the device editing draft", () => {
     let hook: any;
-    create(<TestHook callback={(res) => (hook = res)} />);
-
-    act(() => {
-      hook.setDraft({
-        assetCode: "AST-DISPLAY-DATE",
-        assetName: "Thiết bị định dạng ngày",
-        assetType: "Switch",
-        techGroup: "Network",
-        serialNumber: "SN-DISPLAY-DATE",
-        vendorName: "Cisco",
-        partNumber: "PN-DISPLAY-DATE",
-        installationLocation: "",
-        warrantyStartAt: "14/08/2026",
-        warrantyEndAt: "30/08/2026",
-        supportProjectId: 10,
-        status: "Operating",
-      });
-    });
-
-    await act(async () => {
-      await hook.handleSave();
-    });
-
-    expect(onSaveMock).toHaveBeenCalledWith(
-      expect.objectContaining({
-        warrantyStartAt: expect.any(Date),
-        warrantyEndAt: expect.any(Date),
-      }),
-      undefined,
-    );
-
-    const savedDraft = onSaveMock.mock.calls[0][0];
-    expect(savedDraft.warrantyStartAt.toISOString()).toBe("2026-08-14T00:00:00.000Z");
-    expect(savedDraft.warrantyEndAt.toISOString()).toBe("2026-08-30T00:00:00.000Z");
+    create(<TestHook callback={result => (hook = result)} />);
+    act(() => hook.openEditModal({ id: 1, assetCode: "D1", warrantyStartAt: new Date("2026-01-01"), warrantyEndAt: new Date("2027-01-01") }));
+    expect(hook.draft.warrantyStartAt).toBeUndefined();
+    expect(hook.draft.warrantyEndAt).toBeUndefined();
   });
 
   it("keeps Customer context for guided creation and notifies the next Project step", async () => {

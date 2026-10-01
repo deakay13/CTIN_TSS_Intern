@@ -15,8 +15,8 @@ describe("AssetMapper - Unit Tests", () => {
         SerialNumberNormalized: "SN-CS-9300-X123",
         PartNumber: "C9300-48P-A",
         InstallationLocation: "Data Center Tầng 3",
-        SupportStartAt: "2026-01-01T00:00:00Z",
-        SupportEndAt: "2028-12-31T23:59:59Z",
+        relationSupportStartAt: "2026-01-01T00:00:00Z",
+        relationSupportEndAt: "2028-12-31T23:59:59Z",
         Status: "Operating",
       };
 
@@ -40,6 +40,12 @@ describe("AssetMapper - Unit Tests", () => {
       expect(result.warrantyEndAt).toBeDefined();
     });
 
+    it("ignores dates stored on the device master", () => {
+      const mapped = AssetMapper.mapAsset({ Id: 1, DeviceCode: "D1", Status: "Operating", SupportStartAt: "2020-01-01", SupportEndAt: "2099-01-01" });
+      expect(mapped.warrantyStartAt).toBeUndefined();
+      expect(mapped.warrantyEndAt).toBeUndefined();
+    });
+
     it("handles string fallback for vendor name and part number", () => {
       const mockItem = {
         Id: 202,
@@ -53,7 +59,7 @@ describe("AssetMapper - Unit Tests", () => {
       expect(result.id).toBe(202);
       expect(result.vendorName).toBe("Juniper Networks");
       expect(result.partNumber).toBe("PN-GENERIC");
-      expect(result.status).toBe("Replaced");
+      expect(result.status).toBe("Retired");
     });
 
     it("rejects invalid status values instead of silently changing them", () => {
@@ -68,8 +74,8 @@ describe("AssetMapper - Unit Tests", () => {
 
     it("normalizes legacy Vietnamese SharePoint status values", () => {
       expect(AssetMapper.mapAsset({ Id: 204, DeviceCode: "AST-VI-1", Status: "Đang hoạt động" }).status).toBe("Operating");
-      expect(AssetMapper.mapAsset({ Id: 205, DeviceCode: "AST-VI-2", Status: "Đã thay thế" }).status).toBe("Replaced");
-      expect(AssetMapper.mapAsset({ Id: 208, DeviceCode: "AST-VI-5", Status: "Thay thế" }).status).toBe("Replaced");
+      expect(AssetMapper.mapAsset({ Id: 205, DeviceCode: "AST-VI-2", Status: "Đã thay thế" }).status).toBe("Retired");
+      expect(AssetMapper.mapAsset({ Id: 208, DeviceCode: "AST-VI-5", Status: "Thay thế" }).status).toBe("Retired");
       expect(AssetMapper.mapAsset({ Id: 206, DeviceCode: "AST-VI-3", Status: "Đã trả lại" }).status).toBe("Returned");
       expect(AssetMapper.mapAsset({ Id: 207, DeviceCode: "AST-VI-4", Status: "Ngưng sử dụng" }).status).toBe("Retired");
     });

@@ -1,3 +1,4 @@
+/** @jest-environment jsdom */
 import {
   escapeEmailHtml,
   isValidEmailCtaUrl,
@@ -54,6 +55,25 @@ describe("standardEmailRenderer", () => {
   });
 
   describe("renderStandardEmailHtml", () => {
+    it("separates the request description from the notification and signature without duplication", () => {
+      const description = "Kính gửi bộ phận hỗ trợ,\nLỗi kết nối <máy chủ> & mạng.\nTrân trọng.";
+      const html = renderStandardEmailHtml({
+        title: "Phân công phiếu",
+        contentText: `Phiếu đã được phân bổ.\nMô tả: ${description}\n\nVui lòng truy cập TSS.\nTrân trọng,\nHệ thống TSS`,
+        contentHighlight: { label: "Nội dung yêu cầu", text: description },
+      });
+      const document = new DOMParser().parseFromString(html, "text/html");
+      const panel = document.querySelector(".tss-request-description");
+      expect(panel?.textContent).toContain("Nội dung yêu cầu");
+      expect(panel?.textContent).toContain("Lỗi kết nối <máy chủ> & mạng.");
+      expect(panel?.textContent).not.toContain("Vui lòng truy cập TSS.");
+      expect(document.body.textContent?.match(/Lỗi kết nối/g)).toHaveLength(1);
+      expect(document.body.textContent).not.toContain("Mô tả:");
+      expect(html).toContain("&lt;máy chủ&gt; &amp; mạng.");
+      expect(html.indexOf("Phiếu đã được phân bổ.")).toBeLessThan(html.indexOf('class="tss-request-description"'));
+      expect(html.indexOf('class="tss-request-description"')).toBeLessThan(html.indexOf("Vui lòng truy cập TSS."));
+    });
+
     it("renders complete email layout with header, greeting, intro, details, CTA, and footer", () => {
       const model: IStandardEmailModel = {
         brandName: "CTIN - TSS",

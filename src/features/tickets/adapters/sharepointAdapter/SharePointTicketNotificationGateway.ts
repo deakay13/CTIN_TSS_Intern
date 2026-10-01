@@ -1,6 +1,6 @@
 import type { WebPartContext } from "@microsoft/sp-webpart-base";
 
-import type { IEmailNotificationPayload } from "@core/services";
+import type { IHighlightedEmailNotificationPayload } from "@features/supportCore/email/standardEmailModel";
 import {
   ENV_TSS_EMPLOYEES_LIST_TITLE,
   ENV_TSS_NOTIFICATION_LOGS_LIST_TITLE,
@@ -28,7 +28,7 @@ interface INotificationRecipient { email: string; displayName: string; role: str
 interface IPreparedNotificationLog { id: number; key: string; status: string; retryCount: number; recipient: INotificationRecipient; }
 
 interface ITicketNotificationEmailSender {
-  sendEmail(payload: IEmailNotificationPayload): Promise<boolean>;
+  sendEmail(payload: IHighlightedEmailNotificationPayload): Promise<boolean>;
 }
 
 const formatTicketSeverityForEmail = (ticket: { severityCode?: string; severityLevel?: string }): string => {
@@ -133,6 +133,7 @@ export class SharePointTicketNotificationGateway extends ListRepository implemen
           receiver: { email: log.recipient.email, name: log.recipient.displayName },
           subject: rendered.subject,
           emailContent: rendered.body,
+          contentHighlight: { label: "Nội dung yêu cầu", text: formatSupportText(ticket.description) },
           idempotencyKey: log.key,
           notificationLogId: log.id,
           ticketId: ticket.id,

@@ -1,27 +1,15 @@
 import * as React from "react";
-import Modal from "@core/ui/Modal/Modal";
+import SidePanel from "@core/ui/SidePanel/SidePanel";
 import ActionButton from "@core/ui/buttons/ActionButton";
 import CustomTextField from "@core/ui/fields/CustomTextField";
-import DateField from "@core/ui/DateField/DateField";
 import DropdownField2 from "../FeatureDropdownField2";
 import { InlineAlert } from "@core/ui/InlineAlert";
 import { type IAssetFormValues, EMPTY_DRAFT } from "../../viewmodels/useAssetForm";
 import { type AssetStatus } from "../../models/IAsset";
 import { type IAssetCreationContext } from "../../viewmodels/useAssetForm";
-import { MdmLockedRelationField } from "../../ui/MdmLockedRelationField";
 import { ConfirmDialog } from "@core/ui/fields";
-
-const parseDateFilter = (val?: string): Date | null => {
-  if (!val || !val.trim()) return null;
-  if (val.includes("/")) {
-    const parts = val.split("/").map(Number);
-    if (parts.length === 3 && parts[0] && parts[1] && parts[2]) {
-      return new Date(parts[2], parts[1] - 1, parts[0]);
-    }
-  }
-  const d = new Date(val);
-  return isNaN(d.getTime()) ? null : d;
-};
+import { DeviceSupportPeriodEditor } from "./DeviceSupportPeriodEditor";
+import type { useDeviceSupportPeriods } from "../../viewmodels/useDeviceSupportPeriods";
 
 export interface IAssetFormModalProps {
   isOpen: boolean;
@@ -43,6 +31,12 @@ export interface IAssetFormModalProps {
   isConfirmationOpen?: boolean;
   onConfirmSave?: () => void | Promise<void>;
   onCancelConfirmation?: () => void;
+  supportPeriodsVM?: ReturnType<typeof useDeviceSupportPeriods>;
+  projectsError?: string;
+  onRetryProjects?: () => void;
+  vendorsError?: string;
+  isVendorsLoading?: boolean;
+  onRetryVendors?: () => void;
 }
 
 export const getAssetPrimaryGridColumns = (isMobile: boolean, isTablet: boolean): string =>
@@ -57,12 +51,13 @@ export const AssetFormModal: React.FC<IAssetFormModalProps> = ({
   isOpen, onClose, editingId, draft, setDraft, formError, vmError, isSaving, onSubmit,
   isMobile, isTablet, projectFormOptions, vendorFormOptions, statusFormOptions, creationContext, onSkipDevice,
   isConfirmationOpen = false, onConfirmSave, onCancelConfirmation,
+  supportPeriodsVM, projectsError, onRetryProjects,
+  vendorsError, isVendorsLoading, onRetryVendors,
 }) => {
   const [validationAttempted, setValidationAttempted] = React.useState(false);
   const fieldErrors = {
-    code: validationAttempted && !draft.assetCode.trim() ? "Vui lòng nhập Mã thiết bị." : getFieldError(formError, ["Mã thiết bị"]),
     name: validationAttempted && !draft.assetName.trim() ? "Vui lòng nhập Tên thiết bị." : getFieldError(formError, ["Tên thiết bị"]),
-    vendor: validationAttempted && !draft.vendorName ? "Vui lòng chọn Hãng sản xuất." : getFieldError(formError, ["Hãng sản xuất"]),
+    vendor: validationAttempted && !draft.vendorId ? "Vui lòng chọn Nhà cung cấp." : getFieldError(formError, ["Nhà cung cấp"]),
     partNumber: validationAttempted && !draft.partNumber.trim() ? "Vui lòng nhập Part Number." : getFieldError(formError, ["Part Number"]),
     serialNumber: validationAttempted && !draft.serialNumber.trim() ? "Vui lòng nhập Serial Number." : getFieldError(formError, ["Serial"]),
   };
@@ -72,6 +67,7 @@ export const AssetFormModal: React.FC<IAssetFormModalProps> = ({
     onSubmit(event);
   };
   const canSkipDevice = !editingId && Boolean(creationContext && onSkipDevice);
+  const busy = isSaving || Boolean(supportPeriodsVM?.saving);
 
   React.useEffect(() => {
     if (!isOpen) setValidationAttempted(false);
@@ -79,11 +75,11 @@ export const AssetFormModal: React.FC<IAssetFormModalProps> = ({
 
   return (
     <>
-    <Modal
+    <SidePanel
       isOpen={isOpen}
-      onClose={onClose}
+      onClose={() => { if (!busy) onClose(); }}
       title={editingId ? "Cập nhật thông tin thiết bị" : "Thêm thiết bị mới"}
-      size={isMobile ? "fullscreen" : isTablet ? "medium" : "large"}
+      width={isTablet ? "wide" : "extra-wide"}
       headerIcon={editingId ? "Edit" : "Add"}
       closeOnOverlayClick={false}
       footer={
@@ -93,6 +89,7 @@ export const AssetFormModal: React.FC<IAssetFormModalProps> = ({
               variant="ghost"
               iconName="Clear"
               label="Huỷ"
+              disabled={busy}
               onClick={() => {
                 setDraft(EMPTY_DRAFT);
                 onClose();
@@ -104,7 +101,7 @@ export const AssetFormModal: React.FC<IAssetFormModalProps> = ({
               variant="ghost"
               iconName="Forward"
               label="Bỏ qua thiết bị"
-              disabled={isSaving}
+              disabled={busy}
               onClick={() => {
                 setDraft(EMPTY_DRAFT);
                 onSkipDevice!();
@@ -115,7 +112,7 @@ export const AssetFormModal: React.FC<IAssetFormModalProps> = ({
             variant="full"
             iconName="Save"
             label={isSaving ? "Đang lưu..." : editingId ? "Cập nhật" : "Tạo thiết bị"}
-            disabled={isSaving}
+            disabled={busy || isVendorsLoading || Boolean(vendorsError) || Boolean(supportPeriodsVM?.loading)}
             buttonType="submit"
             onClick={() => {
               const form = document.getElementById("asset-catalog-modal-form") as HTMLFormElement;
@@ -125,13 +122,16 @@ export const AssetFormModal: React.FC<IAssetFormModalProps> = ({
         </div>
       }
     >
-      {(vmError || (formError && !hasInlineErrors)) && (
+      {(vmError || formError || hasInlineErrors) && (
         <div style={{ marginBottom: "16px" }}>
-          <InlineAlert type="error" message={formError || vmError || ""} />
+          <InlineAlert type="error" message={formError || vmError || "Vui lòng kiểm tra các trường bắt buộc."} />
         </div>
       )}
 
-      <form id="asset-catalog-modal-form" onSubmit={(event) => { event.preventDefault(); handleSubmit(event); }}>
+      {isVendorsLoading && <div role="status">Đang tải Nhà cung cấp...</div>}
+      {vendorsError && <div><InlineAlert type="error" message={vendorsError} /><ActionButton label="Tải lại Nhà cung cấp" iconName="Refresh" variant="ghost" onClick={onRetryVendors} /></div>}
+      {!isVendorsLoading && !vendorsError && vendorFormOptions.length === 0 && <InlineAlert type="info" message="Chưa có Nhà cung cấp đang hoạt động để chọn." />}
+      <form id="asset-catalog-modal-form" onSubmit={(event) => { event.preventDefault(); if (!busy && !isVendorsLoading && !vendorsError) handleSubmit(event); }}>
         <div
           style={{
             display: "grid",
@@ -140,25 +140,24 @@ export const AssetFormModal: React.FC<IAssetFormModalProps> = ({
             marginBottom: "16px",
           }}
         >
-          <CustomTextField label="Mã Thiết bị" required value={draft.assetCode} error={fieldErrors.code} placeholder="VD: ASSET-2026-001" onChange={(val) => setDraft((curr) => ({ ...curr, assetCode: val }))} />
           <CustomTextField label="Tên Thiết bị" required value={draft.assetName} error={fieldErrors.name} placeholder="VD: Switch Cisco Catalyst 9300" onChange={(val) => setDraft((curr) => ({ ...curr, assetName: val }))} />
 
 
 
-          <DropdownField2 label="Hãng" className="required-dropdown" error={fieldErrors.vendor} searchable placeholder="Chọn Hãng sản xuất..." value={draft.vendorName} options={vendorFormOptions} onChange={(val) => setDraft((curr) => ({ ...curr, vendorName: val }))} />
+          <DropdownField2 label="Nhà cung cấp" required error={fieldErrors.vendor} searchable placeholder="Chọn Nhà cung cấp..." value={draft.vendorId ? String(draft.vendorId) : ""} options={vendorFormOptions} onChange={(val) => setDraft((curr) => ({ ...curr, vendorId: Number(val) || undefined, vendorName: vendorFormOptions.find(option => option.value === val)?.vendorName || "" }))} />
           <CustomTextField label="Part Number" required value={draft.partNumber} error={fieldErrors.partNumber} placeholder="VD: C9300-48U-A" onChange={(val) => setDraft((curr) => ({ ...curr, partNumber: val }))} />
           <CustomTextField label="Serial Number" required value={draft.serialNumber} error={fieldErrors.serialNumber} placeholder="VD: FOC2438L0AA" onChange={(val) => setDraft((curr) => ({ ...curr, serialNumber: val }))} />
-          <DateField label="Bắt đầu hỗ trợ" value={draft.warrantyStartAt} error={getFieldError(formError, ["Ngày hỗ trợ"])} minDate={editingId ? undefined : new Date(new Date().getFullYear(), new Date().getMonth(), new Date().getDate())} onChange={(val) => setDraft((curr) => ({ ...curr, warrantyStartAt: val }))} />
-          <DateField label="Kết thúc hỗ trợ" value={draft.warrantyEndAt} error={getFieldError(formError, ["Ngày hỗ trợ"])} minDate={parseDateFilter(draft.warrantyStartAt) ? new Date(parseDateFilter(draft.warrantyStartAt)!.getTime() + 86400000) : new Date(new Date().getFullYear(), new Date().getMonth(), new Date().getDate())} onChange={(val) => setDraft((curr) => ({ ...curr, warrantyEndAt: val }))} />
           <DropdownField2 label="Trạng thái" className="required-dropdown" placeholder="Chọn Trạng thái..." value={draft.status} options={statusFormOptions} onChange={(val) => setDraft((curr) => ({ ...curr, status: val as AssetStatus }))} />
           <CustomTextField label="Vị trí lắp đặt" value={draft.installationLocation} placeholder="VD: Tủ rack A1, Tầng 3" onChange={(val) => setDraft((curr) => ({ ...curr, installationLocation: val }))} />
         </div>
+        {supportPeriodsVM && <DeviceSupportPeriodEditor vm={supportPeriodsVM} deviceId={editingId} projectOptions={projectFormOptions}
+          columns={getAssetPrimaryGridColumns(isMobile, isTablet)} disabled={busy} projectsError={projectsError} onRetryProjects={onRetryProjects} />}
       </form>
-    </Modal>
+    </SidePanel>
     <ConfirmDialog
       open={isConfirmationOpen}
-      title="Xác nhận đổi trạng thái Thiết bị"
-      subText="Đổi trạng thái Thiết bị có thể ảnh hưởng đến Ticket đang mở. Bạn có chắc chắn muốn tiếp tục?"
+      title="Xác nhận cập nhật thiết bị"
+      subText="Thay đổi trạng thái hoặc thời hạn hỗ trợ có thể ảnh hưởng đến Ticket và cảnh báo của thiết bị. Bạn muốn lưu thay đổi?"
       confirmLabel="Xác nhận"
       cancelLabel="Huỷ"
       onConfirm={() => { void onConfirmSave?.(); }}

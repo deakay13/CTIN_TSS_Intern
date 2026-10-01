@@ -44,16 +44,8 @@ export const buildSlaTimelineGroups = (
   const options: Array<IReportSlaTimelineGroupOption & { _eligibleTotal: number }> = Array.from(groups.entries()).map(([key, groupRows]) => {
     const severityKey = groupRows[0].severityKey;
     const slaDefinitionKey = groupRows[0].slaDefinitionKey;
-    
-    let severityLabel = severityKey;
-    const normalized = severityKey.toLowerCase();
-    if (normalized.includes("critical")) severityLabel = "Nghiêm trọng";
-    else if (normalized.includes("high")) severityLabel = "Cao";
-    else if (normalized.includes("medium")) severityLabel = "Trung bình";
-    else if (normalized.includes("low")) severityLabel = "Thấp";
-    else if (normalized.includes("warranty")) severityLabel = "Bảo hành";
-      
-    const label = `${severityLabel} · ${slaDefinitionKey.split("@")[0]}`;
+
+    const label = `${severityKey} · ${slaDefinitionKey.split("@")[0]}`;
 
     return {
       key,

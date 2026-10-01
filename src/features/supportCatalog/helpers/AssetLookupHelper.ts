@@ -8,32 +8,11 @@ export class AssetLookupHelper {
 
     const target = vendorNameOrCode.trim().toLowerCase();
     try {
-      let vendors: any[] = [];
-      try {
-        vendors = await repo.getAllItems<any>("TSS_Vendor");
-      } catch {
-        vendors = await repo.getAllItems<any>("TSS_Vendors");
-      }
+      const vendors = await repo.getAllItems<any>("TSS_Vendor", { select: ["Id", "VendorID", "VendorName"], top: 500 });
       if (!vendors || vendors.length === 0) return undefined;
 
-      let match = vendors.find(
-        (v) =>
-          (v.VendorID && String(v.VendorID).trim().toLowerCase() === target) ||
-          (v.VendorCode && String(v.VendorCode).trim().toLowerCase() === target) ||
-          (v.VendorName && String(v.VendorName).trim().toLowerCase() === target)
-      );
-      if (!match) {
-        match = vendors.find(
-          (v) =>
-            (v.VendorID && String(v.VendorID).trim().toLowerCase().includes(target)) ||
-            (v.VendorCode && String(v.VendorCode).trim().toLowerCase().includes(target)) ||
-            (v.VendorName && String(v.VendorName).trim().toLowerCase().includes(target)) ||
-            target.includes(String(v.VendorName || "").trim().toLowerCase()) ||
-            target.includes(String(v.VendorID || "").trim().toLowerCase()) ||
-            target.includes(String(v.VendorCode || "").trim().toLowerCase())
-        );
-      }
-      return match ? match.Id : undefined;
+      const matches = vendors.filter(v => String(v.VendorID || "").trim().toLowerCase() === target || String(v.VendorName || "").trim().toLowerCase() === target);
+      return matches.length === 1 ? matches[0].Id : undefined;
     } catch {
       // ignore
     }

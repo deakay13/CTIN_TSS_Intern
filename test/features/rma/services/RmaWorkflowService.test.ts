@@ -269,6 +269,25 @@ describe("RmaWorkflowService", () => {
     })).rejects.toMatchObject({ code: "RMA_INVALID_TRANSITION" });
   });
 
+  test("normalizes a corrected replacement serial and locks it after the new Device exists", async () => {
+    const editable = await fixture({ outcomeType: "Replacement", newSerialCandidate: "NEW-01" });
+    const corrected = await editable.service.correct({
+      actor, rmaCaseId: editable.initial.id, expectedVersion: editable.initial.version,
+      operationKey: "correction-new-serial", reason: "Sửa serial theo tem thiết bị",
+      patch: { newSerialCandidate: " new-02 " },
+    });
+    expect(corrected.newSerialCandidate).toBe("NEW-02");
+
+    const finalized = await fixture({
+      outcomeType: "Replacement", newSerialCandidate: "NEW-01", newDeviceId: 777,
+    });
+    await expect(finalized.service.correct({
+      actor, rmaCaseId: finalized.initial.id, expectedVersion: finalized.initial.version,
+      operationKey: "correction-locked-serial", reason: "Thử đổi serial đã chốt",
+      patch: { newSerialCandidate: "NEW-02" },
+    })).rejects.toMatchObject({ code: "RMA_INVALID_TRANSITION" });
+  });
+
   test("corrects the old Device only after project and active-key verification", async () => {
     const { service, initial } = await fixture();
     const corrected = await service.correct({

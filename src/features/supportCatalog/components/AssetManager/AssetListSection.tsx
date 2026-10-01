@@ -31,6 +31,7 @@ export interface IAssetListSectionProps {
   onCreateProject: (asset: any) => void;
   formVM: any;
   handleEdit: (asset: any) => void;
+  onViewSupportPeriods?: (asset: any) => void;
   rmaHistoryNavigation?: IDeviceRmaHistoryNavigation;
   totalCount: number;
 }
@@ -58,6 +59,7 @@ export const AssetListSection: React.FC<IAssetListSectionProps> = ({
   onCreateProject,
   formVM,
   handleEdit,
+  onViewSupportPeriods,
   rmaHistoryNavigation,
   totalCount,
 }) => {
@@ -106,6 +108,7 @@ export const AssetListSection: React.FC<IAssetListSectionProps> = ({
         hasManageRole={hasManageRole}
         canCreateProjects={canCreateProjects}
         onEdit={handleEdit}
+        onViewSupportPeriods={onViewSupportPeriods}
         rmaHistoryNavigation={rmaHistoryNavigation}
         onCreateProject={onCreateProject}
         getProjectHref={

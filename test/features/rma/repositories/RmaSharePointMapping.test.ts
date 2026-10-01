@@ -70,6 +70,7 @@ describe("RMA SharePoint mapping", () => {
       rmaCreatedAt: "2026-09-11",
       outcomeType: "Replacement",
       status: "Draft",
+      newSerialCandidate: "NEW-01",
       newDeviceId: 777,
       activeDeviceKey: "DEVICE:501",
       openOperationKey: "b8c3b732-e93b-4b06-9f6a-92db150c02c5",
@@ -85,6 +86,7 @@ describe("RMA SharePoint mapping", () => {
       OwnerIdId: 17,
       VendorIdId: 7,
       NewDeviceIdId: 777,
+      NewSerialCandidate: "NEW-01",
       RmaCreatedAt: "2026-09-11T12:00:00Z",
     });
     expect(payload).not.toHaveProperty("TicketId");

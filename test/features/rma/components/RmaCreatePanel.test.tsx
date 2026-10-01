@@ -93,8 +93,8 @@ const vm = {
     deviceOptions: [{ device: { id: 501, code: "DEV-1", serialNumber: "OLD-1", vendorId: 7 }, isTicketDevice: true, eligible: true }],
     existingTicketRmas: [{ id: 91, code: "RMA-91", oldDeviceId: 501, oldSerialSnapshot: "OLD-1", status: "Draft" }],
   },
-  draft: { oldDeviceId: 501, ownerId: 17, vendorId: 7, rmaCreatedAt: "2026-08-28", outcomeType: "Pending", vendorSrNumber: "", vendorRmaNumber: "", notes: "", backfillReason: "" },
-  selectedDevice: { serialNumber: "OLD-1" }, fieldErrors: {}, validationSummary: [],
+  draft: { oldDeviceId: 501, ownerId: 17, vendorId: 7, rmaCreatedAt: "2026-08-28", outcomeType: "Pending", vendorSrNumber: "", vendorRmaNumber: "", newSerialCandidate: "", notes: "", backfillReason: "" },
+  selectedDevice: { name: "Router", serialNumber: "OLD-1" }, fieldErrors: {}, validationSummary: [],
   isDirty: false, isSubmitting: false, canBackfill: false,
   mode: "single", selectedDeviceIds: [501], bulkItemDrafts: {}, deviceSearch: "", includeUnavailable: false,
   filteredDeviceOptions: [], bulkResults: [], resultState: "none", confirmation: undefined, progress: undefined,
@@ -145,19 +145,45 @@ describe("RmaCreatePanel", () => {
     const labels = renderer.root.findAll((node) => Boolean(node.props["data-label"]))
       .map((node) => node.props["data-label"]);
     expect(labels).toEqual(expect.arrayContaining([
-      "Ticket", "Khách hàng", "Dự án", "Thiết bị cũ", "Serial cũ",
+      "Ticket", "Khách hàng", "Dự án", "Tên thiết bị cũ", "Serial cũ",
+      "Tên thiết bị mới", "SN mới", "Mã RMA", "Mã SR",
       "Người phụ trách", "Hãng bảo hành", "Ngày tạo RMA", "Kết quả dự kiến",
     ]));
+    expect(labels.indexOf("Tên thiết bị cũ")).toBeLessThan(labels.indexOf("Tên thiết bị mới"));
+    expect(labels.indexOf("Serial cũ")).toBeLessThan(labels.indexOf("SN mới"));
+    expect(labels.indexOf("Tên thiết bị mới")).toBeLessThan(labels.indexOf("Mã RMA"));
+    expect(labels.indexOf("SN mới")).toBeLessThan(labels.indexOf("Mã SR"));
+    expect(labels.indexOf("Mã RMA")).toBeLessThan(labels.indexOf("Người phụ trách"));
+    expect(renderer.root.findByProps({ "data-label": "Mã RMA" }).props.required).toBe(true);
+    expect(renderer.root.findByProps({ "data-label": "Mã SR" }).props.required).toBe(true);
     expect(renderer.root.findByProps({ "data-text": "Tạo RMA cho OLD-1" }).props.disabled).toBe(false);
   });
 
   test("keeps the explicit Ticket/SLA warning and replacement milestone guidance in source", () => {
     const source = fs.readFileSync(path.resolve(process.cwd(), "src/features/rma/components/RmaCreatePanel.tsx"), "utf8");
     expect(source).toContain("Tạo RMA không tự chuyển Ticket sang Waiting và không tự tạm dừng SLA.");
-    expect(source).toContain("Serial thiết bị mới sẽ bắt buộc tại mốc");
+    expect(source).toContain("Serial thiết bị mới bắt buộc tại mốc");
     expect(source).toContain("Tóm tắt lỗi biểu mẫu");
     expect(source).toContain("Bỏ nội dung đang nhập?");
     expect(source).toContain("RMA_TICKET_NOT_IN_PROGRESS");
+  });
+
+  test("shows the new Device fields in the single-device form", () => {
+    (useRmaCreateVM as jest.Mock).mockReturnValueOnce({
+      ...vm,
+      draft: { ...vm.draft, outcomeType: "Replacement", newSerialCandidate: "NEW-01" },
+    });
+    const renderer = create(<RmaCreatePanel
+      isOpen ticketId={42} actor={{ email: "user@ctin.vn", displayName: "A" }}
+      service={{} as any} onDismiss={jest.fn()}
+    />);
+
+    expect(renderer.root.findByProps({ "data-label": "SN mới" }).props.value).toBe("NEW-01");
+    expect(renderer.root.findByProps({ "data-label": "Tên thiết bị mới" }).props.value).toBe("Router");
+    const labels = renderer.root.findAll((node) => Boolean(node.props["data-label"]))
+      .map((node) => node.props["data-label"]);
+    expect(labels.indexOf("SN mới")).toBeLessThan(labels.indexOf("Mã SR"));
+    expect(labels.indexOf("Tên thiết bị mới")).toBeLessThan(labels.indexOf("Mã RMA"));
   });
 
   test("renders validation summary errors through the core InlineAlert", () => {
@@ -175,7 +201,7 @@ describe("RmaCreatePanel", () => {
     expect(JSON.stringify(renderer.toJSON())).toContain("Chọn thiết bị cũ.");
   });
 
-  test("renders creation modes, Ticket Device safety copy, history, and serial-specific action", () => {
+  test("renders creation modes, Ticket Device safety copy and history without alternative-device selection", () => {
     const renderer = create(<RmaCreatePanel
       isOpen ticketId={42} actor={{ email: "user@ctin.vn", displayName: "A" }}
       service={{} as any} bulkService={{} as any} onDismiss={jest.fn()}
@@ -186,24 +212,27 @@ describe("RmaCreatePanel", () => {
     expect(content).toContain("Thiết bị của Ticket");
     expect(content).toContain("RMA đã có của Ticket");
     expect(content).toContain("RMA-91");
-    expect(renderer.root.findByProps({ "data-text": "Chọn thiết bị khác trong dự án" })).toBeDefined();
+    expect(renderer.root.findAllByProps({ "data-text": "Chọn thiết bị khác trong dự án" })).toHaveLength(0);
     expect(renderer.root.findAllByProps({ "data-label": "Chọn thiết bị khác" })).toHaveLength(0);
+    expect(content).not.toContain("Nhập bù quy trình RMA");
     expect(renderer.root.findByProps({ "data-text": "Tạo RMA cho OLD-1" })).toBeDefined();
   });
 
-  test("opens an empty Device search without loading every Project Device", () => {
-    const setDeviceSearch = jest.fn();
-    (useRmaCreateVM as jest.Mock).mockReturnValueOnce({ ...vm, setDeviceSearch });
+  test("passes single-create success to the parent without rendering an inline success screen", () => {
+    const onCreated = jest.fn();
+    (useRmaCreateVM as jest.Mock).mockReturnValueOnce({
+      ...vm,
+      state: "success",
+      successId: 31,
+    });
     const renderer = create(<RmaCreatePanel
       isOpen ticketId={42} actor={{ email: "user@ctin.vn", displayName: "A" }}
-      service={{} as any} onDismiss={jest.fn()}
+      service={{} as any} onDismiss={jest.fn()} onCreated={onCreated}
     />);
 
-    act(() => {
-      renderer.root.findByProps({ "data-text": "Chọn thiết bị khác trong dự án" }).props.onClick();
-    });
-    expect(setDeviceSearch).not.toHaveBeenCalled();
-    expect(JSON.stringify(renderer.toJSON())).toContain("Nhập ít nhất 2 ký tự");
+    expect(useRmaCreateVM).toHaveBeenLastCalledWith(expect.objectContaining({ onSuccess: onCreated }));
+    expect(renderer.root.findAllByProps({ "data-message": "Hồ sơ RMA đã được tạo thành công." })).toHaveLength(0);
+    expect(renderer.root.findAllByProps({ "data-text": "Mở chi tiết RMA" })).toHaveLength(0);
   });
 
   test("renders bulk progress and partial result actions", () => {

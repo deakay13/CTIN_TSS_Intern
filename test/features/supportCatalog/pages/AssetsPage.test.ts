@@ -130,6 +130,79 @@ describe("AssetsPage", () => {
     expect(JSON.stringify(renderer!.toJSON())).not.toContain("Import Excel");
   });
 
+  it("keeps the page visible and loads only the table page while searching", async () => {
+    const asset = {
+      id: 1,
+      assetCode: "TB-001",
+      assetName: "Thiết bị Một",
+      serialNumber: "SN-001",
+      vendorName: "Cisco",
+      partNumber: "PN-001",
+      status: "Operating" as const,
+    };
+    let resolveSearch!: (value: { items: typeof asset[]; nextLink?: string }) => void;
+    const pendingSearch = new Promise<{ items: typeof asset[]; nextLink?: string }>((resolve) => {
+      resolveSearch = resolve;
+    });
+    const listAssetsPage = jest.fn()
+      .mockResolvedValueOnce({ items: [asset] })
+      .mockReturnValueOnce(pendingSearch);
+    const searchableCatalog = {
+      ...catalog,
+      listAssets: jest.fn().mockResolvedValue([asset]),
+      listAssetsPage,
+      getAssetMetrics: jest.fn().mockResolvedValue({
+        totalCount: 1,
+        operatingCount: 1,
+        replacedCount: 0,
+        retiredCount: 0,
+        supportActiveCount: 0,
+        supportExpiredCount: 0,
+        supportNotPurchasedCount: 1,
+      }),
+    } as jest.Mocked<ISupportCatalogManagement>;
+    let renderer: ReturnType<typeof create>;
+
+    await act(async () => {
+      renderer = create(
+        React.createElement(
+          MemoryRouter,
+          { future: { v7_startTransition: true, v7_relativeSplatPath: true } },
+          React.createElement(AssetsPage, { catalog: searchableCatalog }),
+        ),
+      );
+      await Promise.resolve();
+      await Promise.resolve();
+      await Promise.resolve();
+    });
+
+    const searchInput = renderer!.root.findByProps({
+      placeholder: "Mã, tên thiết bị, S/N, P/N, vị trí...",
+    });
+    act(() => searchInput.props.onChange("TB-002"));
+    await act(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 350));
+      await Promise.resolve();
+    });
+
+    expect(listAssetsPage).toHaveBeenLastCalledWith({
+      nextLink: undefined,
+      pageSize: 10,
+      keyword: "TB-002",
+      status: undefined,
+    });
+    expect(searchableCatalog.listAssets).not.toHaveBeenCalled();
+    const loadingView = JSON.stringify(renderer!.toJSON());
+    expect(loadingView).toContain("Tổng số thiết bị");
+    expect(loadingView).not.toContain("Đang tải danh mục Thiết bị...");
+
+    await act(async () => {
+      resolveSearch({ items: [] });
+      await pendingSearch;
+    });
+    renderer!.unmount();
+  });
+
   it("opens a Device form from a guided Customer context", async () => {
     let renderer: ReturnType<typeof create>;
     await act(async () => {

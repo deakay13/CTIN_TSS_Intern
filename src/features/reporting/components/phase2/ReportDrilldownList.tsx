@@ -68,11 +68,14 @@ const renderSlaBadge = (value: string | undefined): React.ReactNode => {
   return <span className={styles.badge}>{text}</span>;
 };
 
-const renderSeverity = (severityCode: string): React.ReactNode => severityCode === "Critical" ? (
-  <span className={`${styles.badge} ${styles.badgeCritical}`} data-severity="critical">
-    <Icon aria-hidden iconName="Warning" /> Nghiêm trọng
-  </span>
-) : <span>{severityCode}</span>;
+const renderSeverity = (severityLevelName: string | undefined, severityCode: string): React.ReactNode => {
+  const value = severityLevelName || severityCode || REPORT_UNAVAILABLE_DISPLAY;
+  return value.toLowerCase() === "critical" ? (
+    <span className={`${styles.badge} ${styles.badgeCritical}`} data-severity="critical">
+      <Icon aria-hidden iconName="Warning" /> {value}
+    </span>
+  ) : <span>{value}</span>;
+};
 
 const DrilldownCard: React.FC<{
   readonly row: IReportDrilldownRow;
@@ -86,7 +89,7 @@ const DrilldownCard: React.FC<{
     <dl className={styles.fieldGrid}>
       <div><dt>Trạng thái</dt><dd>{renderTicketStatus(row.status)}</dd></div>
       <div><dt>Phạm vi</dt><dd>{row.scopeResolutionState === "OutOfScope" ? "Ngoài phạm vi" : "Trong phạm vi"}</dd></div>
-      <div><dt>Mức độ</dt><dd>{renderSeverity(row.severityCode)}</dd></div>
+      <div><dt>Mức độ</dt><dd>{renderSeverity(row.severityLevelName, row.severityCode)}</dd></div>
       <div><dt>Số sê-ri</dt><dd>{row.serialNumber || REPORT_UNAVAILABLE_DISPLAY}</dd></div>
       <div><dt>Khách hàng</dt><dd>{row.customerCode || REPORT_UNAVAILABLE_DISPLAY}</dd></div>
       <div><dt>Dự án</dt><dd>{row.projectCode || REPORT_UNAVAILABLE_DISPLAY}</dd></div>
@@ -156,7 +159,7 @@ export const ReportDrilldownList: React.FC<IReportDrilldownListProps> = ({
     { id: "ticketCode", title: "Mã phiếu", width: "150px", render: (row) => row.ticketCode, sortAccessor: (row) => row.ticketCode },
     { id: "status", title: "Trạng thái", width: "110px", render: (row) => renderTicketStatus(row.status), sortAccessor: (row) => row.status },
     { id: "scope", title: "Phạm vi", width: "120px", render: (row) => row.scopeResolutionState === "OutOfScope" ? "Ngoài phạm vi" : "Trong phạm vi", sortAccessor: (row) => row.scopeResolutionState || "Matched" },
-    { id: "severity", title: "Mức độ", width: "140px", render: (row) => renderSeverity(row.severityCode), sortAccessor: (row) => row.severityCode },
+    { id: "severity", title: "Mức độ", width: "140px", render: (row) => renderSeverity(row.severityLevelName, row.severityCode), sortAccessor: (row) => row.severityLevelName || row.severityCode },
     { id: "serial", title: "Số sê-ri", width: "150px", render: (row) => row.serialNumber || REPORT_UNAVAILABLE_DISPLAY, sortAccessor: (row) => row.serialNumber || "" },
     { id: "customer", title: "Khách hàng", width: "100px", render: (row) => row.customerCode || REPORT_UNAVAILABLE_DISPLAY, sortAccessor: (row) => row.customerCode || "" },
     { id: "project", title: "Dự án", width: "110px", render: (row) => row.projectCode || REPORT_UNAVAILABLE_DISPLAY, sortAccessor: (row) => row.projectCode || "" },

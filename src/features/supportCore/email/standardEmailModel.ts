@@ -1,3 +1,14 @@
+import type { IEmailNotificationPayload } from "@core/services";
+
+export interface IEmailContentHighlight {
+  readonly label: string;
+  readonly text: string;
+}
+
+export interface IHighlightedEmailNotificationPayload extends IEmailNotificationPayload {
+  readonly contentHighlight?: IEmailContentHighlight;
+}
+
 export interface IStandardEmailDetailRow {
   readonly label: string;
   readonly value: string;
@@ -23,6 +34,8 @@ export interface IStandardEmailModel {
   readonly details?: readonly IStandardEmailDetailRow[];
   /** Optional free-form narrative text or template body paragraphs */
   readonly contentText?: string;
+  /** A plain-text excerpt rendered once in a separate bordered panel. */
+  readonly contentHighlight?: IEmailContentHighlight;
   /** Optional call-to-action button (URL must be http:// or https://) */
   readonly cta?: IStandardEmailCtaButton;
   /** Optional custom footer note; defaults to standard automated notification disclaimer */

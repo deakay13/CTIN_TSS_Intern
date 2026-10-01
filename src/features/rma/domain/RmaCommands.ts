@@ -19,6 +19,7 @@ export interface IRmaCreateCommand {
   readonly openOperationKey: string;
   readonly vendorSrNumber?: string;
   readonly vendorRmaNumber?: string;
+  readonly newSerialCandidate?: string;
   readonly notes?: string;
 }
 

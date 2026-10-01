@@ -92,6 +92,8 @@ export const useCategoryForm = (
     if (!draft.code.trim()) { setFormError("Vui lòng nhập Mã khách hàng."); return; }
     if (!draft.name.trim()) { setFormError("Vui lòng nhập Tên khách hàng."); return; }
     if (!draft.region) { setFormError("Vui lòng chọn Khu vực."); return; }
+    if (!draft.serviceGroup.trim()) { setFormError("Vui lòng chọn Nhóm dịch vụ."); return; }
+    if (draft.email.trim() && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(draft.email.trim())) { setFormError("Email không đúng định dạng."); return; }
     
     const cleanCode = draft.code.trim().toUpperCase();
     if (cleanCode.length < 3 || cleanCode.length > 30) {

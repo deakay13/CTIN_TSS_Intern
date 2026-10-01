@@ -276,6 +276,39 @@ describe("SlaCustomerMappingTree & SlaMappingsSection", () => {
     expect(root.findAllByProps({ className: "treeProjectRow" }).length).toBe(0);
   });
 
+  it("formats project-link effective dates as Vietnamese dates", () => {
+    const vm = createMockVm({
+      mappings: [{
+        ...mockMappings[0],
+        effectiveFrom: "2026-09-24",
+        effectiveTo: "2029-01-31",
+      }],
+      mappingLinkProjections: [{
+        mappingId: 1,
+        status: "Active",
+        effectiveFrom: "2026-09-24",
+        effectiveTo: "2029-01-31",
+      }],
+    });
+    let renderer: ReactTestRenderer;
+    act(() => {
+      renderer = create(<SlaMappingsSection vm={vm} />);
+    });
+
+    const root = renderer!.root;
+    act(() => {
+      root.findAllByProps({ className: "treeChevronBtn" })[0].props.onClick();
+    });
+
+    const renderedText = root.findAll((element) => typeof element.children[0] === "string")
+      .map((element) => element.children.join(""))
+      .join(" ");
+    expect(renderedText).toContain("24/09/2026");
+    expect(renderedText).toContain("31/01/2029");
+    expect(renderedText).not.toContain("2026-09-24");
+    expect(renderedText).not.toContain("2029-01-31");
+  });
+
   it("5. Does NOT render any checkbox in table header, customer rows, or project rows", () => {
     const vm = createMockVm();
     let renderer: ReactTestRenderer;

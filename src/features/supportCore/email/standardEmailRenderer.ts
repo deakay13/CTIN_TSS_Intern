@@ -124,7 +124,23 @@ export const renderStandardEmailHtml = (model: IStandardEmailModel): string => {
       </table>`;
   }
 
-  const contentParagraphs = formatTextParagraphs(model.contentText);
+  const contentText = model.contentText || "";
+  const highlight = model.contentHighlight;
+  const highlightIndex = highlight?.text ? contentText.indexOf(highlight.text) : -1;
+  let contentParagraphs = formatTextParagraphs(contentText);
+  if (highlight && highlightIndex >= 0) {
+    // The template remains plain text; only this known excerpt receives styling.
+    const before = contentText.slice(0, highlightIndex).replace(/Mô tả:[ \t]*$/i, "");
+    const after = contentText.slice(highlightIndex + highlight.text.length);
+    contentParagraphs = `${formatTextParagraphs(before)}
+      <table class="tss-request-description" role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="width:100%; table-layout:fixed; border-collapse:collapse; margin:8px 0 22px 0;">
+        <tr><td bgcolor="#f4f7fb" style="padding:16px; border:1px solid #d8e2ef; border-left:4px solid #0078d4; background-color:#f4f7fb; overflow-wrap:anywhere; word-break:break-word;">
+          <h2 style="margin:0 0 12px 0; font-size:14px; line-height:1.5; color:#243a53;">${escapeEmailHtml(highlight.label)}</h2>
+          ${formatTextParagraphs(highlight.text)}
+        </td></tr>
+      </table>
+      ${formatTextParagraphs(after)}`;
+  }
 
   return `<!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Transitional//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-transitional.dtd">
 <html xmlns="http://www.w3.org/1999/xhtml" lang="vi" class="tss-standard-email">

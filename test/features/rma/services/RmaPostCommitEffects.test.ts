@@ -63,6 +63,12 @@ const fixture = () => {
   return { effects, tickets, notifications };
 };
 
+const deferred = <T,>() => {
+  let resolve!: (value: T) => void;
+  const promise = new Promise<T>((settle) => { resolve = settle; });
+  return { promise, resolve };
+};
+
 describe("RmaPostCommitEffects", () => {
   test("writes Ticket Activity and notifies the Created Owner once", async () => {
     const { effects, tickets, notifications } = fixture();
@@ -97,6 +103,57 @@ describe("RmaPostCommitEffects", () => {
     });
     expect(rejectedFixture.notifications.intents.map((item) => item.recipientEmails[0]).sort())
       .toEqual(["lead@ctin.vn", "owner@ctin.vn"]);
+  });
+
+  test("runs Ticket Activity and recipient NotificationLogs concurrently, then waits for both branches", async () => {
+    const { effects, tickets, notifications } = fixture();
+    const activityGate = deferred<void>();
+    const firstLogGate = deferred<any>();
+    const secondLogGate = deferred<any>();
+    const dispatchStarted = deferred<void>();
+    const dispatchGate = deferred<void>();
+    jest.spyOn(tickets, "appendActivity").mockImplementation(async (input) => {
+      tickets.activities.push(input);
+      await activityGate.promise;
+    });
+    jest.spyOn(notifications, "enqueue").mockImplementation((input) => {
+      notifications.intents.push(input);
+      return notifications.intents.length === 1 ? firstLogGate.promise : secondLogGate.promise;
+    });
+    jest.spyOn(notifications, "dispatch").mockImplementation(async (ids) => {
+      notifications.dispatched.push([...ids]);
+      dispatchStarted.resolve(undefined);
+      await dispatchGate.promise;
+      return { sent: ids.length, failed: 0 };
+    });
+
+    let settled = false;
+    const running = effects.run({
+      rmaCase: rma,
+      event: event("OwnerChanged"),
+      actor: { email: "actor@ctin.vn", displayName: "A" },
+      operationKey: "root:OwnerChanged",
+      previousOwnerId: 9,
+    }).finally(() => { settled = true; });
+    await Promise.resolve();
+    await Promise.resolve();
+    await Promise.resolve();
+
+    expect(tickets.activities).toHaveLength(1);
+    expect(notifications.intents).toHaveLength(2);
+    expect(notifications.dispatched).toEqual([]);
+
+    secondLogGate.resolve({ id: 2, created: true });
+    firstLogGate.resolve({ id: 1, created: true });
+    await dispatchStarted.promise;
+    expect(notifications.dispatched).toEqual([[1, 2]]);
+
+    dispatchGate.resolve(undefined);
+    await Promise.resolve();
+    expect(settled).toBe(false);
+    activityGate.resolve(undefined);
+    await running;
+    expect(settled).toBe(true);
   });
 
   test("does not duplicate the RMA event type when it is already the resulting status", async () => {

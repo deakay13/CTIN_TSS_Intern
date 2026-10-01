@@ -19,8 +19,8 @@ export interface IAsset {
   assetType?: string;
   techGroup?: string;
   installationLocation?: string;
-  warrantyStartAt?: Date; // SupportStartAt
-  warrantyEndAt?: Date;   // SupportEndAt
+  warrantyStartAt?: Date; // Derived from TSS_ProjectPODevices.SupportStartAt
+  warrantyEndAt?: Date;   // Derived from TSS_ProjectPODevices.SupportEndAt
   vendorSupportStatus?: VendorSupportStatus;
   status: AssetStatus;
 }

@@ -120,6 +120,23 @@ describe("plain text Power Automate email sender", () => {
       emailContent: standardHtml,
     });
   });
+
+  it("renders the assignment description highlight inside the standard email envelope", async () => {
+    const sendEmail = jest.fn().mockResolvedValue(true);
+    const sender = new PlainTextPowerAutomateEmailSender({ sendEmail });
+    await sender.sendEmail({
+      receiver: { email: "agent@ctin.vn", name: "Nhân sự" },
+      subject: "Phân công phiếu",
+      emailContent: "Thông báo phân công.\nMô tả: Lỗi mạng\n\nTrân trọng,\nHệ thống TSS",
+      contentHighlight: { label: "Nội dung yêu cầu", text: "Lỗi mạng" },
+      ticketId: 84,
+    });
+    const html = sendEmail.mock.calls[0][0].emailContent;
+    expect(html).toContain('class="tss-request-description"');
+    expect(html).toContain("Nội dung yêu cầu");
+    expect(html.match(/Lỗi mạng/g)).toHaveLength(1);
+    expect(html).toContain("Xem chi tiết phiếu");
+  });
 });
 
 

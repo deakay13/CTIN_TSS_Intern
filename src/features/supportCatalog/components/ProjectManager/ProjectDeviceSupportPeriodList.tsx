@@ -17,7 +17,7 @@ export const ProjectDeviceSupportPeriodList: React.FC<IProjectDeviceSupportPerio
   if (!items.length) return <PageState kind="empty" message="Chưa có khoảng hỗ trợ được phân bổ cho dự án." />;
   const columns: Column<IProjectDeviceSupportPeriod>[] = [
     { id: "serial", title: "Số serial", render: item => item.serialNumber || String(item.deviceId) },
-    { id: "po", title: "PO / nguồn", render: item => item.source === "legacy-device" ? "Dữ liệu thiết bị cũ — chưa phân bổ" : item.poCode || "Không có PO — dữ liệu lịch sử" },
+    { id: "po", title: "PO / nguồn", render: item => item.poCode || "Không có PO — dữ liệu lịch sử" },
     { id: "start", title: "Bắt đầu hỗ trợ", render: item => item.supportStartAt ? formatDateDisplay(item.supportStartAt) : "Chưa có thông tin" },
     { id: "end", title: "Kết thúc hỗ trợ", render: item => item.supportEndAt ? formatDateDisplay(item.supportEndAt) : "Chưa có thông tin" },
   ];

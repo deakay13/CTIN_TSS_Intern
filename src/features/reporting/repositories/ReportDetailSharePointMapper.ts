@@ -39,6 +39,7 @@ export class ReportDetailSharePointMapper {
       if (!isOutOfScope && !customer) this.fail("TSS_Tickets.CustomerId", "INVALID_LOOKUP");
       if (!isOutOfScope && !project) this.fail("TSS_Tickets.ProjectId", "INVALID_LOOKUP");
       const severity = this.record(row.SeverityId, "TSS_Tickets.SeverityId");
+      const severityLevelName = this.optionalText(severity.Level);
       if (customer) this.positiveId(customer.Id, "TSS_Tickets.CustomerId");
       if (project) this.positiveId(project.Id, "TSS_Tickets.ProjectId");
       this.positiveId(severity.Id, "TSS_Tickets.SeverityId");
@@ -56,6 +57,7 @@ export class ReportDetailSharePointMapper {
         ticketCode: this.requiredText(row.TicketCode, "TSS_Tickets.TicketCode"),
         status: state?.status ?? this.ticketStatus(row.Status, "TSS_Tickets.Status"),
         severityCode: this.optionalText(severity.SeverityCode) ?? "UNKNOWN",
+        ...(severityLevelName ? { severityLevelName } : {}),
         customerCode: customer
           ? this.requiredText(customer.CustomerCode, "TSS_Tickets.CustomerId.CustomerCode")
           : undefined,

@@ -53,15 +53,6 @@ export class ProjectPoRepository {
     return rows.filter(row => row.IsActive !== false).map(row => ({ id: row.Id, projectId: Number(row.ProjectId?.Id), projectPoId: row.ProjectPOId?.Id, poCode: row.ProjectPOId?.POCode || "", deviceId: Number(row.DeviceId?.Id), serialNumber: row.DeviceId?.SerialNumberNormalized || "", supportStartAt: row.SupportStartAt, supportEndAt: row.SupportEndAt }));
   }
 
-  public async listLegacyDevicePeriods(projectId: number): Promise<IProjectDeviceSupportPeriod[]> {
-    const response = await this.client.get(`${this.items("TSS_Projects")}(${projectId})?$select=Id,DeviceId/Id,DeviceId/SerialNumberNormalized,DeviceId/SupportStartAt,DeviceId/SupportEndAt&$expand=DeviceId`, SPHttpClient.configurations.v1);
-    if (!response.ok) throw new Error("Không thể đọc ngày hỗ trợ thiết bị cũ của dự án.");
-    type Device = { Id: number; SerialNumberNormalized?: string; SupportStartAt?: string; SupportEndAt?: string };
-    const body = await response.json() as { DeviceId?: Device[] | { results?: Device[] } };
-    const devices = Array.isArray(body.DeviceId) ? body.DeviceId : body.DeviceId?.results || [];
-    return devices.map(device => ({ id: -device.Id, projectId, deviceId: device.Id, serialNumber: device.SerialNumberNormalized || "", poCode: "", supportStartAt: device.SupportStartAt, supportEndAt: device.SupportEndAt, source: "legacy-device" }));
-  }
-
   private async getAll<T>(initial: string): Promise<T[]> {
     const rows: T[] = []; let url: string | undefined = initial;
     while (url) { const response = await this.client.get(url, SPHttpClient.configurations.v1); if (!response.ok) throw new Error("Không thể đọc PO của dự án."); const body = await response.json() as { value?: T[]; "@odata.nextLink"?: string }; rows.push(...(body.value || [])); url = body["@odata.nextLink"]; }

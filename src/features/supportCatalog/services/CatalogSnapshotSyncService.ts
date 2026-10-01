@@ -47,7 +47,9 @@ export class CatalogSnapshotSyncService {
     const [customerItems, projectItems, deviceItems, severityItems] = await Promise.all([
       this.repository.getAllItems<SharePointItem>(ENV_TSS_CUSTOMERS_LIST_TITLE || "TSS_Customers"),
       this.repository.getAllItems<SharePointItem>(ENV_TSS_PROJECTS_LIST_TITLE || "TSS_Projects", { select: ["Id", "ProjectCode", "ProjectName", "Title", "CustomerIdId", "DeviceId/Id"], expand: ["DeviceId"] }),
-      this.repository.getAllItems<SharePointItem>(ENV_TSS_DEVICES_LIST_TITLE || "TSS_Devices"),
+      this.repository.getAllItems<SharePointItem>(ENV_TSS_DEVICES_LIST_TITLE || "TSS_Devices", {
+        select: ["Id", "DeviceCode", "DeviceName", "Title", "SerialNumberNormalized", "Status"],
+      }),
       this.repository.getAllItems<SharePointItem>(ENV_TSS_SEVERITY_LIST_TITLE || "TSS_Severity"),
     ]);
 

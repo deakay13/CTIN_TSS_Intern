@@ -134,6 +134,8 @@ describe("useRmaCreateVM", () => {
     act(() => {
       hook.getResult().selectDevice(502);
       hook.getResult().setField("notes", "Giữ nội dung này");
+      hook.getResult().setField("vendorRmaNumber", "RMA-100");
+      hook.getResult().setField("vendorSrNumber", "SR-100");
     });
     expect(hook.getResult().draft.vendorId).toBe(8);
     const stableKey = hook.getResult().operationKey;
@@ -153,8 +155,36 @@ describe("useRmaCreateVM", () => {
     const service = { prepareCreate: jest.fn().mockResolvedValue({ ...prepared, defaults: {} }), create: jest.fn() };
     const hook = await renderHook(() => useRmaCreateVM({ isOpen: true, ticketId: 42, actor, service: service as any }), {});
     await act(async () => { await hook.getResult().submit(); });
-    expect(hook.getResult().validationSummary).toHaveLength(3);
+    expect(hook.getResult().validationSummary).toHaveLength(5);
+    expect(hook.getResult().fieldErrors).toEqual(expect.objectContaining({
+      vendorRmaNumber: "Nhập mã RMA hãng.",
+      vendorSrNumber: "Nhập mã SR hãng.",
+    }));
     expect(service.create).not.toHaveBeenCalled();
+    hook.unmount();
+  });
+
+  test("passes the new serial candidate when creating a replacement RMA", async () => {
+    const service = {
+      prepareCreate: jest.fn().mockResolvedValue(prepared),
+      create: jest.fn().mockResolvedValue({ id: 31 }),
+    };
+    const hook = await renderHook(() => useRmaCreateVM({
+      isOpen: true, ticketId: 42, actor, service: service as any,
+    }), {});
+    act(() => {
+      hook.getResult().setField("outcomeType", "Replacement");
+      hook.getResult().setField("newSerialCandidate", " NEW-01 ");
+      hook.getResult().setField("vendorRmaNumber", "RMA-100");
+      hook.getResult().setField("vendorSrNumber", "SR-100");
+    });
+
+    await act(async () => { await hook.getResult().submit(); await flushPromises(); });
+
+    expect(service.create).toHaveBeenCalledWith(expect.objectContaining({
+      outcomeType: "Replacement",
+      newSerialCandidate: "NEW-01",
+    }));
     hook.unmount();
   });
 
@@ -177,6 +207,7 @@ describe("useRmaCreateVM", () => {
       createOperationKey: () => "open-backfill-12345678",
     }), {});
     act(() => {
+      hook.getResult().setField("vendorRmaNumber", "RMA-100");
       hook.getResult().setField("vendorSrNumber", "SR-100");
       hook.getResult().setField("rmaCreatedAt", "2026-08-20");
       hook.getResult().setField("outcomeType", "Repair");
@@ -276,7 +307,11 @@ describe("useRmaCreateVM", () => {
   test("requires confirmation before creating for a Device different from the Ticket Device", async () => {
     const service = { prepareCreate: jest.fn().mockResolvedValue(prepared), create: jest.fn().mockResolvedValue({ id: 33 }) };
     const hook = await renderHook(() => useRmaCreateVM({ isOpen: true, ticketId: 42, actor, service: service as any }), {});
-    act(() => hook.getResult().selectDevice(502));
+    act(() => {
+      hook.getResult().selectDevice(502);
+      hook.getResult().setField("vendorRmaNumber", "RMA-100");
+      hook.getResult().setField("vendorSrNumber", "SR-100");
+    });
 
     await act(async () => { await hook.getResult().submit(); });
 

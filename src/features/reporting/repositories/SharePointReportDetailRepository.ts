@@ -44,6 +44,7 @@ const TICKET_SELECT = [
   REPORT_DETAIL_TICKET_FIELDS.scopeResolutionState,
   `${REPORT_DETAIL_TICKET_FIELDS.severity}/Id`,
   `${REPORT_DETAIL_TICKET_FIELDS.severity}/SeverityCode`,
+  `${REPORT_DETAIL_TICKET_FIELDS.severity}/Level`,
   `${REPORT_DETAIL_TICKET_FIELDS.primaryAssignee}/Id`,
   `${REPORT_DETAIL_TICKET_FIELDS.primaryAssignee}/EMail`,
   REPORT_DETAIL_TICKET_FIELDS.ticketType,
@@ -51,7 +52,6 @@ const TICKET_SELECT = [
 
 const SLA_RISK_TICKET_SELECT = [
   ...TICKET_SELECT,
-  `${REPORT_DETAIL_TICKET_FIELDS.severity}/Level`,
 ];
 
 const TICKET_EXPAND = [

@@ -27,7 +27,7 @@ const FIELD_LABELS: Record<ProjectRecordField, string> = {
 
 const RECORD_FIELDS = Object.keys(FIELD_LABELS) as ProjectRecordField[];
 // Service dates belong to ProjectPO. Different POs in one project may legitimately have different dates.
-const PROJECT_FIELDS: readonly ProjectRecordField[] = ["projectName", "customer", "customerWarning"];
+const PROJECT_FIELDS: readonly ProjectRecordField[] = ["projectName", "customer"];
 const DEVICE_FIELDS: readonly ProjectRecordField[] = ["deviceName", "partNumber", "supplier", "startDateSup", "endDateSup"];
 
 export function buildProjectImportPreview(
@@ -145,7 +145,7 @@ function liveCurrentValues(
     } : {}),
     ...(device ? {
       serialNumber: device.serialNumber, deviceName: device.deviceName, partNumber: device.partNumber,
-      supplier: device.vendorCode, startDateSup: device.supportStartAt, endDateSup: device.supportEndAt,
+      supplier: device.vendorCode,
     } : {}),
   };
 }
@@ -161,7 +161,8 @@ function liveFieldComparison(field: ProjectRecordField, incomingValue: string, p
     || (!preservesNamedVendor && (Boolean(previous && incoming && !sameLiveValue(field, previous, incoming))
       || Boolean(hasPrevious && !previous && incoming && isPersistedField(field))));
   let resultLabel: string;
-  if (["updatedDate", "vendorWarning", "snWarranty"].indexOf(field) >= 0) resultLabel = "Chỉ có dữ liệu Excel để tham khảo";
+    if (field === "customerWarning") resultLabel = "Giữ trong lịch sử nguồn Excel; cảnh báo UI tính từ ngày dịch vụ dự án";
+    else if (["updatedDate", "vendorWarning", "snWarranty"].indexOf(field) >= 0) resultLabel = "Giữ trong lịch sử nguồn Excel";
   else if (field === "supplier" && !hasPrevious && !incoming) resultLabel = "Khi nhập sẽ dùng UNKNOWN";
   else if (assignsUnknownVendor) resultLabel = "Bổ sung UNKNOWN trên SharePoint";
   else if (replacesUnknownVendor) resultLabel = "Thay UNKNOWN bằng nhà cung cấp Excel";

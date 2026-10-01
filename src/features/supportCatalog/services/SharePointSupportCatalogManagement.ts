@@ -25,7 +25,9 @@ import SupportCatalogTicketUsageRepository from "../repositories/SupportCatalogT
 import { SupportProjectConcurrencyError } from "../errors/SupportProjectConcurrencyError";
 import { ProjectPoRepository } from "../repositories/ProjectPoRepository";
 import { ProjectPoService } from "./ProjectPoService";
-import type { IProjectPoDraft } from "../models/IProjectPo";
+import type { IProjectPoDraft, IDeviceSupportPeriodDraft } from "../models/IProjectPo";
+import { DeviceSupportPeriodRepository } from "../repositories/DeviceSupportPeriodRepository";
+import { ENV_TSS_TARGET_SITE_URL } from "@config/EnvConfig";
 
 
 export default class SharePointSupportCatalogManagement implements ISupportCatalogManagement {
@@ -35,6 +37,7 @@ export default class SharePointSupportCatalogManagement implements ISupportCatal
   private readonly lookupRepo: CatalogLookupRepository;
   private readonly ticketUsageRepo: SupportCatalogTicketUsageRepository;
   private readonly projectPoService: ProjectPoService;
+  private readonly deviceSupportRepo: DeviceSupportPeriodRepository;
 
 
   public constructor(context: WebPartContext) {
@@ -43,7 +46,9 @@ export default class SharePointSupportCatalogManagement implements ISupportCatal
     this.assetRepo = new AssetRepository(context);
     this.lookupRepo = new CatalogLookupRepository(context);
     this.ticketUsageRepo = new SupportCatalogTicketUsageRepository(context);
-    this.projectPoService = new ProjectPoService(new ProjectPoRepository(context.spHttpClient, context.pageContext.web.absoluteUrl));
+    const siteUrl = ENV_TSS_TARGET_SITE_URL || context.pageContext.web.absoluteUrl;
+    this.projectPoService = new ProjectPoService(new ProjectPoRepository(context.spHttpClient, siteUrl));
+    this.deviceSupportRepo = new DeviceSupportPeriodRepository(context.spHttpClient, siteUrl);
 
   }
 
@@ -142,6 +147,8 @@ export default class SharePointSupportCatalogManagement implements ISupportCatal
     for (let attempt = 0; attempt < 2; attempt++) {
       const project = await this.projectRepo.getById(projectId);
       if (!project) throw new Error("Dự án cần liên kết không tồn tại.");
+      const currentDeviceIds = project.deviceIds || (project.deviceId ? [project.deviceId] : []);
+      if (normalizedDeviceIds.every(deviceId => currentDeviceIds.indexOf(deviceId) >= 0)) return project;
       const mergedDeviceIds = Array.from(new Set([
         ...(project.deviceIds || (project.deviceId ? [project.deviceId] : [])),
         ...normalizedDeviceIds,
@@ -233,6 +240,14 @@ export default class SharePointSupportCatalogManagement implements ISupportCatal
 
   public listProjectPos(projectId: number) { return this.projectPoService.listForProject(projectId); }
   public listProjectSupportPeriods(projectId: number) { return this.projectPoService.listSupportPeriods(projectId); }
+  public listDeviceSupportPeriods(deviceId: number) { return this.deviceSupportRepo.list(deviceId); }
+  public async saveDeviceSupportPeriod(deviceId: number, draft: IDeviceSupportPeriodDraft, id?: number) {
+    if (!await this.assetRepo.getById(deviceId)) throw new Error("Thiết bị không còn tồn tại.");
+    await this.addDeviceIdsToProject(draft.projectId, [deviceId]);
+    const saved = await this.deviceSupportRepo.save(deviceId, draft, id);
+    this.invalidateDeviceData(draft.projectId);
+    return saved;
+  }
   public saveProjectPo(projectId: number, draft: IProjectPoDraft, id?: number) { return this.projectPoService.save(projectId, draft, id); }
   public assignProjectPoDevices(projectId: number, projectPoId: number, deviceIds: readonly number[]) { return this.projectPoService.assignDevices(projectId, projectPoId, deviceIds); }
 

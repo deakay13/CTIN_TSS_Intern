@@ -677,12 +677,6 @@ export const RmaListPageContent: React.FC<IRmaListPageContentProps> = ({ actor, 
         />
       ) : (
         <>
-          {initialDeviceId && (
-            <div className={styles.consistencyInfo} role="status">
-              Đang lọc lịch sử RMA theo thiết bị #{initialDeviceId}.
-            </div>
-          )}
-
           <section className={styles.summaryGrid} aria-label="Tóm tắt vận hành RMA" aria-busy={vm.summaryState === "loading"}>
             <RmaSummaryCard
               label="Tổng hồ sơ RMA"

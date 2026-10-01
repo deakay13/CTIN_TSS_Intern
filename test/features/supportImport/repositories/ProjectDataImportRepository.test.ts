@@ -27,7 +27,7 @@ describe("ProjectDataImportRepository", () => {
     const device = await repository.findDeviceBySerialNumber(record.serialNumber);
     await repository.upsertProject(record, { customerId: customer.id, poId: po.id, deviceIds: [device!.id] });
 
-    expect(device).toMatchObject({ id: 4, vendorId: 2, supportStartAt: "2021-05-15", supportEndAt: "2023-06-15" });
+    expect(device).toMatchObject({ id: 4, vendorId: 2, supportStartAt: "", supportEndAt: "" });
     const payloads = post.mock.calls.map(call => JSON.parse(call[2].body as string));
     expect(payloads[0]).toMatchObject({ CustomerCode: "KH-01", CustomerName: "KH-01", Region: "Toàn quốc", ServiceGroup: "Bảo hành", CustomerEmail: "", IsActive: true });
     expect(payloads[0]).not.toHaveProperty("Title");
@@ -42,14 +42,14 @@ describe("ProjectDataImportRepository", () => {
     expect(post.mock.calls.some(call => String(call[0]).includes("TSS_Devices"))).toBe(false);
   });
 
-  it("follows next links and returns the device's support dates and vendor", async () => {
+  it("follows next links and ignores obsolete device support dates", async () => {
     const nextUrl = "https://example.test/next";
     const get = jest.fn()
       .mockResolvedValueOnce(jsonResponse({ value: [], "@odata.nextLink": nextUrl }))
       .mockResolvedValueOnce(jsonResponse({ value: [{ Id: 7, SerialNumberNormalized: "SN-01", VendorIdId: 2, SupportStartAt: "2021-05-15", SupportEndAt: "2023-06-15" }] }));
     const repository = new ProjectDataImportRepository({ get, post: jest.fn() } as any, "https://example.test");
 
-    await expect(repository.findDeviceBySerialNumber("SN-01")).resolves.toMatchObject({ id: 7, vendorId: 2, supportStartAt: "2021-05-15", supportEndAt: "2023-06-15" });
+    await expect(repository.findDeviceBySerialNumber("SN-01")).resolves.toMatchObject({ id: 7, vendorId: 2, supportStartAt: "", supportEndAt: "" });
     expect(get.mock.calls[1][0]).toBe(nextUrl);
   });
 

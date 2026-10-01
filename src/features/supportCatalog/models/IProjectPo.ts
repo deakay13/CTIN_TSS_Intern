@@ -9,7 +9,18 @@ export interface IProjectDeviceSupportPeriod {
   serialNumber: string;
   supportStartAt?: string;
   supportEndAt?: string;
-  source?: "relation" | "legacy-device";
+  source?: "relation";
+  projectCode?: string;
+  projectName?: string;
+  etag?: string;
+}
+
+export interface IDeviceSupportPeriodDraft {
+  projectId: number;
+  projectPoId?: number;
+  supportStartAt?: string;
+  supportEndAt?: string;
+  etag?: string;
 }
 
 export interface IProjectPo {

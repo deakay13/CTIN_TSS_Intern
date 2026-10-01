@@ -160,11 +160,25 @@
 }
 
 .metaChipsRow {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
   gap: 4px;
   margin-top: 4px;
   min-width: 0;
+
+  .chip {
+    box-sizing: border-box;
+    flex: 0 1 auto;
+    width: auto;
+    min-width: 0;
+    white-space: normal;
+    overflow-wrap: anywhere;
+
+    :global(.ms-Icon) {
+      flex-shrink: 0;
+    }
+  }
 }
 
 .linkedInfo {
@@ -267,7 +281,7 @@
 
 @media (max-width: 768px) {
   .metaChipsRow {
-    grid-template-columns: 1fr;
+    flex-direction: column;
   }
 
   .cardHeader {

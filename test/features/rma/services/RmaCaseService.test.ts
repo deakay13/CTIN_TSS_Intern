@@ -102,6 +102,8 @@ const command: IRmaCreateCommand = {
   rmaCreatedAt: "2026-08-28",
   outcomeType: "Pending",
   openOperationKey: "b8c3b732-e93b-4b06-9f6a-92db150c02c5",
+  vendorRmaNumber: "RMA-HANG-100",
+  vendorSrNumber: "SR-100",
 };
 
 const createFixture = () => {
@@ -120,6 +122,12 @@ const createFixture = () => {
     () => new Date("2026-08-28T08:00:00.000Z"),
   );
   return { service, cases, events, auth, effects };
+};
+
+const deferred = <T,>() => {
+  let resolve!: (value: T) => void;
+  const promise = new Promise<T>((settle) => { resolve = settle; });
+  return { promise, resolve };
 };
 
 describe("RmaCaseService", () => {
@@ -204,6 +212,55 @@ describe("RmaCaseService", () => {
       blockedDeviceCount: 2,
     });
     log.mockRestore();
+  });
+
+  test("loads create-form catalogs in one wave and reuses active Owners for defaults", async () => {
+    const fixture = createFixture();
+    const mdm = (fixture.service as any).mdm as MdmPort;
+    const employees = (fixture.service as any).employees as Employees;
+    const deviceStarted = deferred<void>();
+    const ownersStarted = deferred<void>();
+    const vendorsStarted = deferred<void>();
+    const historyStarted = deferred<void>();
+    const deviceRelease = deferred<void>();
+    const originalListPage = fixture.cases.listPage.bind(fixture.cases);
+    jest.spyOn(mdm, "getDeviceById").mockImplementation(async () => {
+      deviceStarted.resolve(undefined);
+      await deviceRelease.promise;
+      return devices[0];
+    });
+    jest.spyOn(employees, "listActive").mockImplementation(async () => {
+      ownersStarted.resolve(undefined);
+      return [
+        { id: 17, email: "engineer@ctin.vn", displayName: "Kỹ sư A", active: true },
+        { id: 18, email: "actor@ctin.vn", displayName: "Kỹ sư B", active: true },
+      ];
+    });
+    jest.spyOn(mdm, "listVendors").mockImplementation(async () => {
+      vendorsStarted.resolve(undefined);
+      return vendors;
+    });
+    jest.spyOn(fixture.cases, "listPage").mockImplementation(async (query) => {
+      historyStarted.resolve(undefined);
+      return originalListPage(query);
+    });
+    const findByEmail = jest.spyOn(employees, "findByEmail");
+
+    const running = fixture.service.prepareCreate(42, command.actor, "ticket");
+    await Promise.all([
+      deviceStarted.promise,
+      ownersStarted.promise,
+      vendorsStarted.promise,
+      historyStarted.promise,
+    ]);
+    expect(findByEmail).not.toHaveBeenCalled();
+    deviceRelease.resolve(undefined);
+
+    await expect(running).resolves.toMatchObject({
+      eligible: true,
+      defaults: { oldDeviceId: 501, ownerId: 17, vendorId: 7 },
+    });
+    expect(findByEmail).not.toHaveBeenCalled();
   });
 
   test("prepares only the Ticket Device without loading every Project Device", async () => {
@@ -363,6 +420,18 @@ describe("RmaCaseService", () => {
     expect((await fixture.cases.listPage({})).items).toEqual([]);
   });
 
+  test("requires both vendor reference numbers before creating an RMA", async () => {
+    const fixture = createFixture();
+
+    await expect(fixture.service.create({ ...command, vendorRmaNumber: " " })).rejects.toMatchObject({
+      code: "RMA_REQUIRED_FIELD_MISSING",
+    });
+    await expect(fixture.service.create({ ...command, vendorSrNumber: " " })).rejects.toMatchObject({
+      code: "RMA_REQUIRED_FIELD_MISSING",
+    });
+    expect((await fixture.cases.listPage({})).items).toEqual([]);
+  });
+
   test("does not return a prior idempotent RMA when the Ticket type is no longer supported", async () => {
     const fixture = createFixture();
     await fixture.service.create(command);
@@ -414,6 +483,71 @@ describe("RmaCaseService", () => {
     expect(effects.calls).toHaveLength(2);
     expect(new Set(effects.calls.map((call) => call.operationKey))).toEqual(new Set([`RMA:OPEN:${command.openOperationKey}`]));
     expect(first).toMatchObject({ status: "Draft", consistencyState: "Consistent", oldSerialSnapshot: "OLD-01" });
+  });
+
+  test("validates Device, Project, Owner and active RMA concurrently", async () => {
+    const fixture = createFixture();
+    const mdm = (fixture.service as any).mdm as MdmPort;
+    const employees = (fixture.service as any).employees as Employees;
+    const starts = [deferred<void>(), deferred<void>(), deferred<void>(), deferred<void>()];
+    const releases = [deferred<void>(), deferred<void>(), deferred<void>(), deferred<void>()];
+    jest.spyOn(mdm, "getDeviceById").mockImplementation(async () => {
+      starts[0].resolve(undefined); await releases[0].promise; return devices[0];
+    });
+    jest.spyOn(mdm, "getProjectById").mockImplementation(async () => {
+      starts[1].resolve(undefined); await releases[1].promise; return project;
+    });
+    jest.spyOn(employees, "getById").mockImplementation(async () => {
+      starts[2].resolve(undefined); await releases[2].promise;
+      return { id: 17, email: "17@ctin.vn", displayName: "Nhân viên 17", active: true };
+    });
+    jest.spyOn(fixture.cases, "getActiveByDeviceId").mockImplementation(async () => {
+      starts[3].resolve(undefined); await releases[3].promise; return undefined;
+    });
+
+    const running = fixture.service.create(command);
+    await Promise.all(starts.map((item) => item.promise));
+    releases.forEach((item) => item.resolve(undefined));
+    await expect(running).resolves.toMatchObject({ oldDeviceId: 501, consistencyState: "Consistent" });
+  });
+
+  test("completes the Created Event and marks the RMA Consistent concurrently", async () => {
+    const fixture = createFixture();
+    const eventStarted = deferred<void>();
+    const updateStarted = deferred<void>();
+    const eventRelease = deferred<void>();
+    const updateRelease = deferred<void>();
+    const originalMarkCompleted = fixture.events.markCompleted.bind(fixture.events);
+    const originalUpdate = fixture.cases.update.bind(fixture.cases);
+    jest.spyOn(fixture.events, "markCompleted").mockImplementation(async (id, version) => {
+      eventStarted.resolve(undefined); await eventRelease.promise;
+      return originalMarkCompleted(id, version);
+    });
+    jest.spyOn(fixture.cases, "update").mockImplementation(async (id, patch, version) => {
+      updateStarted.resolve(undefined); await updateRelease.promise;
+      return originalUpdate(id, patch, version);
+    });
+
+    const running = fixture.service.create(command);
+    await Promise.all([eventStarted.promise, updateStarted.promise]);
+    eventRelease.resolve(undefined);
+    updateRelease.resolve(undefined);
+    await expect(running).resolves.toMatchObject({ consistencyState: "Consistent" });
+  });
+
+  test("stores a normalized new serial candidate when opening a replacement RMA", async () => {
+    const { service } = createFixture();
+
+    const created = await service.create({
+      ...command,
+      outcomeType: "Replacement",
+      newSerialCandidate: " new-01 ",
+    });
+    expect(created).toMatchObject({
+      outcomeType: "Replacement",
+      newSerialCandidate: "NEW-01",
+    });
+    expect(created.newDeviceId).toBeUndefined();
   });
 
   test("rejects concurrent create for the same Device with a safe existing ID", async () => {

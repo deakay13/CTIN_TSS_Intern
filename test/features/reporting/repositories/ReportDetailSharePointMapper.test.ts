@@ -8,7 +8,7 @@ const sourceRow = () => ({
   Created: "2026-07-01T00:00:00.000Z",
   CustomerId: { Id: 11, CustomerCode: "CUS-A" },
   ProjectId: { Id: 21, ProjectCode: "PRJ-A" },
-  SeverityId: { Id: 51, SeverityCode: "Critical" },
+  SeverityId: { Id: 51, SeverityCode: "Critical", Level: "Critical" },
   PrimaryAssignee: { Id: 41, EMail: "engineer@ctin.vn" },
   TicketType: "Incident",
   TicketId: { Id: 1 },
@@ -26,6 +26,7 @@ describe("ReportDetailSharePointMapper", () => {
       ticketCode: "TKT-1",
       status: "In Progress",
       ticketType: "Incident",
+      severityLevelName: "Critical",
     }));
     expect(drilldown).not.toHaveProperty("rootCause");
     expect(mapper.mapDrilldown({ ...sourceRow(), Status: "PendingApproval" }))

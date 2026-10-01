@@ -5,6 +5,11 @@ import { act, create } from "react-test-renderer";
 import { RmaAccessProvider } from "@features/rma/access/RmaAccessContext";
 import { TicketRmaExtension } from "@features/rma/components/TicketRmaExtension";
 
+const toastSuccess = jest.fn();
+jest.mock("@core/ui/Toast", () => ({
+  useToast: () => ({ success: toastSuccess }),
+}));
+
 jest.mock("@core/ui/buttons", () => {
   const ReactRuntime = require("react");
   return {
@@ -37,6 +42,8 @@ const renderExtension = (runtime: ReturnType<typeof createRuntime>, ticketStatus
 describe("TicketRmaExtension", () => {
   beforeEach(() => {
     createPanelSpy.mockClear();
+    toastSuccess.mockClear();
+    window.location.hash = "";
   });
 
   test.each([375, 900, 1280])(
@@ -93,6 +100,27 @@ describe("TicketRmaExtension", () => {
       bulkService: runtime.bulkCreateService,
     }));
     expect(runtime.caseService.prepareCreate).not.toHaveBeenCalled();
+  });
+
+  test("shows a success toast, closes the panel and opens the created RMA detail", async () => {
+    const runtime = createRuntime(jest.fn().mockResolvedValue({
+      can: (action: string) => action === "rma.create" || action === "rma.correct",
+    }));
+    let renderer: any;
+    await act(async () => {
+      renderer = renderExtension(runtime);
+      await Promise.resolve();
+    });
+    await act(async () => {
+      renderer.root.findByProps({ "data-control": "ActionButton" }).props.onClick();
+    });
+
+    const onCreated = createPanelSpy.mock.calls[createPanelSpy.mock.calls.length - 1][0].onCreated;
+    await act(async () => { onCreated(31); });
+
+    expect(toastSuccess).toHaveBeenCalledWith("Tạo RMA thành công.", { title: "Thành công" });
+    expect(window.location.hash).toBe("#/assets?section=rma&rmaId=31");
+    expect(createPanelSpy).toHaveBeenLastCalledWith(expect.objectContaining({ isOpen: false }));
   });
 
   test("hides the RMA action when create access is denied", async () => {

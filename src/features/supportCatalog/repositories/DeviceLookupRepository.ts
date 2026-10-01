@@ -9,7 +9,9 @@ export default class DeviceLookupRepository extends ListRepository {
 
   public async getAssetOptions(): Promise<{ value: string; label: string; serial?: string; name?: string; code?: string; projectId?: string | number }[]> {
     try {
-      const items = await this.getAllItems<any>(ENV_TSS_DEVICES_LIST_TITLE || "TSS_Devices");
+      const items = await this.getAllItems<any>(ENV_TSS_DEVICES_LIST_TITLE || "TSS_Devices", {
+        select: ["Id", "DeviceCode", "DeviceName", "Title", "SerialNumberNormalized"],
+      });
       if (items && items.length > 0) {
         return items.map((item) => {
           const code = item.DeviceCode || item.Title;

@@ -107,13 +107,13 @@ export default class SupportProjectService {
     if (!customerName) {
       throw new Error("Vui lòng chọn Khách hàng sở hữu dự án.");
     }
-    if (!draft.customerServiceStartAt || isNaN(draft.customerServiceStartAt.getTime())) {
-      throw new Error("Vui lòng chọn ngày bắt đầu dịch vụ.");
+    if (draft.customerServiceStartAt && isNaN(draft.customerServiceStartAt.getTime())) {
+      throw new Error("Ngày bắt đầu dịch vụ dự án không hợp lệ.");
     }
-    if (!draft.customerServiceEndAt || isNaN(draft.customerServiceEndAt.getTime())) {
-      throw new Error("Vui lòng chọn ngày kết thúc dịch vụ.");
+    if (draft.customerServiceEndAt && isNaN(draft.customerServiceEndAt.getTime())) {
+      throw new Error("Ngày kết thúc dịch vụ dự án không hợp lệ.");
     }
-    if (draft.customerServiceEndAt.getTime() < draft.customerServiceStartAt.getTime()) {
+    if (draft.customerServiceEndAt && draft.customerServiceStartAt && draft.customerServiceEndAt.getTime() < draft.customerServiceStartAt.getTime()) {
       throw new Error("Ngày kết thúc dịch vụ không thể trước ngày bắt đầu.");
     }
     return {

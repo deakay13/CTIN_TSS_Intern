@@ -1,4 +1,5 @@
 import type { IEmailNotificationPayload } from "@core/services";
+import type { IHighlightedEmailNotificationPayload } from "@features/supportCore/email/standardEmailModel";
 import { ENV_TEAMS_APP_ID_TSS, ENV_WEBPART_ID } from "@config/EnvConfig";
 import { generateDeepLinkWithParams } from "@core/helper/teamsDeepLinkHelper";
 import {
@@ -42,7 +43,7 @@ export class PlainTextPowerAutomateEmailSender implements IEmailSender {
     private readonly options: IPlainTextPowerAutomateEmailSenderOptions = {},
   ) {}
 
-  public sendEmail(payload: IEmailNotificationPayload): Promise<boolean> {
+  public sendEmail(payload: IHighlightedEmailNotificationPayload): Promise<boolean> {
     const emailContent = isStandardEmailHtml(payload.emailContent)
       ? payload.emailContent
       : renderStandardEmailHtml({
@@ -56,6 +57,7 @@ export class PlainTextPowerAutomateEmailSender implements IEmailSender {
           ? [{ label: "Mã phiếu", value: payload.ticketCode }]
           : undefined,
         contentText: payload.emailContent,
+        contentHighlight: payload.contentHighlight,
         cta: this.options.includePortalCta === false ? undefined : {
           label: payload.ticketId ? "Xem chi tiết phiếu" : "Mở cổng hỗ trợ TSS",
           url: payload.ticketId

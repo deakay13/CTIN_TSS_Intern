@@ -815,12 +815,13 @@ describe("TicketUiAdapters", () => {
       const adapter = new TicketCatalogAdapter({ commandService: {} as any, queryService: {} as any, catalogGateway: gateway as any, actor: mockActor });
       const devices = await adapter.loadDevices(10);
       expect(gateway.getDeviceSupportPeriods).toHaveBeenCalledWith(10);
-      expect(devices[0].supportSource).toBe(periods.length ? "relation" : "legacy-device");
-      expect(devices[0].supportEndAt).toBe(periods.length ? undefined : "2030-01-01");
-      if (periods.length) expect(devices[0].supportPeriods).toEqual(periods);
+      expect(devices[0].supportSource).toBe("relation");
+      expect(devices[0].supportEndAt).toBeUndefined();
+      expect(devices[0].supportPeriods).toEqual(periods);
     });
     it("loads active and expired Project options from catalogGateway", async () => {
       const mockCatalogGateway = {
+        getDeviceSupportPeriods: jest.fn().mockResolvedValue([]),
         getCustomers: jest.fn().mockResolvedValue([
           { id: 1, code: "C1", name: "Cust 1", email: "support@cust1.vn", isActive: true },
           { id: 2, code: "C2", name: "Cust 2", isActive: false },

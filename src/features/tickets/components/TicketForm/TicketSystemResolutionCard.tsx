@@ -81,7 +81,7 @@ export interface ITicketSystemResolutionValues {
   serialNumber?: string;
   vendorSupportEndAt?: string;
   vendorSupportPeriods?: readonly import("../../contracts/ITicketDependencyGateways").ITicketDeviceSupportPeriod[];
-  vendorSupportSource?: "relation" | "legacy-device";
+  vendorSupportSource?: "relation";
   severityLevel?: string;
   slaName?: string;
   firstResponseTarget?: string;
@@ -327,8 +327,7 @@ export const TicketSystemResolutionCard: React.FC<ITicketSystemResolutionCardPro
                   {period.poCode || "Không có PO — dữ liệu lịch sử"}: {period.startAt ? new Date(period.startAt).toLocaleDateString("vi-VN") : "Chưa có ngày bắt đầu"} – {period.endAt ? new Date(period.endAt).toLocaleDateString("vi-VN") : "Chưa có ngày kết thúc"}
                 </div>)}
               </div> : <div>
-                {resolution.vendorSupportSource === "legacy-device" ? <span>Dữ liệu thiết bị cũ — chưa phân bổ theo dự án</span> : null}
-                {renderSupportBadge(resolution.vendorSupportEndAt, "vendor")}
+                <span>Chưa có khoảng hỗ trợ cho thiết bị trong dự án này.</span>
               </div>}
             </div>
           ) : null}

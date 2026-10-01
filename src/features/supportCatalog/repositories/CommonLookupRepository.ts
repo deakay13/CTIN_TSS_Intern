@@ -17,12 +17,9 @@ export default class CommonLookupRepository extends ListRepository {
 
   public async getVendorOptions(): Promise<{ value: string; label: string; id: number; vendorName?: string; vendorCode?: string; vendorID?: string }[]> {
     try {
-      let items: any[] = [];
-      try {
-        items = await this.getAllItems<any>("TSS_Vendor");
-      } catch {
-        items = await this.getAllItems<any>("TSS_Vendors");
-      }
+      const items = await this.getAllItems<any>("TSS_Vendor", {
+        select: ["Id", "VendorID", "VendorName", "IsActive"], top: 500,
+      });
       const options = new Map<number, { value: string; label: string; id: number; vendorName?: string; vendorCode?: string; vendorID?: string }>();
       (items || []).forEach((item) => {
         const id = Number(item?.Id);
@@ -33,9 +30,9 @@ export default class CommonLookupRepository extends ListRepository {
           : item?.IsActive;
         if (!normalizeSupportCategoryActive(activeValue)) return;
 
-        const vendorName = [item?.VendorName, item?.Title]
+        const vendorName = [item?.VendorName]
           .find((value) => typeof value === "string" && value.trim())?.trim() || "";
-        const vendorCode = [item?.VendorID, item?.VendorCode]
+        const vendorCode = [item?.VendorID]
           .find((value) => typeof value === "string" && value.trim())?.trim() || "";
         if (!vendorName && !vendorCode) return;
 
@@ -55,10 +52,9 @@ export default class CommonLookupRepository extends ListRepository {
         }
       });
       return Array.from(options.values());
-    } catch {
-      // ignore
+    } catch (error) {
+      throw new Error(`Không thể tải Nhà cung cấp. ${error instanceof Error ? error.message : String(error)}`);
     }
-    return [];
   }
 
   public async getTicketOptions(): Promise<{ value: string; label: string; id: number; ticketCode: string }[]> {

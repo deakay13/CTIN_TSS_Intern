@@ -55,10 +55,23 @@ describe("ReportDrilldownList", () => {
     openButton.props.onClick();
 
     expect(renderer.root.findByType(DataTable)).toBeDefined();
-    expect(JSON.stringify(renderer.toJSON())).toContain("Nghiêm trọng");
+    expect(JSON.stringify(renderer.toJSON())).toContain("Critical");
+    expect(JSON.stringify(renderer.toJSON())).not.toContain("Nghiêm trọng");
     expect(JSON.stringify(renderer.toJSON())).toContain("Đã quá hạn");
     expect(JSON.stringify(renderer.toJSON())).not.toContain("Breached");
     expect(onOpenTicket).toHaveBeenCalledWith(42);
+  });
+
+  it("renders the original Severity Level instead of the severity code", () => {
+    const renderer = create(React.createElement(ReportDrilldownList, {
+      state: { kind: "ready", population: { kind: "Metric", metric: "open" }, page: { rows: [ticket({ severityCode: "SVRT-15", severityLevelName: "High" })], dataQuality: completeDataQuality() } },
+      layoutMode: "desktop",
+      onOpenTicket: jest.fn(), onNext: jest.fn(), onPrevious: jest.fn(), onRetry: jest.fn(),
+    }));
+
+    const rendered = JSON.stringify(renderer.toJSON());
+    expect(rendered).toContain("High");
+    expect(rendered).not.toContain("SVRT-15");
   });
 
   it("uses semantic cards instead of table columns in mobile mode", () => {

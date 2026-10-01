@@ -527,7 +527,19 @@ export class RmaWorkflowService {
   }
 
   private async prepareCorrectionPatch(current: IRmaCase, requested: IRmaCasePatch): Promise<IRmaCasePatch> {
-    const keys = Object.keys(requested) as (keyof IRmaCasePatch)[];
+    const requestedNewSerial = Object.prototype.hasOwnProperty.call(requested, "newSerialCandidate")
+      ? this.mdm?.normalizeSerial(requested.newSerialCandidate || "") || undefined
+      : current.newSerialCandidate;
+    if (current.newDeviceId && requestedNewSerial !== current.newSerialCandidate) {
+      throw new RmaDomainError(
+        "RMA_INVALID_TRANSITION",
+        "Không được đổi serial mới sau khi đã tạo thiết bị thay thế.",
+      );
+    }
+    const normalizedRequested = Object.prototype.hasOwnProperty.call(requested, "newSerialCandidate")
+      ? { ...requested, newSerialCandidate: requestedNewSerial }
+      : requested;
+    const keys = Object.keys(normalizedRequested) as (keyof IRmaCasePatch)[];
     if (!keys.length || keys.some((key) => CORRECTION_FIELDS.indexOf(key) < 0)) {
       throw new RmaDomainError(
         "RMA_INVALID_TRANSITION",
@@ -535,8 +547,8 @@ export class RmaWorkflowService {
       );
     }
     let patch: IRmaCasePatch = keys.reduce<IRmaCasePatch>((result, key) => {
-      if (current[key as keyof IRmaCase] !== requested[key]) {
-        (result as Record<string, unknown>)[key] = requested[key];
+      if (current[key as keyof IRmaCase] !== normalizedRequested[key]) {
+        (result as Record<string, unknown>)[key] = normalizedRequested[key];
       }
       return result;
     }, {});

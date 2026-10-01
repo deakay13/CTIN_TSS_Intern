@@ -412,6 +412,10 @@ export const useSlaAdministrationVM = (
     mode: SlaExcelImportMode,
   ): Promise<ISlaExcelInspection> => SlaDatabaseImportService.inspectFile(file, mode), []);
 
+  const createImportTemplate = React.useCallback((
+    mode: SlaExcelImportMode,
+  ): Promise<ISlaDatabaseExportArtifact> => SlaDatabaseImportService.createImportTemplate(mode), []);
+
   const previewDefinitionImport = React.useCallback((
     file: File,
     options: ISlaDatabaseImportOptions,
@@ -1245,6 +1249,7 @@ export const useSlaAdministrationVM = (
     refreshDefinitions,
     importDefinitions,
     inspectImportFile,
+    createImportTemplate,
     previewDefinitionImport,
     exportDefinitions,
     importWarnings,

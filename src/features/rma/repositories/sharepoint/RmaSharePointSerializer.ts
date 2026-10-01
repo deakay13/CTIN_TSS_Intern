@@ -30,6 +30,7 @@ export const serializeRmaCaseCreate = (input: IRmaCaseCreateRecord): Record<stri
   if (input.newDeviceId) payload.NewDeviceIdId = input.newDeviceId;
   if (input.vendorSrNumber) payload.VendorSrNumber = input.vendorSrNumber;
   if (input.vendorRmaNumber) payload.VendorRmaNumber = input.vendorRmaNumber;
+  if (input.newSerialCandidate) payload.NewSerialCandidate = input.newSerialCandidate;
   if (input.notes) payload.Notes = input.notes;
   return payload;
 };

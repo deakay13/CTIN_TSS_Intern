@@ -82,8 +82,8 @@ class Mdm implements IRmaMdmPort {
   }
   public async ensureOldDeviceReplaced(): Promise<any> {
     this.touch("ensureOldReplaced");
-    const changed = this.oldDevice.status !== "Thay thế";
-    (this.oldDevice as any).status = "Thay thế";
+    const changed = this.oldDevice.status !== "Ngưng sử dụng";
+    (this.oldDevice as any).status = "Ngưng sử dụng";
     return { value: this.oldDevice, changed };
   }
   public async ensureReplacementLineage(input: any): Promise<any> {
@@ -194,7 +194,7 @@ describe("RmaReplacementCoordinator", () => {
     expect(retried.status).toBe("InstalledAndVerified");
     expect(mdm.project.deviceIds.filter((id) => id === 777)).toHaveLength(1);
     expect(mdm.newDevice?.projectIds).toEqual([3]);
-    expect(mdm.oldDevice.status).toBe("Thay thế");
+    expect(mdm.oldDevice.status).toBe("Ngưng sử dụng");
     expect(mdm.lineage).toMatchObject({ replacementKey: "RMA:1", newDeviceId: 777 });
     expect((await cases.getById(initial.id))?.consistencyState).toBe("Consistent");
   });

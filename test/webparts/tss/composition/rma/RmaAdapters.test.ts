@@ -277,4 +277,27 @@ describe("RMA composition adapters", () => {
     });
     expect(add.mock.calls[1][1]).not.toHaveProperty("OwnerIdId");
   });
+
+  test("retires the old device after an RMA replacement", async () => {
+    const adapter = new RmaMdmAdapter({
+      pageContext: { web: { absoluteUrl: "https://tenant.sharepoint.com/sites/tss" } }, spHttpClient: {},
+    } as any, { resolveDeviceBySerial: jest.fn().mockResolvedValue(undefined) });
+    jest.spyOn(adapter, "getFieldChoices").mockResolvedValue(["Operating", "Thay thế", "Ngưng sử dụng"]);
+    jest.spyOn(adapter, "getItemById")
+      .mockResolvedValueOnce({
+        Id: 501, DeviceCode: "DEV-501", DeviceName: "Router", SerialNumberNormalized: "OLD-01",
+        Status: "Operating", VendorId: { Id: 7, VendorName: "Vendor" }, "@odata.etag": 'W/"1"',
+      } as any)
+      .mockResolvedValueOnce({
+        Id: 501, DeviceCode: "DEV-501", DeviceName: "Router", SerialNumberNormalized: "OLD-01",
+        Status: "Ngưng sử dụng", VendorId: { Id: 7, VendorName: "Vendor" },
+      } as any);
+    const mergeWithEtag = jest.spyOn(adapter as any, "mergeWithEtag").mockResolvedValue(undefined);
+
+    await expect(adapter.ensureOldDeviceReplaced(501)).resolves.toMatchObject({
+      value: { id: 501, status: "Retired" },
+      changed: true,
+    });
+    expect(mergeWithEtag).toHaveBeenCalledWith("TSS_Devices", 501, { Status: "Ngưng sử dụng" }, 'W/"1"');
+  });
 });

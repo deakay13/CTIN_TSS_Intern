@@ -23,8 +23,6 @@ interface ISharePointDeviceRow {
   DeviceName?: unknown;
   PartNumber?: unknown;
   VendorId?: { Id?: unknown; VendorID?: unknown };
-  SupportStartAt?: unknown;
-  SupportEndAt?: unknown;
 }
 
 interface ICollectionResponse {
@@ -46,8 +44,6 @@ export class ProjectDeviceAuditRepository implements IProjectDeviceAuditReposito
       "PartNumber",
       "VendorId/Id",
       "VendorId/VendorID",
-      "SupportStartAt",
-      "SupportEndAt",
     ].join(",");
     const root = this.siteUrl.replace(/\/$/, "");
     let url: string | undefined = `${root}/_api/web/lists/getbytitle('${listTitle}')/items?$select=${select}&$expand=VendorId&$top=500`;
@@ -67,8 +63,8 @@ export class ProjectDeviceAuditRepository implements IProjectDeviceAuditReposito
       deviceName: this.text(row.DeviceName),
       partNumber: this.text(row.PartNumber),
       vendorCode: this.text(row.VendorId?.VendorID),
-      supportStartAt: this.text(row.SupportStartAt),
-      supportEndAt: this.text(row.SupportEndAt),
+      supportStartAt: "",
+      supportEndAt: "",
     }));
   }
 

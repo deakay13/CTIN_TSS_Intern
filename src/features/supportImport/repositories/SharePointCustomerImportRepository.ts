@@ -75,7 +75,7 @@ export class SharePointCustomerImportRepository extends ListRepository implement
       CustomerCode: values.code,
       CustomerName: values.name,
       CustomerPhone: values.phone,
-      CustomerEmail: values.email,
+      CustomerEmail: values.email || null,
       Region: values.region,
       ServiceGroup: values.serviceGroup,
       IsActive: true,

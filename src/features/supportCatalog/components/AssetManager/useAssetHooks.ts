@@ -16,6 +16,16 @@ export function useAssetDependencies(
   const [isProjectsLoading, setIsProjectsLoading] = React.useState(true);
   const [projectsError, setProjectsError] = React.useState<string>();
   const [dynamicVendorOptions, setDynamicVendorOptions] = React.useState<VendorOption[]>([]);
+  const [vendorsError, setVendorsError] = React.useState<string>();
+  const [isVendorsLoading, setIsVendorsLoading] = React.useState(false);
+  const loadVendors = React.useCallback(async () => {
+    setIsVendorsLoading(true); setVendorsError(undefined);
+    try {
+      if (!catalog.getVendorOptions) throw new Error("Hệ thống chưa hỗ trợ đọc Nhà cung cấp.");
+      setDynamicVendorOptions(await catalog.getVendorOptions());
+    } catch (error) { setVendorsError(error instanceof Error ? error.message : "Không thể tải Nhà cung cấp."); }
+    finally { setIsVendorsLoading(false); }
+  }, [catalog]);
 
   const loadProjects = React.useCallback(async () => {
     setIsProjectsLoading(true);
@@ -53,10 +63,10 @@ export function useAssetDependencies(
   React.useEffect(() => {
     let isMounted = true;
     loadProjects().then(() => { if (!isMounted) return; }).catch(() => {});
-    if (catalog.getVendorOptions) catalog.getVendorOptions().then((o) => { if (isMounted && o?.length) setDynamicVendorOptions(o); }).catch(() => {});
+    void loadVendors();
 
     return () => { isMounted = false; };
-  }, [catalog, loadProjects]);
+  }, [catalog, loadProjects, loadVendors]);
 
   return {
     projects,
@@ -64,6 +74,7 @@ export function useAssetDependencies(
     projectsError,
     loadProjects,
     dynamicVendorOptions,
+    vendorsError, isVendorsLoading, loadVendors,
   };
 }
 

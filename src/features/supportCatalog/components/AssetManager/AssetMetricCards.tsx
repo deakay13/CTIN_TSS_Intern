@@ -7,7 +7,6 @@ export interface IAssetMetricCardsProps {
   summaryLoading: boolean;
   totalCount: number;
   operatingCount: number;
-  replacedCount: number;
   retiredCount: number;
   vendorSupportExpiredCount?: number;
   vendorSupportNotPurchasedCount?: number;
@@ -18,7 +17,6 @@ export const AssetMetricCards: React.FC<IAssetMetricCardsProps> = ({
   summaryLoading,
   totalCount,
   operatingCount,
-  replacedCount,
   retiredCount,
   vendorSupportExpiredCount = 0,
   vendorSupportNotPurchasedCount = 0,
@@ -62,25 +60,7 @@ export const AssetMetricCards: React.FC<IAssetMetricCardsProps> = ({
         </div>
       </div>
 
-      {/* 3. ĐÃ THAY THẾ */}
-      <div className={`${styles.statCard} ${styles.accentSky}`} title="Thiết bị đã thay thế">
-        <div className={styles.cardHeader}>
-          <Icon iconName="Sync" className={`${styles.cardIcon} ${styles.iconSky}`} />
-          <span className={styles.cardLabel} title="Đã thay thế">
-            <span className={styles.labelFull}>Đã thay thế</span>
-            <span className={styles.labelShort}>Đã thay thế</span>
-          </span>
-        </div>
-        <div className={styles.cardBottomRow}>
-          {summaryLoading ? (
-            <Shimmer width="60px" />
-          ) : (
-            <span className={styles.cardValue}>{replacedCount}</span>
-          )}
-        </div>
-      </div>
-
-      {/* 4. NGƯNG SỬ DỤNG */}
+      {/* 3. NGƯNG SỬ DỤNG */}
       <div className={`${styles.statCard} ${styles.accentRed}`} title="Thiết bị ngưng sử dụng">
         <div className={styles.cardHeader}>
           <Icon iconName="Blocked2" className={`${styles.cardIcon} ${styles.iconRed}`} />
