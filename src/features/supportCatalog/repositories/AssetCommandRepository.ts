@@ -2,7 +2,6 @@ import type ListRepository from "@core/repositories/ListRepository";
 import type { IAsset } from "../models/IAsset";
 import type { IAssetDraft } from "../models/ISupportCatalogManagement";
 import { AssetMapper } from "../helpers/AssetMapper";
-import { AssetLookupHelper } from "../helpers/AssetLookupHelper";
 import { ENV_TSS_DEVICES_LIST_TITLE } from "@config/EnvConfig";
 import { selectSupportAssetStatusChoice } from "@features/supportCore";
 
@@ -17,18 +16,14 @@ export class AssetCommandRepository {
   }
 
   private async buildPayload(draft: IAssetDraft): Promise<Record<string, any>> {
-    let vendorId = draft.vendorId;
-    if (!vendorId && draft.vendorName) {
-      vendorId = await AssetLookupHelper.resolveVendorId(this.repo, draft.vendorName);
-    }
+    const vendorId = draft.vendorId;
+    if (!Number.isSafeInteger(vendorId) || Number(vendorId) <= 0) throw new Error("Nhà cung cấp không hợp lệ.");
     return {
       DeviceCode: draft.assetCode,
       DeviceName: draft.assetName || draft.assetCode,
       SerialNumberNormalized: draft.serialNumber || undefined,
       PartNumber: draft.partNumber || "PN-GENERIC",
       InstallationLocation: draft.installationLocation || undefined,
-      SupportStartAt: draft.warrantyStartAt?.toISOString(),
-      SupportEndAt: draft.warrantyEndAt?.toISOString(),
       Status: selectSupportAssetStatusChoice(draft.status, await this.repo.getFieldChoices(this.getConfiguredListTitle(), "Status")),
       ...(vendorId ? { VendorIdId: vendorId } : {}),
     };

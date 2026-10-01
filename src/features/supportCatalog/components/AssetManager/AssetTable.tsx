@@ -11,14 +11,14 @@ import type { IDeviceRmaHistoryNavigation } from "../../models/IDeviceRmaHistory
 
 const STATUS_LABELS: Record<string, string> = {
   Operating: "Đang hoạt động",
-  Replaced: "Đã thay thế",
+  Replaced: "Ngưng sử dụng",
   Returned: "Đã trả lại",
   Retired: "Ngưng sử dụng",
 };
 
 const STATUS_COLORS: Record<string, { color: string; bg: string }> = {
   Operating: { color: "#107c41", bg: "#dff6dd" },
-  Replaced: { color: "#0078d4", bg: "#deecf9" },
+  Replaced: { color: "#a80000", bg: "#fde7e9" },
   Returned: { color: "#797775", bg: "#f3f2f1" },
   Retired: { color: "#a80000", bg: "#fde7e9" },
 };
@@ -88,6 +88,7 @@ export interface IAssetTableProps {
   hasManageRole: boolean;
   canCreateProjects?: boolean;
   onEdit: (asset: IAsset) => void;
+  onViewSupportPeriods?: (asset: IAsset) => void;
   rmaHistoryNavigation?: IDeviceRmaHistoryNavigation;
   onCreateProject?: (asset: IAsset) => void;
   getProjectHref?: (asset: IAsset) => string | undefined;
@@ -105,6 +106,7 @@ export const AssetTable: React.FC<IAssetTableProps> = ({
   hasManageRole,
   canCreateProjects = false,
   onEdit,
+  onViewSupportPeriods,
   rmaHistoryNavigation,
   onCreateProject,
   getProjectHref,
@@ -114,6 +116,7 @@ export const AssetTable: React.FC<IAssetTableProps> = ({
   isMobile = false,
 }) => {
   const getActions = (item: IAsset): ICatalogOverflowAction[] => [
+    ...(onViewSupportPeriods ? [{ key: "supportPeriods", text: "Thời hạn hỗ trợ", iconName: "Calendar", onClick: () => onViewSupportPeriods(item) }] : []),
     ...(hasManageRole
       ? [{ key: "edit", text: "Chỉnh sửa", iconName: "Edit", onClick: () => onEdit(item) }]
       : []),
@@ -127,17 +130,17 @@ export const AssetTable: React.FC<IAssetTableProps> = ({
 
   const columns: Column<IAsset>[] = [
     {
-      id: "assetCode",
-      title: "Mã Thiết bị",
+      id: "serialNumber",
+      title: "Serial Number",
       width: "130px",
-      sortAccessor: (item) => item.assetCode,
+      sortAccessor: (item) => item.serialNumber,
       render: (item) => (
         <div style={{ textAlign: "center" }}>
           <MdmRecordLink
             to={getProjectHref?.(item)}
-            ariaLabel={`Xem Dự án của Thiết bị ${item.assetCode || "—"}`}
+            ariaLabel={`Xem Dự án của Thiết bị ${item.serialNumber || "—"}`}
           >
-            {item.assetCode || "—"}
+            {item.serialNumber || "—"}
           </MdmRecordLink>
         </div>
       ),
@@ -151,7 +154,7 @@ export const AssetTable: React.FC<IAssetTableProps> = ({
     },
     {
       id: "vendorName",
-      title: "Hãng",
+      title: "Nhà cung cấp",
       width: "120px",
       sortAccessor: (item) => item.vendorName || "",
       render: (item) => {
@@ -166,13 +169,6 @@ export const AssetTable: React.FC<IAssetTableProps> = ({
     },
     {
       id: "partNumber", title: "Part Number", width: "140px", sortAccessor: (item) => item.partNumber || "", render: (item) => <div style={{ textAlign: "center" }}>{item.partNumber || "—"}</div>,
-    },
-    {
-      id: "serialNumber",
-      title: "Serial Number",
-      width: "150px",
-      sortAccessor: (item) => item.serialNumber,
-      render: (item) => <div style={{ textAlign: "center" }}>{item.serialNumber || "—"}</div>,
     },
     
     {
@@ -218,7 +214,7 @@ export const AssetTable: React.FC<IAssetTableProps> = ({
         </div>
       ),
     },
-    ...(hasManageRole || rmaHistoryNavigation?.canView || canCreateProjects ? [{
+    ...(hasManageRole || rmaHistoryNavigation?.canView || canCreateProjects || onViewSupportPeriods ? [{
       id: "actions",
       title: "Thao tác",
       width: "100px",
@@ -228,7 +224,7 @@ export const AssetTable: React.FC<IAssetTableProps> = ({
         <div style={{ display: "flex", justifyContent: "center" }}>
           <CatalogOverflowActions
             actions={getActions(item)}
-            ariaLabel={`Thao tác Thiết bị ${item.assetCode}`}
+            ariaLabel={`Thao tác Thiết bị ${item.serialNumber || item.assetName}`}
           />
         </div>
       ),
@@ -249,13 +245,13 @@ export const AssetTable: React.FC<IAssetTableProps> = ({
   const cards = assets.map((item) => {
     const actions = getActions(item);
     const hasDifferentName = Boolean(item.assetName && item.assetName.trim() !== (item.assetCode || "").trim());
-    const statusToneColor = item.status === "Operating" ? "#107c41" : item.status === "Replaced" ? "#0078d4" : "#a80000";
-    const statusBgColor = item.status === "Operating" ? "#dff6dd" : item.status === "Replaced" ? "#eff6fc" : "#fde7e9";
-    const statusBorderColor = item.status === "Operating" ? "#b7dfb5" : item.status === "Replaced" ? "#b9d8ef" : "#efb6bb";
+    const statusToneColor = item.status === "Operating" ? "#107c41" : "#a80000";
+    const statusBgColor = item.status === "Operating" ? "#dff6dd" : "#fde7e9";
+    const statusBorderColor = item.status === "Operating" ? "#b7dfb5" : "#efb6bb";
 
     return {
       key: String(item.id),
-      title: item.assetCode || "—",
+      title: item.serialNumber || "—",
       subtitle: hasDifferentName ? item.assetName : (item.serialNumber && item.serialNumber !== item.assetCode ? item.serialNumber : undefined),
       status: (
         <span style={{
@@ -277,6 +273,7 @@ export const AssetTable: React.FC<IAssetTableProps> = ({
         </span>
       ),
       footerActions: [
+        ...(onViewSupportPeriods ? [{ key: "supportPeriods", label: "Thời hạn hỗ trợ", iconName: "Calendar", onClick: () => onViewSupportPeriods(item) }] : []),
         ...(canCreateProjects && item.status === "Operating" && onCreateProject
           ? [{
               key: "createProject",
@@ -304,9 +301,8 @@ export const AssetTable: React.FC<IAssetTableProps> = ({
           : []),
       ],
       fields: [
-        { label: "Hãng", value: getVendorName(item) },
+        { label: "Nhà cung cấp", value: getVendorName(item) },
         { label: "Part Number", value: item.partNumber || "—" },
-        { label: "Serial Number", value: item.serialNumber || "—" },
         { label: "Bắt đầu hỗ trợ", value: formatDateDisplay(item.warrantyStartAt) || "—" },
         { label: "Kết thúc hỗ trợ", value: formatDateDisplay(item.warrantyEndAt) || "—" },
         { label: "Cảnh báo Hãng", value: <VendorSupportStatusBadge status={item.vendorSupportStatus || "SERVICE NOT PURCHASED"} /> },

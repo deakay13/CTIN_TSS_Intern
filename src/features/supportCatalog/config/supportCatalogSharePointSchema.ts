@@ -30,7 +30,5 @@ export const ASSET_FIELDS = {
   vendorName: "VendorName",
   partNumber: "PartNumber",
   installationLocation: "InstallationLocation",
-  warrantyStartAt: "SupportStartAt",
-  warrantyEndAt: "SupportEndAt",
   status: "Status",
 } as const;

@@ -120,7 +120,7 @@ export const ProjectDetailPanel: React.FC<IProjectDetailPanelProps> = ({
   const deviceColumns = React.useMemo<Column<IProjectDeviceSummary>[]>(() => {
     const columns: Column<IProjectDeviceSummary>[] = [
       { id: "name", title: "Thiết bị", render: (item) => item.name, width: "150px" },
-      { id: "vendor", title: "Hãng", render: (item) => item.vendor, width: "100px" },
+      { id: "vendor", title: "Nhà cung cấp", render: (item) => item.vendor, width: "100px" },
     ];
     if (!assetsHref) return columns;
     return [
@@ -200,6 +200,7 @@ export const ProjectDetailPanel: React.FC<IProjectDetailPanelProps> = ({
 
   return (
     <SidePanel
+      allowFullscreen
       isOpen={isOpen}
       onClose={onDismiss}
       title={`Chi tiết Dự án: ${project.code}`}

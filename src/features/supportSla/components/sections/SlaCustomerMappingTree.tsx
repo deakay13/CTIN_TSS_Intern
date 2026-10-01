@@ -1,5 +1,6 @@
 import * as React from "react";
 import { Icon } from "@fluentui/react/lib/Icon";
+import { formatISODateToVietnamese } from "@core/helper";
 import type { ISlaProjectSlaMapping } from "../../models/ISlaMapping";
 import type {
   ISlaProjectLinkProjection,
@@ -84,7 +85,9 @@ export const SlaCustomerMappingTree: React.FC<ISlaCustomerMappingTreeProps> = ({
       if (projection.issue && projection.status !== "OutsideProjectPeriod") {
         return `${LINK_STATUS_LABELS[projection.status]}: ${projection.issue}`;
       }
-      const date = projection.effectiveTo ? ` đến ${projection.effectiveTo}` : "";
+      const date = projection.effectiveTo
+        ? ` đến ${formatISODateToVietnamese(projection.effectiveTo)}`
+        : "";
       const timeZone = projection.timeZone ? ` · ${projection.timeZone}` : "";
       return `${LINK_STATUS_LABELS[projection.status]}${date}${timeZone}`;
     },
@@ -179,8 +182,8 @@ export const SlaCustomerMappingTree: React.FC<ISlaCustomerMappingTreeProps> = ({
                           { label: "Mức độ", value: slaSeverityLabel(mapping.severity) },
                           { label: "Áp dụng SLA", value: policy?.code || "Không tìm thấy SLA" },
                           { label: "Mức độ ưu tiên dự án", value: String(mapping.priority) },
-                          { label: "Hiệu lực từ", value: mapping.effectiveFrom },
-                          { label: "Hiệu lực đến", value: getEffectiveTo(mapping) || "Không giới hạn" },
+                          { label: "Hiệu lực từ", value: formatISODateToVietnamese(mapping.effectiveFrom) },
+                          { label: "Hiệu lực đến", value: formatISODateToVietnamese(getEffectiveTo(mapping)) || "Không giới hạn" },
                         ],
                         item: mapping,
                       };
@@ -294,11 +297,11 @@ export const SlaCustomerMappingTree: React.FC<ISlaCustomerMappingTreeProps> = ({
                           <td className={styles.treeCell}>{String(mapping.priority)}</td>
                         )}
                         {!isCompactViewport && (
-                          <td className={styles.treeCell}>{mapping.effectiveFrom}</td>
+                          <td className={styles.treeCell}>{formatISODateToVietnamese(mapping.effectiveFrom)}</td>
                         )}
                         {!isCompactViewport && (
                           <td className={styles.treeCell}>
-                            {getEffectiveTo(mapping) || "Không giới hạn"}
+                            {formatISODateToVietnamese(getEffectiveTo(mapping)) || "Không giới hạn"}
                           </td>
                         )}
                         <td className={styles.treeCell} style={{ textAlign: "center" }}>

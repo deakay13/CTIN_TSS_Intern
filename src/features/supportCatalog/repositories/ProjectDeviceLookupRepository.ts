@@ -1,3 +1,4 @@
+import { readDeviceSupportPeriods, latestDeviceSupportPeriod } from "@features/supportCore/helpers/deviceSupportPeriods";
 import type { WebPartContext } from "@microsoft/sp-webpart-base";
 import { ENV_TSS_DEVICES_LIST_TITLE, ENV_TSS_PROJECTS_LIST_TITLE, ENV_TSS_TARGET_SITE_URL } from "@config/EnvConfig";
 import type { IDeviceOptionPage } from "../models/ISupportCatalogManagement";
@@ -27,8 +28,6 @@ const PROJECT_ASSET_SELECT = [
   "VendorId/Title",
   "PartNumber",
   "InstallationLocation",
-  "SupportStartAt",
-  "SupportEndAt",
   "Status",
 ];
 
@@ -151,13 +150,17 @@ export default class ProjectDeviceLookupRepository extends DeviceLookupRepositor
         results.forEach((result) => rows.push(...result.items));
       }
 
+      const periods = await readDeviceSupportPeriods(this, context.deviceIds, projectId);
       return rows
-        .map((row) => ({
-          ...AssetMapper.mapAsset(row),
-          supportProjectId: projectId,
-          projectCode: context.projectCode,
-          projectName: context.projectName,
-        }))
+        .map((row) => {
+          const period = latestDeviceSupportPeriod(periods.filter(item => item.DeviceId?.Id === row.Id));
+          return {
+            ...AssetMapper.mapAsset({ ...row, relationSupportStartAt: period?.SupportStartAt, relationSupportEndAt: period?.SupportEndAt }),
+            supportProjectId: projectId,
+            projectCode: context.projectCode,
+            projectName: context.projectName,
+          };
+        })
         .sort((left, right) => left.assetCode.localeCompare(right.assetCode, "vi-VN"));
     } catch (error) {
       this.logSharePointQueryFailure("TSS_PROJECT_ASSETS_LOAD_FAILED", {

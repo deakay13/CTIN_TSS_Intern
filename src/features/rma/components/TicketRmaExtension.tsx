@@ -1,5 +1,6 @@
 import * as React from "react";
 import { ActionButton } from "@core/ui/buttons";
+import { useToast } from "@core/ui/Toast";
 
 import type { IRmaActor } from "../domain/RmaCommands";
 import type { RmaAccessService } from "../access/RmaAccessService";
@@ -28,9 +29,18 @@ const logRmaEligibility = (details: Readonly<Record<string, string | number | bo
 
 export const TicketRmaExtension: React.FC<ITicketRmaExtensionProps> = ({ ticketId, ticketStatus, runtime }) => {
   const [isOpen, setIsOpen] = React.useState(false);
+  const toast = useToast();
   const { isLoading, access } = useRmaAccess();
   const canCreate = access?.can("rma.create") === true;
   const canCorrect = access?.can("rma.correct") === true;
+  const openRmaDetail = React.useCallback((rmaCaseId: number): void => {
+    window.location.hash = `/assets?section=rma&rmaId=${rmaCaseId}`;
+  }, []);
+  const handleCreated = React.useCallback((rmaCaseId: number): void => {
+    setIsOpen(false);
+    toast.success("Tạo RMA thành công.", { title: "Thành công" });
+    openRmaDetail(rmaCaseId);
+  }, [openRmaDetail, toast]);
 
   React.useEffect(() => {
     if (isLoading || !access || canCreate) return;
@@ -65,7 +75,8 @@ export const TicketRmaExtension: React.FC<ITicketRmaExtensionProps> = ({ ticketI
         workflow={runtime.workflowService}
         canCorrect={canCorrect}
         onDismiss={() => setIsOpen(false)}
-        onOpenDetail={(rmaCaseId) => { window.location.hash = `/assets?section=rma&rmaId=${rmaCaseId}`; }}
+        onCreated={handleCreated}
+        onOpenDetail={openRmaDetail}
       />
     </React.Fragment>
   );

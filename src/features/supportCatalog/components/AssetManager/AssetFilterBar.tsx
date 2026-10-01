@@ -82,7 +82,7 @@ export const AssetFilterBar: React.FC<IAssetFilterBarProps> = ({
         {/* Dropdown Hãng (chỉ hiển thị trên Desktop / Tablet) */}
         {!isMobile && vendorOptions.length > 0 && (
           <div className={toolbarStyles.filterField} style={{ flex: "0 0 160px", minWidth: "150px" }}>
-            <DropdownField2 label="Hãng" searchable value={selectedVendor} options={vendorOptions} onChange={setSelectedVendor} />
+            <DropdownField2 label="Nhà cung cấp" searchable value={selectedVendor} options={vendorOptions} onChange={setSelectedVendor} />
           </div>
         )}
 
@@ -175,8 +175,8 @@ export const AssetFilterBar: React.FC<IAssetFilterBarProps> = ({
         <div className={toolbarStyles.panelBodyContent}>
           {isMobile && vendorOptions.length > 0 && (
             <div className={formControlStyles.fieldGroup}>
-              <label className={formControlStyles.fieldLabel} style={{ fontWeight: 600, color: "#323130", marginBottom: "4px", display: "block" }}>Hãng</label>
-              <DropdownField2 label="Hãng" searchable value={selectedVendor} options={vendorOptions} onChange={setSelectedVendor} />
+              <label className={formControlStyles.fieldLabel} style={{ fontWeight: 600, color: "#323130", marginBottom: "4px", display: "block" }}>Nhà cung cấp</label>
+              <DropdownField2 label="Nhà cung cấp" searchable value={selectedVendor} options={vendorOptions} onChange={setSelectedVendor} />
             </div>
           )}
 
@@ -230,7 +230,7 @@ export const AssetFilterBar: React.FC<IAssetFilterBarProps> = ({
           )}
           {selectedVendor && selectedVendor !== "all" && (
             <span style={{ display: "inline-flex", alignItems: "center", gap: "6px", padding: "4px 10px", borderRadius: "16px", border: "1px solid #c7e0f4", backgroundColor: "#eff6fc", color: "#0078d4", fontSize: "12px", fontWeight: 500 }}>
-              Hãng: <strong>{selectedVendor}</strong>
+              Nhà cung cấp: <strong>{selectedVendor}</strong>
               <button onClick={() => setSelectedVendor("all")} style={{ background: "none", border: "none", color: "#0078d4", cursor: "pointer", fontSize: "12px", padding: 0 }} title="Xóa">✕</button>
             </span>
           )}

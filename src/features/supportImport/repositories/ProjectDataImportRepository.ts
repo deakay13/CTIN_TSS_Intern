@@ -44,7 +44,7 @@ export class ProjectDataImportRepository implements IProjectDataImportRepository
   public findOrCreateCustomer(code: string): Promise<IProjectImportResolution> {
     return this.resolve("TSS_Customers", "CustomerCode", code, ["CustomerName", "Region", "ServiceGroup"], [
       { name: "CustomerName", label: "Tên khách hàng", value: code }, { name: "Region", label: "Khu vực", value: "Toàn quốc" }, { name: "ServiceGroup", label: "Nhóm dịch vụ", value: "Bảo hành" },
-    ], key => ({ CustomerCode: key, CustomerName: key, CustomerEmail: "", Region: "Toàn quốc", ServiceGroup: "Bảo hành", IsActive: true }));
+    ], key => ({ CustomerCode: key, CustomerName: key, Region: "Toàn quốc", ServiceGroup: "Bảo hành", IsActive: true }));
   }
 
   public findOrCreateVendor(code: string): Promise<IProjectImportResolution> {
@@ -56,7 +56,7 @@ export class ProjectDataImportRepository implements IProjectDataImportRepository
   }
 
   public findOrCreateDevice(record: IParsedProjectRecord, vendor: IProjectImportDeviceVendorReference): Promise<IProjectImportResolution> {
-    return this.resolve("TSS_Devices", "SerialNumberNormalized", record.serialNumber, ["DeviceCode", "DeviceName", "PartNumber", "VendorIdId", "SupportStartAt", "SupportEndAt"], [
+    return this.resolve("TSS_Devices", "SerialNumberNormalized", record.serialNumber, ["DeviceCode", "DeviceName", "PartNumber", "VendorIdId"], [
       { name: "DeviceCode", label: "Mã thiết bị", value: record.serialNumber }, { name: "DeviceName", label: "Tên thiết bị", value: record.deviceName },
       { name: "PartNumber", label: "Mã linh kiện", value: record.partNumber },
       ...(vendor.preserveExisting ? [] : [{ name: "VendorIdId", label: "Nhà cung cấp", value: vendor.id, placeholderValue: vendor.unknownId }]),
@@ -74,17 +74,16 @@ export class ProjectDataImportRepository implements IProjectDataImportRepository
   }
 
   public async findDeviceBySerialNumber(serialNumber: string): Promise<IProjectImportDevice | undefined> {
-    const item = await this.findExisting("TSS_Devices", "SerialNumberNormalized", serialNumber, ["VendorIdId", "SupportStartAt", "SupportEndAt"]);
+    const item = await this.findExisting("TSS_Devices", "SerialNumberNormalized", serialNumber, ["VendorIdId"]);
     if (!item) return undefined;
-    return { id: item.Id, vendorId: Number(item.VendorIdId), supportStartAt: this.valueText(item.SupportStartAt), supportEndAt: this.valueText(item.SupportEndAt) };
+    return { id: item.Id, vendorId: Number(item.VendorIdId), supportStartAt: "", supportEndAt: "" };
   }
 
   public upsertProject(record: IParsedProjectRecord, refs: IProjectImportReferenceIds): Promise<IProjectUpsertResult> {
     return this.withLock(`entity:TSS_Projects|ProjectCode|${this.normalize(record.projectCode)}`, async () => {
       const existing = await this.findExisting("TSS_Projects", "ProjectCode", record.projectCode, ["ProjectName", "ServiceStartDate", "ServiceEndDate", "CustomerWarning", "CustomerIdId", "POIdId", "DeviceIdId", "IsActive"]);
       const fields: IFieldInput[] = [
-        { name: "ProjectName", label: "Tên dự án", value: record.projectName }, { name: "ServiceStartDate", label: "Ngày bắt đầu", value: record.startDate, kind: "date" }, { name: "ServiceEndDate", label: "Ngày kết thúc", value: record.endDate, kind: "date" },
-        { name: "CustomerWarning", label: "Cảnh báo khách hàng", value: record.customerWarning },
+        { name: "ProjectName", label: "Tên dự án", value: record.projectName },
         { name: "CustomerIdId", label: "Khách hàng", value: refs.customerId },
       ];
       if (!existing) {
@@ -221,7 +220,7 @@ export class ProjectDataImportRepository implements IProjectDataImportRepository
         ? refs.poIds.filter((poId) => Number.isInteger(poId) && poId > 0)
         : refs.poId !== undefined && Number.isInteger(refs.poId) && refs.poId > 0 ? [refs.poId] : [],
     ));
-    return { ProjectCode: record.projectCode, ProjectName: record.projectName, ServiceStartDate: record.startDate || null, ServiceEndDate: record.endDate || null, CustomerWarning: record.customerWarning, CustomerIdId: refs.customerId, POIdId: poIds, DeviceIdId: refs.deviceIds, IsActive: true };
+    return { ProjectCode: record.projectCode, ProjectName: record.projectName, CustomerWarning: "SERVICE NOT PURCHASED", CustomerIdId: refs.customerId, POIdId: poIds, DeviceIdId: refs.deviceIds, IsActive: true };
   }
   private async post(url: string, payload: Record<string, unknown>, headers?: Record<string, string>): Promise<unknown> {
     return this.withRetry(async () => {

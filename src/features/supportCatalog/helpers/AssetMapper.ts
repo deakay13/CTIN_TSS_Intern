@@ -36,8 +36,8 @@ export class AssetMapper {
       vendorName = typeof item.Vendor_x0020_Name === "string" ? item.Vendor_x0020_Name : "";
     }
 
-    const warrantyStartAt = this.getOptionalDate(item, "SupportStartAt");
-    const warrantyEndAt = this.getOptionalDate(item, "SupportEndAt");
+    const warrantyStartAt = this.getOptionalDate(item, "relationSupportStartAt");
+    const warrantyEndAt = this.getOptionalDate(item, "relationSupportEndAt");
 
     return {
       id: typeof item.Id === "number" ? item.Id : 0,
@@ -64,7 +64,7 @@ export class AssetMapper {
   private static getStatus(value: unknown, deviceId: number): AssetStatus {
     const status = normalizeSupportAssetStatus(value);
     if (!status) throw new Error(`Trạng thái thiết bị #${deviceId} không hợp lệ. Vui lòng kiểm tra dữ liệu danh mục.`);
-    return status;
+    return status === "Replaced" ? "Retired" : status;
   }
 
   private static getOptionalDate(item: any, field: string): Date | undefined {

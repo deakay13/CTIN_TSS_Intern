@@ -36,63 +36,71 @@ export class RmaPostCommitEffects implements IRmaPostCommitEffects {
       return this.recordResult(input, { warnings: ["RMA_EVENT_NOT_COMPLETED"], notificationIds });
     }
 
-    try {
-      await this.tickets.appendActivity({
-        ticketId: input.rmaCase.ticketId,
-        rmaCaseId: input.rmaCase.id,
-        rmaCode: input.rmaCase.code,
-        activityType: input.event.eventType,
-        actorEmail: input.event.actorEmailSnapshot,
-        actorDisplayName: input.event.actorDisplayNameSnapshot,
-        occurredAt: input.event.occurredAt,
-        summary: formatRmaActivitySummary({
-          code: input.rmaCase.code,
-          eventType: input.event.eventType,
-          status: input.event.statusAfter || input.rmaCase.status,
-        }),
-        idempotencyKey: `RMA:${input.rmaCase.id}:${input.event.operationKey}:TICKET`,
-      });
-    } catch (error) {
-      warnings.push("RMA_TICKET_ACTIVITY_FAILED");
-      this.logFailure(input, "ticket-activity", error);
-    }
-
-    const recipientEmails = await this.resolveRecipients(input, warnings);
-    for (const email of recipientEmails) {
+    const activity = (async (): Promise<void> => {
       try {
-        const normalized = email.trim().toLowerCase();
-        const result = await this.notifications.enqueue({
-          idempotencyKey: `RMA:${input.rmaCase.id}:${input.event.operationKey}:NOTIFY:${normalized}`,
-          type: input.event.eventType,
-          rmaCaseId: input.rmaCase.id,
+        await this.tickets.appendActivity({
           ticketId: input.rmaCase.ticketId,
-          recipientEmails: [normalized],
-          variables: {
-            projectId: input.rmaCase.projectId,
-            rmaCode: input.rmaCase.code,
+          rmaCaseId: input.rmaCase.id,
+          rmaCode: input.rmaCase.code,
+          activityType: input.event.eventType,
+          actorEmail: input.event.actorEmailSnapshot,
+          actorDisplayName: input.event.actorDisplayNameSnapshot,
+          occurredAt: input.event.occurredAt,
+          summary: formatRmaActivitySummary({
+            code: input.rmaCase.code,
             eventType: input.event.eventType,
             status: input.event.statusAfter || input.rmaCase.status,
-          },
+          }),
+          idempotencyKey: `RMA:${input.rmaCase.id}:${input.event.operationKey}:TICKET`,
         });
-        notificationIds.push(result.id);
       } catch (error) {
-        warnings.push("RMA_NOTIFICATION_ENQUEUE_FAILED");
-        this.logFailure(input, "notification-enqueue", error);
+        warnings.push("RMA_TICKET_ACTIVITY_FAILED");
+        this.logFailure(input, "ticket-activity", error);
       }
-    }
+    })();
 
-    if (notificationIds.length) {
-      try {
-        const dispatch = await this.notifications.dispatch(notificationIds);
-        if (dispatch.failed > 0) {
-          warnings.push("RMA_NOTIFICATION_DISPATCH_FAILED");
-          this.logFailure(input, "notification-dispatch");
+    const notification = (async (): Promise<void> => {
+      const recipientEmails = await this.resolveRecipients(input, warnings);
+      const ids = await Promise.all(recipientEmails.map(async (email): Promise<number | undefined> => {
+        try {
+          const normalized = email.trim().toLowerCase();
+          const result = await this.notifications.enqueue({
+            idempotencyKey: `RMA:${input.rmaCase.id}:${input.event.operationKey}:NOTIFY:${normalized}`,
+            type: input.event.eventType,
+            rmaCaseId: input.rmaCase.id,
+            ticketId: input.rmaCase.ticketId,
+            recipientEmails: [normalized],
+            variables: {
+              projectId: input.rmaCase.projectId,
+              rmaCode: input.rmaCase.code,
+              eventType: input.event.eventType,
+              status: input.event.statusAfter || input.rmaCase.status,
+            },
+          });
+          return result.id;
+        } catch (error) {
+          warnings.push("RMA_NOTIFICATION_ENQUEUE_FAILED");
+          this.logFailure(input, "notification-enqueue", error);
+          return undefined;
         }
-      } catch (error) {
-        warnings.push("RMA_NOTIFICATION_DISPATCH_FAILED");
-        this.logFailure(input, "notification-dispatch", error);
+      }));
+      notificationIds.push(...ids.filter((id): id is number => id !== undefined));
+
+      if (notificationIds.length) {
+        try {
+          const dispatch = await this.notifications.dispatch(notificationIds);
+          if (dispatch.failed > 0) {
+            warnings.push("RMA_NOTIFICATION_DISPATCH_FAILED");
+            this.logFailure(input, "notification-dispatch");
+          }
+        } catch (error) {
+          warnings.push("RMA_NOTIFICATION_DISPATCH_FAILED");
+          this.logFailure(input, "notification-dispatch", error);
+        }
       }
-    }
+    })();
+
+    await Promise.all([activity, notification]);
     return this.recordResult(input, { warnings: Array.from(new Set(warnings)), notificationIds });
   }
 

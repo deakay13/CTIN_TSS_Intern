@@ -157,8 +157,6 @@ export class RmaReplacementCoordinator {
         installationLocation: oldDevice.installationLocation,
         vendorId: current.vendorId,
         status: "Operating",
-        warrantyStartAt: undefined,
-        warrantyEndAt: undefined,
       });
       const newDevice = ensuredDevice.value;
       assertReplacementDevice(newDevice, current.id, normalizedSerial);
@@ -323,8 +321,6 @@ export class RmaReplacementCoordinator {
       installationLocation: oldDevice.installationLocation,
       vendorId: rmaCase.vendorId,
       status: "Operating",
-      warrantyStartAt: undefined,
-      warrantyEndAt: undefined,
     });
     const newDevice = ensuredDevice.value;
     assertReplacementDevice(newDevice, rmaCase.id, normalizedSerial);

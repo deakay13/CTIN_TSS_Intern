@@ -391,15 +391,14 @@ export const useRmaCreateVM = (options: IRmaCreateVMOptions) => {
     if (mode === "single" && !draft.oldDeviceId) errors.oldDeviceId = "Chọn thiết bị cũ.";
     if (!draft.ownerId) errors.ownerId = "Chọn người phụ trách.";
     if (mode === "single" && !draft.vendorId) errors.vendorId = "Chọn hãng bảo hành.";
+    if (mode === "single" && !draft.vendorRmaNumber.trim()) errors.vendorRmaNumber = "Nhập mã RMA hãng.";
+    if (mode === "single" && !draft.vendorSrNumber.trim()) errors.vendorSrNumber = "Nhập mã SR hãng.";
     if (!draft.rmaCreatedAt) errors.rmaCreatedAt = "Nhập ngày tạo RMA.";
     else if (draft.rmaCreatedAt > now().toISOString().slice(0, 10)) errors.rmaCreatedAt = "Ngày tạo RMA không được ở tương lai.";
     const rank = mode === "single" ? backfillRank(draft.targetStatus) : 0;
     if (rank > 0) {
       if (!options.canCorrect || !options.workflow) errors.targetStatus = "Không có quyền hoặc dịch vụ nhập bù RMA.";
       if (draft.backfillReason.trim().length < 5) errors.backfillReason = "Lý do nhập bù cần ít nhất 5 ký tự.";
-      if (!draft.vendorSrNumber.trim() && !draft.vendorRmaNumber.trim()) {
-        errors.vendorSrNumber = "Cần mã SR hoặc mã RMA hãng để nhập bù qua bước gửi hãng.";
-      }
       if (rank >= 1 && !draft.submittedToVendorAt) errors.submittedToVendorAt = "Nhập ngày gửi hãng.";
       if (rank >= 2 && !draft.vendorProcessingAt) errors.vendorProcessingAt = "Nhập ngày hãng bắt đầu xử lý.";
       if (rank >= 3 && !draft.goodDeviceReceivedAt) errors.goodDeviceReceivedAt = "Nhập ngày nhận thiết bị tốt.";
@@ -452,6 +451,7 @@ export const useRmaCreateVM = (options: IRmaCreateVMOptions) => {
         openOperationKey: operationKeyRef.current,
         vendorSrNumber: draft.vendorSrNumber.trim() || undefined,
         vendorRmaNumber: draft.vendorRmaNumber.trim() || undefined,
+        newSerialCandidate: draft.newSerialCandidate.trim() || undefined,
         notes: draft.notes.trim() || undefined,
       });
       if (draft.targetStatus !== "Draft") {

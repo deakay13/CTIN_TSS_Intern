@@ -24,6 +24,8 @@ export interface ISlaExcelInspection {
   columns: readonly ISlaExcelColumn[];
   fields: readonly ISlaExcelImportField[];
   suggestedMapping: SlaExcelColumnMapping;
+  missingFields: readonly ISlaExcelImportField[];
+  isCompatible: boolean;
 }
 
 const DEFINITION_FIELDS: readonly ISlaExcelImportField[] = [
@@ -94,12 +96,15 @@ export const inspectSlaExcelFile = async (
   fields.forEach((field) => {
     suggestedMapping[field.key] = columns.find((column) => matchesField(column.label, field))?.columnNumber;
   });
+  const missingFields = fields.filter((field) => !suggestedMapping[field.key]);
   return {
     sheetName: worksheet.name,
     sheetNames: worksheets.map((item) => item.name),
     columns,
     fields,
     suggestedMapping,
+    missingFields,
+    isCompatible: missingFields.length === 0,
   };
 };
 

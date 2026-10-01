@@ -2,7 +2,7 @@ import type { IAsset } from "./IAsset";
 import type { ISupportCategory } from "./ISupportCategory";
 import type { ISupportProject } from "./ISupportProject";
 import type { IProjectPo, IProjectPoDraft } from "./IProjectPo";
-import type { IProjectDeviceSupportPeriod } from "./IProjectPo";
+import type { IProjectDeviceSupportPeriod, IDeviceSupportPeriodDraft } from "./IProjectPo";
 
 export type ISupportProjectDraft = Omit<ISupportProject, "id">;
 export interface IDeviceOptionPage {
@@ -85,6 +85,8 @@ export interface ISupportCatalogManagement {
   saveProject(draft: ISupportProjectDraft, id?: number): Promise<ISupportProject>;
   listProjectPos?(projectId: number): Promise<readonly IProjectPo[]>;
   listProjectSupportPeriods?(projectId: number): Promise<readonly IProjectDeviceSupportPeriod[]>;
+  listDeviceSupportPeriods?(deviceId: number): Promise<readonly IProjectDeviceSupportPeriod[]>;
+  saveDeviceSupportPeriod?(deviceId: number, draft: IDeviceSupportPeriodDraft, id?: number): Promise<IProjectDeviceSupportPeriod>;
   saveProjectPo?(projectId: number, draft: IProjectPoDraft, id?: number): Promise<IProjectPo>;
   assignProjectPoDevices?(projectId: number, projectPoId: number, deviceIds: readonly number[]): Promise<void>;
   listAssets(): Promise<readonly IAsset[]>;

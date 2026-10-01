@@ -20,30 +20,24 @@ const metricText = (metric: IReportSlaTimelineEventMetric): string => metric.ava
 
 const renderSeverityBadge = (value: string): React.ReactNode => {
   const normalized = value.toLowerCase();
-  let text = value;
   let badgeClass = styles.badge;
   switch (normalized) {
     case "critical":
-      text = "Nghiêm trọng";
       badgeClass = `${styles.badge} ${styles.badgeCritical}`;
       break;
     case "high":
-      text = "Cao";
       badgeClass = `${styles.badge} ${styles.badgeHigh}`;
       break;
     case "medium":
-      text = "Trung bình";
       badgeClass = `${styles.badge} ${styles.badgeMedium}`;
       break;
     case "low":
-      text = "Thấp";
       badgeClass = `${styles.badge} ${styles.badgeLow}`;
       break;
     case "warranty":
-      text = "Bảo hành";
       break;
   }
-  return <span className={badgeClass}>{text}</span>;
+  return <span className={badgeClass}>{value}</span>;
 };
 
 export const ReportSlaTimelineReport: React.FC<{ readonly state: IReportSlaTimelineState; readonly layoutMode: ReportPhase2LayoutMode; readonly isExporting?: boolean; onExport?(): void; onLoad?(): void; onRetry(): void }> = ({ state, layoutMode, isExporting, onExport, onLoad, onRetry }) => {

@@ -18,6 +18,7 @@ export default class SupportCategoryManagementService {
     const code = draft.code.trim().toUpperCase();
     const name = draft.name.trim();
     const email = draft.email ? draft.email.trim() : undefined;
+    if (email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) throw new Error("Email không đúng định dạng.");
 
     if (!code) {
       throw new Error("Vui lòng nhập Mã Khách hàng.");
@@ -46,7 +47,7 @@ export default class SupportCategoryManagementService {
     if (existingCategory && existingCategory.id !== id) {
       throw new Error(`Mã Khách hàng "${code}" đã tồn tại trên hệ thống. Vui lòng nhập mã khác!`);
     }
-    const categories = this.catalog.findCategoryByCode ? [] : await this.catalog.listCategories();
+    const categories = email ? await this.catalog.listCategories() : [];
     if (email && categories.some((category) =>
       category.id !== id && category.email?.trim().toLowerCase() === email.toLowerCase(),
     )) {

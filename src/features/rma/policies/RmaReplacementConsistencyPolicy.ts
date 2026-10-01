@@ -34,8 +34,8 @@ export const assertReplacementLineage = (lineage: IRmaReplacementLineage, rmaCas
 };
 
 export const assertOldDeviceReplaced = (device: IRmaDeviceSnapshot, expectedId: number): void => {
-  if (device.id !== expectedId || normalizeSupportAssetStatus(device.status) !== "Replaced") {
-    throw new RmaDomainError("RMA_OPERATION_FAILED", "Thiết bị cũ chưa được xác minh trạng thái đã thay thế.");
+  if (device.id !== expectedId || normalizeSupportAssetStatus(device.status) !== "Retired") {
+    throw new RmaDomainError("RMA_OPERATION_FAILED", "Thiết bị cũ chưa được xác minh trạng thái ngưng sử dụng.");
   }
 };
 

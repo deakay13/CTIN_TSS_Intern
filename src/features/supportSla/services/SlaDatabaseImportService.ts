@@ -20,6 +20,7 @@ import type { TicketSeverity } from "@features/supportCore";
 import { TICKET_SEVERITIES } from "@features/supportCore";
 import { SLA_CALENDAR_DAY_MINUTES } from "./SlaDurationUnitPolicy";
 import {
+  getSlaExcelImportFields,
   inspectSlaExcelFile,
   resolveSlaExcelHeaders,
   type ISlaExcelInspection,
@@ -145,6 +146,50 @@ export default class SlaDatabaseImportService {
 
   public static inspectFile(file: File, mode: SlaExcelImportMode): Promise<ISlaExcelInspection> {
     return inspectSlaExcelFile(file, mode);
+  }
+
+  public static async createImportTemplate(mode: SlaExcelImportMode): Promise<ISlaDatabaseExportArtifact> {
+    const workbook = new ExcelJS.Workbook();
+    workbook.creator = "CTIN TSS";
+    workbook.created = new Date();
+
+    const fields = getSlaExcelImportFields(mode);
+    const worksheet = workbook.addWorksheet(mode === "warnings" ? "Chính sách cảnh báo" : "Chính sách SLA");
+    worksheet.columns = fields.map((field) => ({
+      header: field.label,
+      key: field.key,
+      width: Math.max(18, Math.min(36, field.label.length + 5)),
+    }));
+    worksheet.views = [{ state: "frozen", ySplit: 1 }];
+    worksheet.autoFilter = { from: { row: 1, column: 1 }, to: { row: 1, column: fields.length } };
+
+    const header = worksheet.getRow(1);
+    header.height = 30;
+    header.font = { bold: true, color: { argb: "FFFFFFFF" } };
+    header.fill = { type: "pattern", pattern: "solid", fgColor: { argb: "FF1769AA" } };
+    header.alignment = { vertical: "middle", wrapText: true };
+    header.eachCell((cell, columnNumber) => {
+      const field = fields[columnNumber - 1];
+      cell.note = field.required
+        ? "Bắt buộc nhập. Không đổi tên hoặc xóa cột này."
+        : "Không bắt buộc. Không đổi tên hoặc xóa cột này.";
+    });
+
+    for (let rowNumber = 2; rowNumber <= 501; rowNumber += 1) {
+      const row = worksheet.getRow(rowNumber);
+      row.height = 22;
+      if (mode === "definitions") {
+        row.getCell(4).dataValidation = { type: "list", allowBlank: false, formulae: ['"Critical,High,Medium,Low"'] };
+        row.getCell(5).dataValidation = { type: "list", allowBlank: true, formulae: ['"Có,Không"'] };
+      }
+    }
+
+    const buffer = await workbook.xlsx.writeBuffer();
+    return {
+      fileName: mode === "warnings" ? "mau-import-chinh-sach-canh-bao.xlsx" : "mau-import-chinh-sach-sla.xlsx",
+      mimeType: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+      bytes: new Uint8Array(buffer as ArrayBuffer),
+    };
   }
 
   public async previewDefinitions(

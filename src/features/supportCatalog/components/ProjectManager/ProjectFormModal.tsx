@@ -1,5 +1,5 @@
 import * as React from "react";
-import Modal from "@core/ui/Modal/Modal";
+import SidePanel from "@core/ui/SidePanel/SidePanel";
 import ActionButton from "@core/ui/buttons/ActionButton";
 import CustomTextField from "@core/ui/fields/CustomTextField";
 import DateField from "@core/ui/DateField/DateField";
@@ -102,11 +102,11 @@ export const ProjectFormModal: React.FC<IProjectFormModalProps> = ({
 
   return (
     <>
-    <Modal
+    <SidePanel
       isOpen={isOpen}
       onClose={onClose}
       title={editingId ? "Cập nhật Dự án" : "Thêm mới Dự án"}
-      size={isMobile ? "fullscreen" : isTablet ? "medium" : "large"}
+      width={isTablet ? "wide" : "extra-wide"}
       headerIcon={editingId ? "Edit" : "Add"}
       closeOnOverlayClick={false}
       footer={
@@ -220,30 +220,30 @@ export const ProjectFormModal: React.FC<IProjectFormModalProps> = ({
         
         <div data-testid="project-date-fields" style={{ display: "grid", gridTemplateColumns: getProjectDateGridColumns(isMobile), gap: "16px", marginBottom: "16px" }}>
           <DateField
-            label="Bắt đầu Service"
+            label="Bắt đầu dịch vụ dự án"
             value={draft.customerServiceStartAt}
             error={getFieldError(formError, ["Thời hạn Service", "ngày bắt đầu dịch vụ"])}
             onChange={(val) => setDraft((c) => ({ ...c, customerServiceStartAt: val }))}
           />
           
           <DateField
-            label="Kết thúc Service"
+            label="Kết thúc dịch vụ dự án"
             value={draft.customerServiceEndAt}
             error={getFieldError(formError, ["Thời hạn Service", "ngày kết thúc dịch vụ"])}
-            minDate={parseDateFilter(draft.customerServiceStartAt) ? new Date(parseDateFilter(draft.customerServiceStartAt)!.getTime() + 86400000) : undefined}
+            minDate={parseDateFilter(draft.customerServiceStartAt) || undefined}
             onChange={(val) => setDraft((c) => ({ ...c, customerServiceEndAt: val }))}
           />
 
         </div>
 
-        <div style={{ display: "grid", gridTemplateColumns: "1fr", gap: "16px", marginBottom: "16px" }}>
+        {editingId !== undefined && <div style={{ display: "grid", gridTemplateColumns: "1fr", gap: "16px", marginBottom: "16px" }}>
           <div>
             <CustomTextField label="Cảnh báo Khách hàng" value={customerWarning} readOnly />
             <div role="status" aria-live="polite" style={{ color: "#605e5c", fontSize: "12px", marginTop: "4px" }}>
               Tự động tính theo ngày kết thúc dịch vụ.
             </div>
           </div>
-        </div>
+        </div>}
 
         <div style={{ marginBottom: "16px" }}>
           <div style={{ display: "flex", alignItems: "center", gap: "8px" }}>
@@ -262,7 +262,7 @@ export const ProjectFormModal: React.FC<IProjectFormModalProps> = ({
           )}
         </div>
       </form>
-    </Modal>
+    </SidePanel>
     <ConfirmDialog
       open={isConfirmationOpen}
       title="Xác nhận thay đổi Dự án"

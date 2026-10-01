@@ -28,7 +28,7 @@ describe("ProjectDeviceAuditRepository", () => {
     const result = await repository.getAllDevices();
 
     expect(result).toHaveLength(2);
-    expect(result[0]).toMatchObject({ id: 1, serialNumber: "SN-01", vendorCode: "Cisco", supportStartAt: "2026-01-01T00:00:00Z" });
+    expect(result[0]).toMatchObject({ id: 1, serialNumber: "SN-01", vendorCode: "Cisco", supportStartAt: "" });
     expect(get.mock.calls[0][0]).toContain("$top=500");
     expect(get.mock.calls[0][0]).toContain("VendorId/Id");
     expect(get.mock.calls[0][0]).toContain("VendorId/VendorID");

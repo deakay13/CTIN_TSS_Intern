@@ -50,6 +50,8 @@ describe("AssetFormModal responsive layout", () => {
       (button) => button.props["aria-label"] === "Bỏ qua thiết bị",
     );
     expect(skipButton).toBeDefined();
+    const inputs = renderer.root.findAllByType("input");
+    expect(inputs.some(input => input.props.type === "date")).toBe(false);
 
     await act(async () => {
       await skipButton!.props.onClick({ preventDefault: jest.fn(), stopPropagation: jest.fn() });

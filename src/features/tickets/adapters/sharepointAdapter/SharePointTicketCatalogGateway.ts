@@ -63,7 +63,6 @@ interface IDeviceRow {
   DeviceName?: unknown;
   SerialNumberNormalized?: unknown;
   Status?: unknown;
-  SupportEndAt?: unknown;
 }
 interface IProjectDeviceRelationRow {
   Id?: unknown;
@@ -323,7 +322,7 @@ export class SharePointTicketCatalogGateway
       const requestedIds = deviceIds.slice(nextOffset, nextOffset + pageSize);
       nextOffset += requestedIds.length;
       const page = await this.getItems<IDeviceRow>(deviceList, {
-        select: ["Id", "DeviceCode", "DeviceName", "SerialNumberNormalized", "Status", "SupportEndAt"],
+        select: ["Id", "DeviceCode", "DeviceName", "SerialNumberNormalized", "Status"],
         // Query only the selective Id predicate. Status matches well over the live
         // list-view threshold and is filtered from this bounded result below.
         filter: `(${requestedIds.map((id) => `Id eq ${id}`).join(" or ")})`,
@@ -340,7 +339,7 @@ export class SharePointTicketCatalogGateway
         const serialNumber = this.optionalText(device.SerialNumberNormalized) || "";
         const searchableText = this.normalizeDeviceSearchText(`${code} ${name} ${serialNumber}`);
         if (normalizedKeyword && !searchableText.includes(normalizedKeyword)) return;
-        items.push({ id, projectId, code, name, serialNumber, isActive: true, supportEndAt: this.optionalText(device.SupportEndAt) });
+        items.push({ id, projectId, code, name, serialNumber, isActive: true });
       });
     }
 
@@ -392,7 +391,7 @@ export class SharePointTicketCatalogGateway
     let devices: readonly IDeviceRow[];
     try {
       const page = await this.getItems<IDeviceRow>(deviceList, {
-        select: ["Id", "DeviceCode", "DeviceName", "SerialNumberNormalized", "Status", "SupportEndAt"],
+        select: ["Id", "DeviceCode", "DeviceName", "SerialNumberNormalized", "Status"],
         // SharePoint REST uses substringof (OData v3).  This deliberately searches
         // the complete normalized serial so users can find a device by characters
         // in the middle or at the end, not only by its prefix.
@@ -415,7 +414,7 @@ export class SharePointTicketCatalogGateway
       });
       const upperBound = this.serialPrefixUpperBound(normalized).replace(/'/g, "''");
       const page = await this.getItems<IDeviceRow>(deviceList, {
-        select: ["Id", "DeviceCode", "DeviceName", "SerialNumberNormalized", "Status", "SupportEndAt"],
+        select: ["Id", "DeviceCode", "DeviceName", "SerialNumberNormalized", "Status"],
         filter: `SerialNumberNormalized ge '${escaped}' and SerialNumberNormalized lt '${upperBound}'`,
         top: 20,
         orderBy: [{ field: "SerialNumberNormalized", ascending: true }],
@@ -431,7 +430,6 @@ export class SharePointTicketCatalogGateway
         name: this.optionalText(item.DeviceName),
         serialNumber: this.requiredText(item.SerialNumberNormalized, "SerialNumberNormalized"),
         isActive: true,
-        supportEndAt: this.optionalText(item.SupportEndAt),
       }))
       // Keep an exact serial at the top of the picker while still returning
       // contains matches for characters in the middle or at the end.
@@ -483,7 +481,7 @@ export class SharePointTicketCatalogGateway
     let devices: IDeviceRow[];
     try {
       devices = await this.getAllItems<IDeviceRow>(deviceList, {
-        select: ["Id", "DeviceCode", "DeviceName", "SerialNumberNormalized", "Status", "SupportEndAt"],
+        select: ["Id", "DeviceCode", "DeviceName", "SerialNumberNormalized", "Status"],
         // Keep the server filter to the selective indexed serial only. Combining it
         // with Status can still be throttled on large lists; status is checked below.
         filter: `SerialNumberNormalized eq '${escaped}'`,
@@ -546,7 +544,6 @@ export class SharePointTicketCatalogGateway
       code: this.requiredText(device.DeviceCode, "DeviceCode"),
       name: this.optionalText(device.DeviceName),
       serialNumber: this.requiredText(device.SerialNumberNormalized, "SerialNumberNormalized"),
-      supportEndAt: this.optionalText(device.SupportEndAt),
       projects: eligibleProjects.map((project) => ({
         id: this.requiredId(project.Id, "Project"),
         customerId: this.requiredLookupId(project.CustomerId, project.CustomerIdId, "Project.CustomerId"),

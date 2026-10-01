@@ -50,18 +50,18 @@ it("uses SLA timeline cards on mobile with distinct counts and rate", () => {
   const renderer = create(React.createElement(ReportSlaTimelineReport, { layoutMode: "mobile", onExport: jest.fn(), onRetry: jest.fn(), state: { kind: "ready", rows: [row], dataQuality: completeDataQuality() } }));
   expect(renderer.root.findAllByProps({ "data-report-row": "sla-timeline-card" })).toHaveLength(1);
   expect(JSON.stringify(renderer.toJSON())).toContain("100.0%");
-  expect(JSON.stringify(renderer.toJSON())).toContain("Nghiêm trọng");
+  expect(JSON.stringify(renderer.toJSON())).toContain("Critical");
   const rendered = JSON.stringify(renderer.toJSON());
   ["SLA đủ điều kiện: ", "Cảnh báo: ", "Vi phạm: ", "Tạm dừng: ", "Tiếp tục: ", "Chuyển cấp: "]
     .forEach((label) => expect(rendered).toContain(label));
 });
 
-it("translates Warranty severity in the SLA timeline", () => {
+it("preserves the original Warranty severity in the SLA timeline", () => {
   const renderer = create(React.createElement(ReportSlaTimelineReport, { layoutMode: "mobile", onExport: jest.fn(), onRetry: jest.fn(), state: { kind: "ready", rows: [{ ...row, severityKey: "Warranty" }], dataQuality: completeDataQuality() } }));
   const rendered = JSON.stringify(renderer.toJSON());
 
-  expect(rendered).toContain("Bảo hành");
-  expect(rendered).not.toContain("Warranty");
+  expect(rendered).toContain("Warranty");
+  expect(rendered).not.toContain("Bảo hành");
 });
 
 it.each(["tablet", "desktop"] as const)("renders every SLA timeline metric in %s table mode", (layoutMode) => {

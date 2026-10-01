@@ -82,7 +82,7 @@ export default class SupportProjectRepository extends ListRepository {
   }> {
     let activeCount = 0, inactiveCount = 0, expiredCount = 0;
     const result = await this.getAllItems<any>(SupportProjectQueryBuilder.getConfiguredListTitle(), {
-      select: ["Id", "ServiceStartDate", "ServiceEndDate", "CustomerWarning", "IsActive"],
+      select: ["Id", "ServiceStartDate", "ServiceEndDate", "IsActive"],
       top: 4999,
     });
     const now = new Date();
@@ -92,18 +92,8 @@ export default class SupportProjectRepository extends ListRepository {
       const startAt = this.parseDate(item.ServiceStartDate);
       const endAt = this.parseDate(item.ServiceEndDate);
       const calculatedWarning = CustomerServiceWarningPolicy.calculate(endAt, now);
-      const rawWarning = typeof item.CustomerWarning === "string"
-        ? item.CustomerWarning.trim().toLocaleLowerCase("vi-VN")
-        : "";
-      const isExpired = endAt
-        ? calculatedWarning === "EXPIRED"
-        : rawWarning.includes("hết hạn") || rawWarning.includes("expired");
-      const isNotStarted = !isExpired && (
-        Boolean(startAt && startAt > today)
-        || rawWarning.includes("ngưng áp dụng")
-        || rawWarning.includes("chưa bắt đầu")
-        || rawWarning.includes("inactive")
-      );
+      const isExpired = calculatedWarning === "EXPIRED";
+      const isNotStarted = !isExpired && Boolean(startAt && startAt > today);
 
       if (isExpired) expiredCount++;
       else if (item.IsActive === false || isNotStarted) inactiveCount++;

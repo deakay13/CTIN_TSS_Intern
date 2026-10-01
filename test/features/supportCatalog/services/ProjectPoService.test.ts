@@ -8,9 +8,9 @@ describe("ProjectPoService", () => {
     const legacy = { ...relation, id: -99, supportEndAt: "2030-01-01", source: "legacy-device" };
     const repository = { listSupportPeriods: jest.fn().mockResolvedValue([relation]), listLegacyDevicePeriods: jest.fn().mockResolvedValue([legacy, { ...legacy, id: -100, deviceId: 100 }]) };
     const periods = await new ProjectPoService(repository as any).listSupportPeriods(10);
-    expect(periods).toHaveLength(2);
+    expect(periods).toHaveLength(1);
     expect(periods[0]).toEqual({ ...relation, source: "relation" });
-    expect(periods[1]).toMatchObject({ deviceId: 100, source: "legacy-device", supportEndAt: "2030-01-01" });
+    expect(repository.listLegacyDevicePeriods).not.toHaveBeenCalled();
   });
   it("rejects duplicate PO in the same project and invalid date order", async () => {
     const repository = { listForProject: jest.fn().mockResolvedValue([po()]), save: jest.fn() };

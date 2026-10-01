@@ -42,14 +42,14 @@ const formatDateDisplay = (date: Date | string | undefined): string => {
 
 const STATUS_LABELS: Record<AssetStatus, string> = {
   Operating: "Đang hoạt động",
-  Replaced: "Đã thay thế",
+  Replaced: "Ngưng sử dụng",
   Returned: "Đã trả lại",
   Retired: "Ngưng sử dụng",
 };
 
 const STATUS_COLORS: Record<AssetStatus, { color: string; bg: string }> = {
   Operating: { color: "#107c41", bg: "#dff6dd" },
-  Replaced: { color: "#0078d4", bg: "#deecf9" },
+  Replaced: { color: "#a80000", bg: "#fde7e9" },
   Returned: { color: "#797775", bg: "#f3f2f1" },
   Retired: { color: "#a80000", bg: "#fde7e9" },
 };
@@ -147,8 +147,7 @@ export const ReadOnlyAssets: React.FC<{
 
   const totalCount = assets.length;
   const operatingCount = assets.filter((a) => a.status === "Operating").length;
-  const replacedCount = assets.filter((a) => a.status === "Replaced" || a.status === "Returned").length;
-  const retiredCount = assets.filter((a) => a.status === "Retired").length;
+  const retiredCount = assets.filter((a) => a.status === "Retired" || a.status === "Replaced").length;
   
   const vendorSupportExpiredCount = assets.filter((a) => a.warrantyEndAt && getVendorSupportStatus(new Date(a.warrantyEndAt)) === "EXPIRED").length;
   const vendorSupportNotPurchasedCount = assets.filter((a) => !a.warrantyEndAt || getVendorSupportStatus(new Date(a.warrantyEndAt)) === "SERVICE NOT PURCHASED").length;
@@ -207,10 +206,10 @@ export const ReadOnlyAssets: React.FC<{
 
   const columns: Column<IAsset>[] = [
     {
-      id: "assetCode",
-      title: "Mã Thiết bị",
+      id: "serialNumber",
+      title: "Serial Number",
       width: "130px",
-      sortAccessor: (item) => item.assetCode,
+      sortAccessor: (item) => item.serialNumber,
       render: (item) => (
         <MdmRecordLink
           to={
@@ -218,9 +217,9 @@ export const ReadOnlyAssets: React.FC<{
               ? buildProjectPath(item.supportProjectId)
               : undefined
           }
-          ariaLabel={`Xem Dự án của Thiết bị ${item.assetCode || "—"}`}
+          ariaLabel={`Xem Dự án của Thiết bị ${item.serialNumber || "—"}`}
         >
-          {item.assetCode || "—"}
+          {item.serialNumber || "—"}
         </MdmRecordLink>
       ),
     },
@@ -262,7 +261,7 @@ export const ReadOnlyAssets: React.FC<{
 
     {
       id: "vendorName",
-      title: "Hãng",
+      title: "Nhà cung cấp",
       width: "120px",
       sortAccessor: (item) => item.vendorName || "",
       render: (item) => item.vendorName || "—",
@@ -273,13 +272,6 @@ export const ReadOnlyAssets: React.FC<{
       width: "140px",
       sortAccessor: (item) => item.partNumber || "",
       render: (item) => item.partNumber || "—",
-    },
-    {
-      id: "serialNumber",
-      title: "Serial Number",
-      width: "150px",
-      sortAccessor: (item) => item.serialNumber,
-      render: (item) => item.serialNumber || "—",
     },
     {
       id: "warrantyStart",
@@ -333,7 +325,7 @@ export const ReadOnlyAssets: React.FC<{
 
   const statusOptions = [
     { value: "all", label: "Tất cả trạng thái" },
-    ...ASSET_STATUSES.map((s) => ({ value: s, label: STATUS_LABELS[s] })),
+    ...ASSET_STATUSES.filter((status) => status !== "Replaced").map((s) => ({ value: s, label: STATUS_LABELS[s] })),
   ];
 
   return (
@@ -343,7 +335,6 @@ export const ReadOnlyAssets: React.FC<{
         summaryLoading={false} 
         totalCount={totalCount} 
         operatingCount={operatingCount} 
-        replacedCount={replacedCount} 
         retiredCount={retiredCount}
         vendorSupportExpiredCount={vendorSupportExpiredCount}
         vendorSupportNotPurchasedCount={vendorSupportNotPurchasedCount}
@@ -389,9 +380,9 @@ export const ReadOnlyAssets: React.FC<{
           <CatalogMobileCardList
             cards={pagination.paginatedItems.map((item) => {
               const hasDifferentName = Boolean(item.assetName && item.assetName.trim() !== (item.assetCode || "").trim());
-              const statusToneColor = item.status === "Operating" ? "#107c41" : item.status === "Replaced" ? "#0078d4" : "#a80000";
-              const statusBgColor = item.status === "Operating" ? "#dff6dd" : item.status === "Replaced" ? "#eff6fc" : "#fde7e9";
-              const statusBorderColor = item.status === "Operating" ? "#b7dfb5" : item.status === "Replaced" ? "#b9d8ef" : "#efb6bb";
+              const statusToneColor = item.status === "Operating" ? "#107c41" : "#a80000";
+              const statusBgColor = item.status === "Operating" ? "#dff6dd" : "#fde7e9";
+              const statusBorderColor = item.status === "Operating" ? "#b7dfb5" : "#efb6bb";
 
               return {
                 key: String(item.id),
@@ -402,9 +393,9 @@ export const ReadOnlyAssets: React.FC<{
                         ? buildProjectPath(item.supportProjectId)
                         : undefined
                     }
-                    ariaLabel={`Xem Dự án của Thiết bị ${item.assetCode || "—"}`}
+                    ariaLabel={`Xem Dự án của Thiết bị ${item.serialNumber || "—"}`}
                   >
-                    {item.assetCode || "—"}
+                    {item.serialNumber || "—"}
                   </MdmRecordLink>
                 ),
                 subtitle: hasDifferentName ? item.assetName : (item.serialNumber && item.serialNumber !== item.assetCode ? item.serialNumber : undefined),
@@ -429,9 +420,8 @@ export const ReadOnlyAssets: React.FC<{
                 ),
                 fields: [
                   { label: "Mã hợp đồng", value: item.projectCode || (item.supportProjectId ? `Dự án #${item.supportProjectId}` : "—") },
-                  { label: "Hãng", value: item.vendorName || "—" },
+                  { label: "Nhà cung cấp", value: item.vendorName || "—" },
                   { label: "Part Number", value: item.partNumber || "—" },
-                  { label: "Serial Number", value: item.serialNumber || "—" },
                   { label: "Bắt đầu hỗ trợ", value: formatDateDisplay(item.warrantyStartAt) },
                   { label: "Kết thúc hỗ trợ", value: formatDateDisplay(item.warrantyEndAt) },
                   { label: "Cảnh báo Hãng", value: <VendorSupportStatusBadge status={item.vendorSupportStatus || "SERVICE NOT PURCHASED"} /> },

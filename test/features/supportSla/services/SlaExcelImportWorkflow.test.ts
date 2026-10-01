@@ -38,6 +38,22 @@ const policy = (id: number, code: string): ISlaPolicyAdministrationRecord => ({
 } as ISlaPolicyAdministrationRecord);
 
 describe("SLA Excel import preflight workflow", () => {
+  it.each([
+    ["definitions", "mau-import-chinh-sach-sla.xlsx", 9],
+    ["warnings", "mau-import-chinh-sach-canh-bao.xlsx", 6],
+  ] as const)("creates a canonical %s template that is recognized without manual mapping", async (mode, fileName, columnCount) => {
+    const artifact = await SlaDatabaseImportService.createImportTemplate(mode);
+    const file = { name: artifact.fileName, arrayBuffer: async () => artifact.bytes.buffer } as unknown as File;
+
+    const inspection = await SlaDatabaseImportService.inspectFile(file, mode);
+
+    expect(artifact.fileName).toBe(fileName);
+    expect(inspection.isCompatible).toBe(true);
+    expect(inspection.missingFields).toEqual([]);
+    expect(inspection.columns).toHaveLength(columnCount);
+    expect(Object.values(inspection.suggestedMapping).filter(Boolean)).toHaveLength(columnCount);
+  });
+
   it("inspects and parses every worksheet without requiring an SLA sheet name", async () => {
     const file = await createMultiSheetFile();
 
@@ -73,6 +89,27 @@ describe("SLA Excel import preflight workflow", () => {
     expect(inspection.suggestedMapping.projectcode).toBe(2);
     expect(inspection.suggestedMapping.priority).toBe(3);
     expect(inspection.suggestedMapping["thờigianphảnhồiphút"]).toBe(4);
+    expect(inspection.isCompatible).toBe(false);
+    expect(inspection.missingFields.map((field) => field.label)).toEqual([
+      "Mô tả",
+      "Bao gồm thứ bảy, chủ nhật",
+      "Thời gian onsite (tiếng)",
+      "Thời gian xử lý tạm thời (tiếng)",
+      "Thời gian xử lý triệt để (day)",
+    ]);
+  });
+
+  it("recognizes a complete compatible file even when columns use aliases and a different order", async () => {
+    const file = await createFile(
+      ["Resolution Days", "SLA Code", "Description", "Mã dự án", "Severity", "Weekend", "Response Minutes", "Onsite Hours", "Workaround Hours"],
+      [[1, "SLA-01", "Mẫu", "PRJ-01", "Critical", "Có", 15, 2, 4]],
+    );
+
+    const inspection = await SlaDatabaseImportService.inspectFile(file, "definitions");
+
+    expect(inspection.isCompatible).toBe(true);
+    expect(inspection.missingFields).toEqual([]);
+    expect(Object.values(inspection.suggestedMapping).filter(Boolean)).toHaveLength(9);
   });
 
   it("always exposes L3 and Leader warning targets even when the workbook has no matching columns", async () => {

@@ -72,16 +72,22 @@ export const RmaActionDialogs: React.FC<IRmaActionDialogsProps> = (props) => {
     setCorrectedVendorSr(props.rmaCase.vendorSrNumber || "");
     setCorrectedVendorRma(props.rmaCase.vendorRmaNumber || "");
     setCorrectedNotes(props.rmaCase.notes || "");
+    setOutcome(props.rmaCase.outcomeType === "Pending" ? "Repair" : props.rmaCase.outcomeType);
+    setNewSerial(props.rmaCase.newSerialCandidate || "");
     if (EMAIL_PHASE_2_UI.ticketConversations) void props.loadEvidence().catch((): void => undefined);
   }, [props.action?.key, props.action?.reopenTargets, props.rmaCase.id]);
 
   const buildCorrectionPatch = (): IRmaCasePatch => {
     const vendorSrNumber = correctedVendorSr.trim() || undefined;
     const vendorRmaNumber = correctedVendorRma.trim() || undefined;
+    const newSerialCandidate = newSerial.trim().toUpperCase() || undefined;
     const notes = correctedNotes.trim() || undefined;
     return {
       ...(vendorSrNumber !== props.rmaCase.vendorSrNumber ? { vendorSrNumber } : {}),
       ...(vendorRmaNumber !== props.rmaCase.vendorRmaNumber ? { vendorRmaNumber } : {}),
+      ...(!props.rmaCase.newDeviceId && newSerialCandidate !== props.rmaCase.newSerialCandidate
+        ? { newSerialCandidate }
+        : {}),
       ...(notes !== props.rmaCase.notes ? { notes } : {}),
     };
   };
@@ -155,7 +161,7 @@ export const RmaActionDialogs: React.FC<IRmaActionDialogsProps> = (props) => {
   const description = action?.key === "reopen"
     ? "Chọn trạng thái tiếp tục xử lý và cung cấp lý do mở lại hồ sơ RMA."
     : action?.key === "correct"
-      ? "Cập nhật mã SR, mã RMA hãng hoặc ghi chú điều chỉnh trước khi lưu hồ sơ."
+      ? "Cập nhật mã SR, mã RMA hãng, serial thiết bị mới hoặc ghi chú trước khi lưu hồ sơ."
       : "Khai báo đầy đủ các thông tin cần thiết trước khi xác nhận cập nhật RMA.";
 
   const submitLabel = action?.key === "reopen"
@@ -218,16 +224,28 @@ export const RmaActionDialogs: React.FC<IRmaActionDialogsProps> = (props) => {
                 </div>
                 <div className={styles.formGrid}>
                   <CustomTextField
-                    label="Mã SR hãng"
-                    value={correctedVendorSr}
-                    placeholder="Nhập mã SR hãng (VD: DEV-SR-...)"
-                    onChange={setCorrectedVendorSr}
+                    label="Tên thiết bị mới"
+                    readOnly
+                    value={props.rmaCase.newDeviceName || props.rmaCase.newDeviceCode || props.rmaCase.oldDeviceName || props.rmaCase.oldDeviceCode || ""}
                   />
                   <CustomTextField
-                    label="Mã RMA hãng"
+                    label="SN mới"
+                    readOnly={Boolean(props.rmaCase.newDeviceId)}
+                    value={newSerial}
+                    placeholder="Nhập SN mới nếu đã nhận được từ hãng"
+                    onChange={setNewSerial}
+                  />
+                  <CustomTextField
+                    label="Mã RMA"
                     value={correctedVendorRma}
                     placeholder="Nhập mã RMA hãng (VD: DEV-RMA-...)"
                     onChange={setCorrectedVendorRma}
+                  />
+                  <CustomTextField
+                    label="Mã SR"
+                    value={correctedVendorSr}
+                    placeholder="Nhập mã SR hãng (VD: DEV-SR-...)"
+                    onChange={setCorrectedVendorSr}
                   />
                   <div className={styles.fullWidth}>
                     <CustomTextField

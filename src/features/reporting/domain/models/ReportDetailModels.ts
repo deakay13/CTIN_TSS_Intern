@@ -32,6 +32,7 @@ export interface IReportDrilldownRow {
   readonly ticketCode: string;
   readonly status: ReportTicketStatus;
   readonly severityCode: string;
+  readonly severityLevelName?: string;
   readonly customerCode?: string;
   readonly customerName?: string;
   readonly projectCode?: string;

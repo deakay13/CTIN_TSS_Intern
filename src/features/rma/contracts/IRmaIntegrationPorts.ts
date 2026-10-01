@@ -103,8 +103,6 @@ export interface IRmaMdmPort {
     readonly installationLocation?: string;
     readonly vendorId: number;
     readonly status: "Operating";
-    readonly warrantyStartAt?: string;
-    readonly warrantyEndAt?: string;
   }): Promise<{ readonly value: IRmaDeviceSnapshot; readonly created: boolean }>;
   ensureProjectDeviceMembership(input: {
     readonly projectId: number;

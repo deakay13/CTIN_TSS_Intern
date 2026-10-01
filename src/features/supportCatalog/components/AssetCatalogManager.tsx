@@ -30,7 +30,7 @@ import type { IMobileActionItem } from "@features/layout/dynamicActions";
 
 export { createAssetPageReader, normalizeVendorOptions } from "./AssetManager/helpers";
 
-const STATUS_LABELS: Record<string, string> = { Operating: "Đang hoạt động", Replaced: "Đã thay thế", Returned: "Đã trả lại", Retired: "Ngưng sử dụng" };
+const STATUS_LABELS: Record<string, string> = { Operating: "Đang hoạt động", Replaced: "Ngưng sử dụng", Returned: "Đã trả lại", Retired: "Ngưng sử dụng" };
 
 export type VendorOption = {
   value: string;
@@ -78,6 +78,9 @@ export const AssetCatalogManager: React.FC<IAssetCatalogManagerProps> = ({
     vm,
     listVM,
     formVM,
+    supportPeriodsVM,
+    supportViewerAsset, viewSupportPeriods, closeSupportViewer,
+    vendorsError, isVendorsLoading, loadVendors,
     pagination,
     projectsError,
     loadProjects,
@@ -92,7 +95,6 @@ export const AssetCatalogManager: React.FC<IAssetCatalogManagerProps> = ({
     summaryLoading,
     totalCount,
     operatingCount,
-    replacedCount,
     retiredCount,
     vendorSupportExpiredCount,
     vendorSupportNotPurchasedCount,
@@ -126,7 +128,7 @@ export const AssetCatalogManager: React.FC<IAssetCatalogManagerProps> = ({
     navigate(target.path, { state: target.state });
   }, [formVM.closeModal, formVM.creationContext?.customerCode, navigate]);
 
-  const isInitialLoading = (vm.isLoading && (!vm.records || vm.records.length === 0)) || summaryLoading;
+  const isInitialLoading = vm.isLoading && (!vm.records || vm.records.length === 0);
   const isInitialError = !isInitialLoading && !!vm.error && (!vm.records || vm.records.length === 0);
 
   return (
@@ -150,12 +152,11 @@ export const AssetCatalogManager: React.FC<IAssetCatalogManagerProps> = ({
               <ActionButton variant="ghost" iconName="Refresh" label="Thử lại" onClick={vm.reload} />
             </div>
           )}
-          <p>Ngày và cảnh báo hỗ trợ tại danh mục này là dữ liệu thiết bị cũ. Xem chi tiết Dự án để biết các khoảng hỗ trợ theo PO hoặc lịch sử không có PO.</p>
+          <p>Ngày và cảnh báo hỗ trợ hãng/nhà cung cấp lấy từ khoảng có ngày kết thúc muộn nhất. Mở Chỉnh sửa thiết bị để xem và quản lý từng khoảng theo Dự án / PO.</p>
           <AssetMetricCards 
             summaryLoading={summaryLoading} 
             totalCount={totalCount} 
             operatingCount={operatingCount} 
-            replacedCount={replacedCount} 
             retiredCount={retiredCount} 
             vendorSupportExpiredCount={vendorSupportExpiredCount}
             vendorSupportNotPurchasedCount={vendorSupportNotPurchasedCount}
@@ -185,6 +186,7 @@ export const AssetCatalogManager: React.FC<IAssetCatalogManagerProps> = ({
             onCreateProject={createProjectForDevice}
             formVM={formVM}
             handleEdit={handleEdit}
+            onViewSupportPeriods={viewSupportPeriods}
             rmaHistoryNavigation={rmaHistoryNavigation}
             totalCount={totalCount}
           />
@@ -193,6 +195,11 @@ export const AssetCatalogManager: React.FC<IAssetCatalogManagerProps> = ({
 
       <AssetModals
         formVM={formVM}
+        supportPeriodsVM={supportPeriodsVM}
+        supportViewerAsset={supportViewerAsset} onCloseSupportViewer={closeSupportViewer}
+        vendorsError={vendorsError} isVendorsLoading={isVendorsLoading} onRetryVendors={loadVendors}
+        onRetryProjects={loadProjects}
+        projectsError={projectsError}
         vm={vm}
         isMobile={isMobile}
         isTablet={isTablet}

@@ -158,12 +158,14 @@ describe("SharePointReportDetailRepository", () => {
 
   it("maps SharePoint ticket rows to typed detail records at the repository boundary", async () => {
     const repository = new SharePointReportDetailRepository({} as never);
-    jest.spyOn(repository, "getItems").mockResolvedValue({ items: [ticketRow(1)] });
+    const getItems = jest.spyOn(repository, "getItems").mockResolvedValue({ items: [ticketRow(1)] });
 
     const result = await repository.loadTicketRows([1], new ReportWorkBudget());
 
-    expect(result.value).toEqual([expect.objectContaining({ ticketId: 1, ticketCode: "TKT-1" })]);
+    expect(result.value).toEqual([expect.objectContaining({ ticketId: 1, ticketCode: "TKT-1", severityLevelName: "3" })]);
     expect(result.value[0]).not.toHaveProperty("Id");
+    const options = getItems.mock.calls[0][1] as IListQueryOptions;
+    expect(options.select).toContain("SeverityId/Level");
     expect(result.quarantineEvidence).toEqual(emptyQuarantineEvidence());
   });
 

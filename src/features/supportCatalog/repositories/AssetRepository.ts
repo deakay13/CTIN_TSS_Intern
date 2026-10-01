@@ -1,3 +1,4 @@
+import { readDeviceSupportPeriods, latestDeviceSupportPeriod } from "@features/supportCore/helpers/deviceSupportPeriods";
 import type { WebPartContext } from "@microsoft/sp-webpart-base";
 
 import {
@@ -18,6 +19,14 @@ import AssetSerialRepository from "./AssetSerialRepository";
 import { normalizeSupportAssetStatus, SUPPORT_ASSET_SHAREPOINT_VALUES } from "@features/supportCore";
 
 export default class AssetRepository extends ListRepository {
+  private static readonly SEARCH_FIELDS = [
+    "DeviceCode",
+    "SerialNumberNormalized",
+    "DeviceName",
+    "PartNumber",
+    "InstallationLocation",
+  ] as const;
+
   private commandRepo: AssetCommandRepository;
   private serialRepo: AssetSerialRepository;
 
@@ -43,7 +52,10 @@ export default class AssetRepository extends ListRepository {
     if (request.status && request.status !== "all") {
       const status = normalizeSupportAssetStatus(request.status);
       if (!status) throw new Error("Bộ lọc trạng thái thiết bị không hợp lệ.");
-      filters.push(`(${SUPPORT_ASSET_SHAREPOINT_VALUES[status]
+      const statusValues = status === "Retired"
+        ? [...SUPPORT_ASSET_SHAREPOINT_VALUES.Retired, ...SUPPORT_ASSET_SHAREPOINT_VALUES.Replaced]
+        : SUPPORT_ASSET_SHAREPOINT_VALUES[status];
+      filters.push(`(${statusValues
         .map((value) => `Status eq '${this.escapeODataLiteral(value)}'`).join(" or ")})`);
     }
     if (request.vendorId !== undefined) {
@@ -54,35 +66,84 @@ export default class AssetRepository extends ListRepository {
 
   public async getPage(request: IAssetListPageRequest): Promise<IAssetListPage> {
     const pageSize = Math.min(Math.max(Math.floor(request.pageSize) || 10, 1), 100);
+    const select = [
+      "Id",
+      "DeviceCode",
+      "DeviceName",
+      "SerialNumberNormalized",
+      "VendorId/Id",
+      "VendorId/VendorName",
+      "VendorId/VendorID",
+      "VendorId/Title",
+      "PartNumber",
+      "InstallationLocation",
+      "Status",
+    ];
+    const keyword = request.keyword?.trim();
+    const baseFilter = this.buildPageFilter(request);
     const result = request.nextLink
       ? await this.getItemsByUrl<any>(request.nextLink)
-      : await this.getItems<any>(this.getConfiguredListTitle(), {
-        select: [
-          "Id",
-          "DeviceCode",
-          "DeviceName",
-          "SerialNumberNormalized",
-          "VendorId/Id",
-          "VendorId/VendorName",
-          "VendorId/VendorID",
-          "VendorId/Title",
-          "PartNumber",
-          "InstallationLocation",
-          "SupportStartAt",
-          "SupportEndAt",
-          "Status",
-        ],
-        expand: ["VendorId"],
-        filter: this.buildPageFilter(request),
-        keyword: request.keyword,
-        keywordFields: ["DeviceCode", "SerialNumberNormalized", "DeviceName", "PartNumber"],
-        orderBy: [{ field: "DeviceCode", ascending: true }],
-        top: pageSize,
-      });
+      : keyword
+        ? await this.searchPage(keyword, baseFilter, select, pageSize)
+        : await this.getItems<any>(this.getConfiguredListTitle(), {
+          select,
+          expand: ["VendorId"],
+          filter: baseFilter,
+          orderBy: [{ field: "DeviceCode", ascending: true }],
+          top: pageSize,
+        });
 
     return {
-      items: result.items.map((item) => AssetMapper.mapAsset(item)),
+      items: (await this.applyImportedSupportPeriods(result.items)).map((item) => AssetMapper.mapAsset(item)),
       nextLink: result.nextLink,
+    };
+  }
+
+  private async applyImportedSupportPeriods(items: any[]): Promise<any[]> {
+    const periods = await readDeviceSupportPeriods(this, items.map(item => Number(item.Id)));
+    const byDevice = new Map<number, typeof periods>();
+    periods.forEach(period => {
+      const id = Number(period.DeviceId?.Id);
+      const rows = byDevice.get(id) || [];
+      rows.push(period);
+      byDevice.set(id, rows);
+    });
+    return items.map(item => {
+      const period = latestDeviceSupportPeriod(byDevice.get(Number(item.Id)) || []);
+      return { ...item, relationSupportStartAt: period?.SupportStartAt, relationSupportEndAt: period?.SupportEndAt };
+    });
+  }
+
+  private async searchPage(
+    keyword: string,
+    baseFilter: string | undefined,
+    select: string[],
+    pageSize: number,
+  ): Promise<{ items: any[]; nextLink?: string }> {
+    const escaped = this.escapeODataLiteral(keyword);
+    const query = (filter: string) => this.getItems<any>(this.getConfiguredListTitle(), {
+      select,
+      expand: ["VendorId"],
+      filter: baseFilter ? `(${baseFilter}) and (${filter})` : filter,
+      orderBy: [{ field: "DeviceCode", ascending: true }],
+      top: pageSize,
+    });
+    const exactPages = await Promise.all(["DeviceCode", "SerialNumberNormalized"]
+      .map((field) => query(`${field} eq '${escaped}'`)));
+    const exactItems = new Map<number, any>();
+    exactPages.forEach((page) => page.items.forEach((item) => exactItems.set(Number(item.Id), item)));
+    if (exactItems.size) return { items: Array.from(exactItems.values()).slice(0, pageSize) };
+
+    const pages = await Promise.all(AssetRepository.SEARCH_FIELDS.map((field) => {
+      const prefixFilter = `startswith(${field},'${escaped}')`;
+      return query(prefixFilter);
+    }));
+    const items = new Map<number, any>();
+    pages.forEach((page) => page.items.forEach((item) => items.set(Number(item.Id), item)));
+    return {
+      items: Array.from(items.values())
+        .sort((left, right) => String(left.DeviceCode || "").localeCompare(String(right.DeviceCode || "")))
+        .slice(0, pageSize),
     };
   }
 
@@ -125,21 +186,22 @@ export default class AssetRepository extends ListRepository {
     let supportActiveCount = 0, supportExpiredCount = 0, supportNotPurchasedCount = 0;
 
     const result = await this.getAllItems<any>(this.getConfiguredListTitle(), {
-      select: ["Id", "Status", "SupportEndAt"],
+      select: ["Id", "Status"],
       top: 4999
     });
+    const assets = await this.applyImportedSupportPeriods(result);
     const today = new Date();
     today.setHours(0, 0, 0, 0);
 
-    result.forEach((item) => {
+    assets.forEach((item) => {
       const status = normalizeSupportAssetStatus(item.Status);
       if (!status) throw new Error(`Trạng thái thiết bị #${item.Id} không hợp lệ để thống kê.`);
       if (status === "Operating") operatingCount++;
-      else if (status === "Replaced" || status === "Returned") replacedCount++;
-      else if (status === "Retired") retiredCount++;
+      else if (status === "Returned") replacedCount++;
+      else if (status === "Replaced" || status === "Retired") retiredCount++;
 
-      if (item.SupportEndAt) {
-        const endAt = new Date(item.SupportEndAt);
+      if (item.relationSupportEndAt) {
+        const endAt = new Date(item.relationSupportEndAt);
         if (endAt >= today) supportActiveCount++;
         else supportExpiredCount++;
       } else {
@@ -148,7 +210,7 @@ export default class AssetRepository extends ListRepository {
     });
 
     const metrics = {
-      totalCount: result.length,
+      totalCount: assets.length,
       operatingCount,
       replacedCount,
       retiredCount,
@@ -174,8 +236,6 @@ export default class AssetRepository extends ListRepository {
           "VendorId/Title",
           "PartNumber",
           "InstallationLocation",
-          "SupportStartAt",
-          "SupportEndAt",
           "Status",
         ],
         expand: ["VendorId"],
@@ -195,7 +255,7 @@ export default class AssetRepository extends ListRepository {
         }
       }
     }
-    return items.map((item) => AssetMapper.mapAsset(item));
+    return (await this.applyImportedSupportPeriods(items)).map((item) => AssetMapper.mapAsset(item));
   }
 
   public async getDeviceTypeChoices(): Promise<string[]> {
@@ -208,25 +268,27 @@ export default class AssetRepository extends ListRepository {
       const choices = await this.getFieldChoices(this.getConfiguredListTitle(), "Status");
       const normalized = Array.from(new Set((choices || [])
         .map(normalizeSupportAssetStatus)
-        .filter((status): status is NonNullable<typeof status> => Boolean(status))));
-      return normalized.length > 0 ? normalized : ["Operating", "Replaced", "Returned", "Retired"];
+        .filter((status): status is NonNullable<typeof status> => Boolean(status) && status !== "Replaced")));
+      return normalized.length > 0 ? normalized : ["Operating", "Returned", "Retired"];
     } catch {
-      return ["Operating", "Replaced", "Returned", "Retired"];
+      return ["Operating", "Returned", "Retired"];
     }
   }
 
   public async getById(id: number): Promise<IAsset | undefined> {
     const item = await this.getItemById<any>(this.getConfiguredListTitle(), id);
-    return item ? AssetMapper.mapAsset(item) : undefined;
+    if (!item) return undefined;
+    const [enriched] = await this.applyImportedSupportPeriods([item]);
+    return AssetMapper.mapAsset(enriched);
   }
 
   public async create(draft: IAssetDraft): Promise<IAsset> {
     const created = await this.commandRepo.create(draft);
-    return created;
+    return await this.getById(created.id) || created;
   }
 
   public async update(id: number, draft: IAssetDraft): Promise<IAsset> {
     const updated = await this.commandRepo.update(id, draft);
-    return updated;
+    return await this.getById(updated.id) || updated;
   }
 }

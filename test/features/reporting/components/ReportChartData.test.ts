@@ -54,7 +54,7 @@ describe("ReportChartData", () => {
       const groups = buildSlaTimelineGroups(rows);
       expect(groups).toHaveLength(2);
       expect(groups[0].severityKey).toBe("Critical");
-      expect(groups[0].label).toBe("Nghiêm trọng · SLA-01");
+      expect(groups[0].label).toBe("Critical · SLA-01");
       expect(groups[0].rows).toHaveLength(1);
       
       expect(groups[1].severityKey).toBe("High");

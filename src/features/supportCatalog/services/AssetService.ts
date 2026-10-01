@@ -20,12 +20,14 @@ export default class AssetService {
   }
 
   private async saveValidated(draft: IAssetDraft, id?: number): Promise<IAsset> {
-    const asset = this.normalize(draft);
+    let asset = this.normalize({ ...draft, assetCode: id === undefined ? draft.serialNumber || "" : draft.assetCode });
 
     if (id !== undefined) {
       const currentAsset = this.catalog.findAssetById
         ? await this.catalog.findAssetById(id)
         : (await this.catalog.listAssets()).find((item) => item.id === id);
+      if (!currentAsset) throw new Error("Thiết bị cần cập nhật không còn tồn tại.");
+      asset = { ...asset, assetCode: currentAsset.assetCode };
       if (currentAsset?.status === "Operating" && asset.status !== "Operating") {
         if (!this.catalog.hasOpenTickets) {
           throw new Error("Hệ thống chưa hỗ trợ kiểm tra Ticket trước khi đổi trạng thái Thiết bị.");
@@ -57,7 +59,7 @@ export default class AssetService {
         (item) => item.id !== id && item.assetCode.toLowerCase() === asset.assetCode.toLowerCase(),
       );
     if (assetCodeExists) {
-      throw new Error(`Mã Thiết bị "${asset.assetCode}" đã tồn tại trên hệ thống. Vui lòng chọn mã khác!`);
+      throw new Error(`Serial Number "${asset.serialNumber}" trùng mã nhận diện của thiết bị đã có trên hệ thống.`);
     }
 
     const serialExists = asset.serialNumber && (this.catalog.checkSerialExists
@@ -83,10 +85,7 @@ export default class AssetService {
     const serialNumber = draft.serialNumber ? draft.serialNumber.trim().toUpperCase() : "";
 
     if (!assetCode) {
-      throw new Error("Vui lòng nhập Mã Thiết bị.");
-    }
-    if (!/^[A-Z0-9_-]{3,30}$/i.test(assetCode)) {
-      throw new Error("Mã Thiết bị chỉ được chứa chữ cái, chữ số, dấu gạch ngang (từ 3 đến 30 ký tự).");
+      throw new Error("Thiếu mã nhận diện nội bộ của thiết bị. Vui lòng tải lại thiết bị hoặc nhập Serial Number khi tạo mới.");
     }
     if (!assetName || assetName.length < 2 || assetName.length > 200) {
       throw new Error("Vui lòng nhập Tên Thiết bị (từ 2 đến 200 ký tự).");
@@ -101,20 +100,23 @@ export default class AssetService {
     if (!draft.partNumber || !draft.partNumber.trim()) {
       throw new Error("Vui lòng nhập Part Number của thiết bị.");
     }
+    if (!Number.isSafeInteger(draft.vendorId) || Number(draft.vendorId) <= 0) {
+      throw new Error("Vui lòng chọn Nhà cung cấp hợp lệ.");
+    }
     if (ASSET_STATUSES.indexOf(draft.status) < 0) {
       throw new Error("Trạng thái thiết bị không hợp lệ.");
     }
-    if (draft.warrantyStartAt && draft.warrantyEndAt && draft.warrantyEndAt.getTime() < draft.warrantyStartAt.getTime()) {
-      throw new Error("Thời hạn Support kết thúc không được trước ngày bắt đầu.");
-    }
+
 
     return {
       ...draft,
+      warrantyStartAt: undefined,
+      warrantyEndAt: undefined,
       assetCode,
       assetName,
       serialNumber,
       partNumber: draft.partNumber.trim(),
-      vendorName: draft.vendorName ? draft.vendorName.trim() : "Hãng sản xuất",
+      vendorName: draft.vendorName ? draft.vendorName.trim() : "",
       installationLocation: draft.installationLocation ? draft.installationLocation.trim() : undefined,
     };
   }

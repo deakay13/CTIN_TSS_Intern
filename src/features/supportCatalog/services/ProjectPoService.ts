@@ -6,9 +6,7 @@ export class ProjectPoService {
   public listForProject(projectId: number): Promise<IProjectPo[]> { return this.repository.listForProject(projectId); }
   public async listSupportPeriods(projectId: number) {
     const periods = await this.repository.listSupportPeriods(projectId);
-    const allocatedDevices = new Set(periods.map(period => period.deviceId));
-    const legacy = await this.repository.listLegacyDevicePeriods(projectId);
-    return [...periods.map(period => ({ ...period, source: "relation" as const })), ...legacy.filter(period => !allocatedDevices.has(period.deviceId))];
+    return periods.map(period => ({ ...period, source: "relation" as const }));
   }
 
   public async save(projectId: number, draft: IProjectPoDraft, id?: number): Promise<IProjectPo> {

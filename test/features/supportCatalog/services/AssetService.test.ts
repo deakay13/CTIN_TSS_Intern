@@ -69,7 +69,8 @@ describe("AssetService (TSS_Devices & TSS_DeviceReplacements Validation)", () =>
     });
 
     it("throws error when supportProjectId is invalid or not found", async () => {
-      const service = new AssetService(mockCatalog(defaultProjects), allowAllAuthorizer);
+      const catalog = mockCatalog(defaultProjects);
+      const service = new AssetService(catalog, allowAllAuthorizer);
       await expect(service.save({
         assetCode: "TB-001",
         assetName: "Cisco Switch",
@@ -83,7 +84,8 @@ describe("AssetService (TSS_Devices & TSS_DeviceReplacements Validation)", () =>
     });
 
     it("throws error when serialNumber is empty or invalid format", async () => {
-      const service = new AssetService(mockCatalog(defaultProjects), allowAllAuthorizer);
+      const catalog = mockCatalog(defaultProjects);
+      const service = new AssetService(catalog, allowAllAuthorizer);
       await expect(service.save({
         assetCode: "TB-001",
         assetName: "Cisco Switch",
@@ -111,9 +113,10 @@ describe("AssetService (TSS_Devices & TSS_DeviceReplacements Validation)", () =>
       })).rejects.toThrow('Số Serial "SN-DUPLICATE" đã tồn tại cho một thiết bị khác trên hệ thống!');
     });
 
-    it("throws error when warrantyEndAt is before warrantyStartAt", async () => {
-      const service = new AssetService(mockCatalog(defaultProjects), allowAllAuthorizer);
-      await expect(service.save({
+    it("does not write obsolete device warranty dates", async () => {
+      const catalog = mockCatalog(defaultProjects);
+      const service = new AssetService(catalog, allowAllAuthorizer);
+      await service.save({
         assetCode: "TB-001",
         assetName: "Cisco Switch",
         supportProjectId: 10,
@@ -124,7 +127,8 @@ describe("AssetService (TSS_Devices & TSS_DeviceReplacements Validation)", () =>
         status: "Operating",
         warrantyStartAt: new Date("2026-05-01"),
         warrantyEndAt: new Date("2026-01-01"),
-      })).rejects.toThrow("Thời hạn Support kết thúc không được trước ngày bắt đầu.");
+      });
+      expect(catalog.saveAsset).toHaveBeenCalledWith(expect.objectContaining({ warrantyStartAt: undefined, warrantyEndAt: undefined }), undefined);
     });
 
     it("saves asset successfully when all data is valid", async () => {

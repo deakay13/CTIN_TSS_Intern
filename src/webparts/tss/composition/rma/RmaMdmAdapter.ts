@@ -1,3 +1,4 @@
+import { readDeviceSupportPeriods, latestDeviceSupportPeriod } from "@features/supportCore/helpers/deviceSupportPeriods";
 import type { WebPartContext } from "@microsoft/sp-webpart-base";
 
 import {
@@ -42,7 +43,7 @@ export class RmaMdmAdapter extends RmaMdmWriteRepository implements IRmaMdmPort 
     const row = await this.getItemById<Row>(this.deviceList(), deviceId, {
       select: [
         "Id", "DeviceCode", "DeviceName", "SerialNumberNormalized", "Status",
-        "PartNumber", "InstallationLocation", "SupportEndAt", "VendorId/Id", "VendorId/VendorName",
+        "PartNumber", "InstallationLocation", "VendorId/Id", "VendorId/VendorName",
       ],
       expand: ["VendorId"],
     });
@@ -64,9 +65,7 @@ export class RmaMdmAdapter extends RmaMdmWriteRepository implements IRmaMdmPort 
     const project = await this.getProjectById(projectId);
     if (!project || project.deviceIds.length === 0) return [];
     const rows = await this.getDevicesByIds(project.deviceIds);
-    return rows
-      .filter((row) => normalizeSupportAssetStatus(row.Status) === "Operating")
-      .map((row) => this.mapDevice(row, [project.id]));
+    return this.mapDevices(rows.filter(row => normalizeSupportAssetStatus(row.Status) === "Operating"), project.id);
   }
 
   public async searchProjectDevices(
@@ -103,10 +102,9 @@ export class RmaMdmAdapter extends RmaMdmWriteRepository implements IRmaMdmPort 
       const id = this.optionalId(row.Id);
       if (id && projectDeviceIds.has(id) && this.text(row.SerialNumberNormalized)) rowsById.set(id, row);
     }));
-    return Array.from(rowsById.values())
+    return this.mapDevices(Array.from(rowsById.values())
       .sort((left, right) => (this.text(left.DeviceCode) || "").localeCompare(this.text(right.DeviceCode) || ""))
-      .slice(0, safeLimit)
-      .map((row) => this.mapDevice(row, [project.id]));
+      .slice(0, safeLimit), project.id);
   }
 
   public async listVendors(): Promise<readonly IRmaVendorOption[]> {
@@ -175,8 +173,6 @@ export class RmaMdmAdapter extends RmaMdmWriteRepository implements IRmaMdmPort 
       InstallationLocation: input.installationLocation || null,
       VendorIdId: input.vendorId,
       Status: selectSupportAssetStatusChoice(input.status, await this.getFieldChoices(this.deviceList(), "Status")),
-      SupportStartAt: input.warrantyStartAt || null,
-      SupportEndAt: input.warrantyEndAt || null,
     };
     try {
       const created = await this.addItem<Row>(this.deviceList(), payload);
@@ -233,17 +229,17 @@ export class RmaMdmAdapter extends RmaMdmWriteRepository implements IRmaMdmPort 
       expand: ["VendorId"],
     });
     if (!row) throw new RmaDomainError("RMA_DEVICE_PROJECT_MISMATCH", "Không tìm thấy thiết bị cũ.");
-    const current = this.mapDevice(row, await this.resolveProjectIds(row, deviceId));
-    if (current.status === "Replaced") {
+    const current = await this.mapDevice(row, await this.resolveProjectIds(row, deviceId));
+    if (current.status === "Retired") {
       this.notifyMdmChanged();
       return { value: current, changed: false };
     }
-    const status = selectSupportAssetStatusChoice("Replaced", await this.getFieldChoices(this.deviceList(), "Status"));
+    const status = selectSupportAssetStatusChoice("Retired", await this.getFieldChoices(this.deviceList(), "Status"));
     try {
       await this.mergeWithEtag(this.deviceList(), deviceId, { Status: status }, this.etag(row));
       const updated = await this.getDeviceById(deviceId);
-      if (!updated || updated.status !== "Replaced") {
-        throw new RmaDomainError("RMA_OPERATION_FAILED", "Thiết bị cũ chưa được lưu trạng thái đã thay thế.");
+      if (!updated || updated.status !== "Retired") {
+        throw new RmaDomainError("RMA_OPERATION_FAILED", "Thiết bị cũ chưa được lưu trạng thái ngưng sử dụng.");
       }
       return { value: updated, changed: true };
     } finally {
@@ -341,7 +337,17 @@ export class RmaMdmAdapter extends RmaMdmWriteRepository implements IRmaMdmPort 
     return Array.from(new Set(projectIds));
   }
 
-  private mapDevice(row: Row, projectIds: readonly number[]): IRmaDeviceSnapshot {
+  private async mapDevice(row: Row, projectIds: readonly number[]): Promise<IRmaDeviceSnapshot> {
+    const periods = await readDeviceSupportPeriods(this, [this.requiredId(row.Id, "Device.Id")], projectIds.length === 1 ? projectIds[0] : undefined);
+    return this.mapDeviceSnapshot(row, projectIds, latestDeviceSupportPeriod(periods)?.SupportEndAt);
+  }
+
+  private async mapDevices(rows: Row[], projectId: number): Promise<IRmaDeviceSnapshot[]> {
+    const periods = await readDeviceSupportPeriods(this, rows.map(row => this.requiredId(row.Id, "Device.Id")), projectId);
+    return rows.map(row => this.mapDeviceSnapshot(row, [projectId], latestDeviceSupportPeriod(periods.filter(period => period.DeviceId?.Id === row.Id))?.SupportEndAt));
+  }
+
+  private mapDeviceSnapshot(row: Row, projectIds: readonly number[], supportEndAt?: string): IRmaDeviceSnapshot {
     const serial = this.requiredText(row.SerialNumberNormalized, "Device.SerialNumberNormalized");
     const vendor = this.lookup(row.VendorId);
     const status = normalizeSupportAssetStatus(row.Status);
@@ -357,7 +363,7 @@ export class RmaMdmAdapter extends RmaMdmWriteRepository implements IRmaMdmPort 
       installationLocation: this.text(row.InstallationLocation),
       vendorId: this.optionalId(vendor?.Id),
       vendorName: this.text(vendor?.VendorName),
-      supportEndAt: this.text(row.SupportEndAt),
+      supportEndAt,
       projectIds: Array.from(new Set(projectIds)),
     };
   }

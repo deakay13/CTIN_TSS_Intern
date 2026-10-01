@@ -19,6 +19,7 @@ describe("RMA list and detail workspace", () => {
     expect(source).toContain('scrollMode="page"');
     expect(source).toContain("mobileCards");
     expect(source).not.toContain("visibleCount}");
+    expect(source).not.toContain("Đang lọc lịch sử RMA theo thiết bị");
   });
 
   test("detail includes all cards and non-leaking Communication states", () => {
@@ -38,6 +39,15 @@ describe("RMA list and detail workspace", () => {
     expect(source).toContain('data-testid="rma-sync-button"');
     expect(source).toContain("Thử đồng bộ RMA");
     expect(source).toContain("RMA_EVENT_LABELS");
+  });
+
+  test("correction form exposes the replacement fields before vendor RMA/SR", () => {
+    const source = fs.readFileSync(path.resolve(process.cwd(), "src/features/rma/components/RmaActionDialogs.tsx"), "utf8");
+    expect(source).toContain('label="SN mới"');
+    expect(source).toContain('label="Tên thiết bị mới"');
+    expect(source).toContain("!props.rmaCase.newDeviceId");
+    expect(source.indexOf('label="SN mới"')).toBeLessThan(source.indexOf('label="Mã SR"'));
+    expect(source.indexOf('label="Tên thiết bị mới"')).toBeLessThan(source.indexOf('label="Mã RMA"'));
   });
 
   test("repair status bar keeps installation verification before Closed", () => {

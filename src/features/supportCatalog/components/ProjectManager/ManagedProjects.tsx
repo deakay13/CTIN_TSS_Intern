@@ -374,7 +374,7 @@ export const ManagedProjects: React.FC<
             activeCount={activeCount}
             inactiveCount={inactiveCount}
             expiredCount={expiredCount}
-            isLoading={vm.isLoading || isCategoriesLoading || isMetricsLoading}
+            isLoading={vm.isLoading || isMetricsLoading}
             activeStatus={listFilters.selectedStatus}
             onStatusClick={(status) => listFilters.setSelectedStatus(listFilters.selectedStatus === status ? "all" : status)}
           />
@@ -419,7 +419,7 @@ export const ManagedProjects: React.FC<
           )}
         />
         <ProjectTable
-          loading={vm.isLoading || isCategoriesLoading}
+          loading={vm.isLoading}
           projects={vm.isCursorPaging ? filteredProjects : pagination.paginatedItems}
           isMobile={isMobile || isTablet}
           hasManageRole={hasManageRole}

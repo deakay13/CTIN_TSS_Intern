@@ -299,8 +299,8 @@ export const useProjectForm = (
     const cStart = parseDateFilter(draft.customerServiceStartAt);
     const cEnd = parseDateFilter(draft.customerServiceEndAt);
 
-    if (cStart && cEnd && cStart >= cEnd) {
-      setFormError("Thời hạn Service: Ngày bắt đầu không được lớn hơn hoặc bằng ngày kết thúc.");
+    if (cStart && cEnd && cStart > cEnd) {
+      setFormError("Ngày bắt đầu dịch vụ dự án không được sau ngày kết thúc.");
       return;
     }
 

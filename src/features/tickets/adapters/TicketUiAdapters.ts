@@ -734,14 +734,17 @@ export class TicketCatalogAdapter {
   }
 
   private async withSupportPeriods(projectId: number, devices: readonly ITicketDeviceOption[]): Promise<readonly ITicketDeviceOption[]> {
-    if (!this.runtime.catalogGateway.getDeviceSupportPeriods || !devices.length) return devices;
+    if (!devices.length) return devices;
+    if (!this.runtime.catalogGateway.getDeviceSupportPeriods) {
+      throw new Error("Hệ thống chưa hỗ trợ đọc khoảng hỗ trợ theo Dự án / PO / Thiết bị.");
+    }
     const periods = await this.runtime.catalogGateway.getDeviceSupportPeriods(projectId);
-    return devices.map(device => {
-      const matching = periods.filter(period => period.deviceId === device.id);
-      return matching.length
-        ? { ...device, supportEndAt: undefined, supportPeriods: matching, supportSource: "relation" as const }
-        : { ...device, supportSource: "legacy-device" as const };
-    });
+    return devices.map(device => ({
+      ...device,
+      supportEndAt: undefined,
+      supportPeriods: periods.filter(period => period.deviceId === device.id),
+      supportSource: "relation" as const,
+    }));
   }
 
   private mapDeviceOptions(

@@ -18,6 +18,10 @@ describe("AssetRepository.getPage", () => {
 
   it("loads the first page with a bounded size, indexed order, and expanded Vendor lookup", async () => {
     const repository = new AssetRepository({} as never);
+    const getAllItems = jest.spyOn(repository, "getAllItems").mockResolvedValue([
+      { Id: 10, DeviceId: { Id: 1 }, SupportStartAt: "2025-01-01", SupportEndAt: "2026-12-31", IsActive: true },
+      { Id: 11, DeviceId: { Id: 1 }, SupportStartAt: "2027-01-01", SupportEndAt: "2028-12-31", IsActive: true },
+    ]);
     const getItems = jest.spyOn(repository, "getItems").mockResolvedValue({
       items: [deviceRow],
       nextLink: "https://tenant/_api/devices?$skiptoken=opaque-page-2",
@@ -26,7 +30,13 @@ describe("AssetRepository.getPage", () => {
     const result = await repository.getPage({ pageSize: 10 });
 
     expect(result).toEqual({
-      items: [expect.objectContaining({ id: 1, assetCode: "TB-001", vendorName: "Cisco" })],
+      items: [expect.objectContaining({
+        id: 1,
+        assetCode: "TB-001",
+        vendorName: "Cisco",
+        warrantyStartAt: new Date("2027-01-01"),
+        warrantyEndAt: new Date("2028-12-31"),
+      })],
       nextLink: "https://tenant/_api/devices?$skiptoken=opaque-page-2",
     });
     expect(getItems).toHaveBeenCalledWith("TSS_Devices", expect.objectContaining({
@@ -35,10 +45,17 @@ describe("AssetRepository.getPage", () => {
       orderBy: [{ field: "DeviceCode", ascending: true }],
       top: 10,
     }));
+    expect(getAllItems).toHaveBeenCalledWith("TSS_ProjectPODevices", expect.objectContaining({
+      filter: "(DeviceIdId eq 1)",
+      select: expect.arrayContaining(["DeviceId/Id", "SupportStartAt", "SupportEndAt"]),
+      expand: ["ProjectId", "ProjectPOId", "DeviceId"],
+      top: 500,
+    }));
   });
 
   it("uses the SharePoint continuation URL as an opaque nextLink", async () => {
     const repository = new AssetRepository({} as never);
+    jest.spyOn(repository, "getAllItems").mockResolvedValue([]);
     const getItems = jest.spyOn(repository, "getItems");
     const getItemsByUrl = jest.spyOn(repository, "getItemsByUrl").mockResolvedValue({
       items: [{ ...deviceRow, Id: 2, DeviceCode: "TB-002" }],
@@ -58,6 +75,7 @@ describe("AssetRepository.getPage", () => {
 
   it("does not filter TSS_Devices by a Project field owned by TSS_Projects", async () => {
     const repository = new AssetRepository({} as never);
+    jest.spyOn(repository, "getAllItems").mockResolvedValue([]);
     const getItems = jest.spyOn(repository, "getItems").mockResolvedValue({
       items: [],
     });
@@ -68,14 +86,65 @@ describe("AssetRepository.getPage", () => {
     expect(query?.filter).toBeUndefined();
   });
 
-  it("matches the live Vietnamese Choice value when filtering replaced devices", async () => {
+  it("includes legacy replaced values when filtering retired devices", async () => {
     const repository = new AssetRepository({} as never);
+    jest.spyOn(repository, "getAllItems").mockResolvedValue([]);
     const getItems = jest.spyOn(repository, "getItems").mockResolvedValue({ items: [] });
 
-    await repository.getPage({ pageSize: 10, status: "Replaced" });
+    await repository.getPage({ pageSize: 10, status: "Retired" });
 
     expect(getItems.mock.calls[0][1]?.filter).toContain("Status eq 'Thay thế'");
     expect(getItems.mock.calls[0][1]?.filter).toContain("Status eq 'Replaced'");
+    expect(getItems.mock.calls[0][1]?.filter).toContain("Status eq 'Ngưng sử dụng'");
+  });
+
+  it("uses exact indexed queries for a device code or serial number", async () => {
+    const repository = new AssetRepository({} as never);
+    jest.spyOn(repository, "getAllItems").mockResolvedValue([]);
+    const getItems = jest.spyOn(repository, "getItems")
+      .mockResolvedValueOnce({ items: [] })
+      .mockResolvedValueOnce({ items: [{ ...deviceRow, SerialNumberNormalized: "HCM-01" }] });
+
+    const result = await repository.getPage({ pageSize: 10, keyword: "HCM-01" });
+
+    expect(result.items).toEqual([expect.objectContaining({ serialNumber: "HCM-01" })]);
+    expect(result.nextLink).toBeUndefined();
+    expect(getItems).toHaveBeenCalledTimes(2);
+    expect(getItems.mock.calls.map(([, query]) => query.filter)).toEqual([
+      "DeviceCode eq 'HCM-01'",
+      "SerialNumberNormalized eq 'HCM-01'",
+    ]);
+    getItems.mock.calls.forEach(([, query]) => {
+      expect(query).toEqual(expect.objectContaining({
+        top: 10,
+        orderBy: [{ field: "DeviceCode", ascending: true }],
+      }));
+      expect(query.keyword).toBeUndefined();
+      expect(query.keywordFields).toBeUndefined();
+    });
+  });
+
+  it("falls back to separate indexed prefix queries instead of substringof", async () => {
+    const repository = new AssetRepository({} as never);
+    jest.spyOn(repository, "getAllItems").mockResolvedValue([]);
+    const getItems = jest.spyOn(repository, "getItems")
+      .mockResolvedValueOnce({ items: [] })
+      .mockResolvedValueOnce({ items: [] })
+      .mockResolvedValueOnce({ items: [] })
+      .mockResolvedValueOnce({ items: [] })
+      .mockResolvedValueOnce({ items: [{ ...deviceRow, DeviceName: "Router HCM" }] })
+      .mockResolvedValue({ items: [] });
+
+    await expect(repository.getPage({ pageSize: 10, keyword: "Router" }))
+      .resolves.toMatchObject({ items: [expect.objectContaining({ assetName: "Router HCM" })] });
+
+    expect(getItems.mock.calls.slice(2).map(([, query]) => query.filter)).toEqual([
+      "startswith(DeviceCode,'Router')",
+      "startswith(SerialNumberNormalized,'Router')",
+      "startswith(DeviceName,'Router')",
+      "startswith(PartNumber,'Router')",
+      "startswith(InstallationLocation,'Router')",
+    ]);
   });
 
   it("checks an exact indexed DeviceCode without loading the full device list", async () => {
@@ -117,31 +186,44 @@ describe("AssetRepository metrics", () => {
       { Id: 1, Status: "Operating" },
       { Id: 2, Status: "Thay thế" },
       { Id: 3, Status: "Retired" },
+    ]).mockResolvedValueOnce([
+      { Id: 1, Status: "Operating" },
+      { Id: 2, Status: "Thay thế" },
+      { Id: 3, Status: "Retired" },
+    ]).mockResolvedValueOnce([
+      { Id: 20, DeviceId: { Id: 1 }, SupportEndAt: "2100-01-01", IsActive: true },
     ]);
 
     await expect(repository.getAssetMetrics()).resolves.toMatchObject({
       totalCount: 3,
       operatingCount: 1,
-      replacedCount: 1,
-      retiredCount: 1,
+      replacedCount: 0,
+      retiredCount: 2,
+      supportActiveCount: 1,
+      supportNotPurchasedCount: 2,
     });
-    expect(getAllItems).toHaveBeenCalledWith(
+    expect(getAllItems).toHaveBeenNthCalledWith(1,
       "TSS_Devices",
-      { select: ["Id", "Status", "SupportEndAt"], top: 4999 },
+      { select: ["Id", "Status"], top: 4999 },
     );
+    expect(getAllItems).toHaveBeenNthCalledWith(2, "TSS_ProjectPODevices", expect.objectContaining({
+      filter: "(DeviceIdId eq 1 or DeviceIdId eq 2 or DeviceIdId eq 3)",
+    }));
   });
 
   it("does not reuse metrics from a previous read", async () => {
     const repository = new AssetRepository({} as never);
     const getAllItems = jest.spyOn(repository, "getAllItems")
       .mockResolvedValueOnce([{ Id: 1, Status: "Operating" }])
+      .mockResolvedValueOnce([])
       .mockResolvedValueOnce([
         { Id: 1, Status: "Operating" },
         { Id: 2, Status: "Operating" },
-      ]);
+      ])
+      .mockResolvedValueOnce([]);
 
     await expect(repository.getAssetMetrics()).resolves.toMatchObject({ totalCount: 1 });
     await expect(repository.getAssetMetrics()).resolves.toMatchObject({ totalCount: 2 });
-    expect(getAllItems).toHaveBeenCalledTimes(2);
+    expect(getAllItems).toHaveBeenCalledTimes(4);
   });
 });

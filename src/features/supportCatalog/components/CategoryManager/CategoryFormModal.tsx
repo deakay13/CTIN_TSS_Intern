@@ -1,5 +1,5 @@
 import * as React from "react";
-import Modal from "@core/ui/Modal/Modal";
+import SidePanel from "@core/ui/SidePanel/SidePanel";
 import ActionButton from "@core/ui/buttons/ActionButton";
 import CustomTextField from "@core/ui/fields/CustomTextField";
 import FeatureDropdownField from "../FeatureDropdownField";
@@ -42,6 +42,8 @@ export const CategoryFormModal: React.FC<ICategoryFormModalProps> = ({
     code: validationAttempted && !draft.code.trim() ? "Vui lòng nhập Mã khách hàng." : getFieldError(formError, ["Mã khách hàng"]),
     name: validationAttempted && !draft.name.trim() ? "Vui lòng nhập Tên khách hàng." : getFieldError(formError, ["Tên khách hàng"]),
     region: validationAttempted && !draft.region ? "Vui lòng chọn Khu vực." : getFieldError(formError, ["Khu vực"]),
+    serviceGroup: validationAttempted && !draft.serviceGroup ? "Vui lòng chọn Nhóm dịch vụ." : getFieldError(formError, ["Nhóm dịch vụ"]),
+    email: getFieldError(formError, ["Email"]),
   };
   const hasInlineErrors = Object.values(fieldErrors).some(Boolean);
   const handleSubmit = (event: React.FormEvent) => {
@@ -55,11 +57,11 @@ export const CategoryFormModal: React.FC<ICategoryFormModalProps> = ({
 
   return (
     <>
-    <Modal
+    <SidePanel
       isOpen={isOpen}
       onClose={onClose}
       title={editingId ? "Cập nhật thông tin khách hàng" : "Thêm khách hàng mới"}
-      size={isMobile ? "fullscreen" : isTablet ? "medium" : "large"}
+      width={isTablet ? "wide" : "extra-wide"}
       headerIcon={editingId ? "Edit" : "Add"}
       closeOnOverlayClick={false}
       footer={
@@ -89,9 +91,9 @@ export const CategoryFormModal: React.FC<ICategoryFormModalProps> = ({
         </div>
       }
     >
-      {(vmError || (formError && !hasInlineErrors)) && (
+      {(vmError || formError || hasInlineErrors) && (
         <div style={{ marginBottom: "16px" }}>
-          <InlineAlert type="error" message={formError || vmError || ""} />
+          <InlineAlert type="error" message={formError || vmError || "Vui lòng kiểm tra các trường bắt buộc."} />
         </div>
       )}
 
@@ -100,9 +102,9 @@ export const CategoryFormModal: React.FC<ICategoryFormModalProps> = ({
           <CustomTextField label="Mã Khách hàng" required value={draft.code} error={fieldErrors.code} placeholder="VD: KH-VNPT-01" onChange={(val) => setDraft((curr) => ({ ...curr, code: val }))} disabled={!!editingId} />
           <CustomTextField label="Tên Khách hàng" required value={draft.name} error={fieldErrors.name} placeholder="VD: VNPT Hà Nội" onChange={(val) => setDraft((curr) => ({ ...curr, name: val }))} />
           <CustomTextField label="Số điện thoại" value={draft.phone} placeholder="Nhập số điện thoại liên hệ..." onChange={(val) => setDraft((curr) => ({ ...curr, phone: val }))} />
-          <CustomTextField label="Email" value={draft.email} placeholder="Nhập địa chỉ email..." onChange={(val) => setDraft((curr) => ({ ...curr, email: val }))} />
+          <CustomTextField label="Email" value={draft.email} error={fieldErrors.email} placeholder="Không bắt buộc" onChange={(val) => setDraft((curr) => ({ ...curr, email: val }))} />
           <FeatureDropdownField label="Khu vực" required searchable value={draft.region} error={fieldErrors.region} options={regionFormOptions} onChange={(val) => setDraft((curr) => ({ ...curr, region: val }))} />
-          <FeatureDropdownField label="Nhóm dịch vụ" searchable value={draft.serviceGroup} options={serviceGroupFormOptions} onChange={(val) => setDraft((curr) => ({ ...curr, serviceGroup: val }))} />
+          <FeatureDropdownField label="Nhóm dịch vụ" required searchable error={fieldErrors.serviceGroup} value={draft.serviceGroup} options={serviceGroupFormOptions} onChange={(val) => setDraft((curr) => ({ ...curr, serviceGroup: val }))} />
         </div>
 
         <div style={{ marginTop: "16px" }}>
@@ -117,7 +119,7 @@ export const CategoryFormModal: React.FC<ICategoryFormModalProps> = ({
           )}
         </div>
       </form>
-    </Modal>
+    </SidePanel>
     <ConfirmDialog
       open={isConfirmationOpen}
       title="Xác nhận ngừng áp dụng Khách hàng"

@@ -228,7 +228,6 @@ export class CustomerImportService implements ICustomerImportService {
     }
     if (!existing) {
       if (!values.name) errors.push("Tên khách hàng đang trống.");
-      if (!values.email) errors.push("Email đang trống.");
       if (!values.region) errors.push("Khu vực đang trống.");
       if (!values.serviceGroup) errors.push("Nhóm dịch vụ đang trống.");
     }
