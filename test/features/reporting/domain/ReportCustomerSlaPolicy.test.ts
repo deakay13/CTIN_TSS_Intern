@@ -26,7 +26,7 @@ describe("ReportCustomerSlaPolicy", () => {
     });
   });
 
-  it("averages each stored actual independently, skips invalid values, and rounds to one decimal", () => {
+  it("calculates P90 for each stored actual independently and skips invalid values", () => {
     const rows = new ReportCustomerSlaPolicy().customerProject({
       tickets: [ticket(1), ticket(2), ticket(3), ticket(4)],
       ticketSla: [
@@ -38,7 +38,7 @@ describe("ReportCustomerSlaPolicy", () => {
       rootCauseResponses: [],
     });
 
-    expect(rows[0]).toMatchObject({ responseTimeMinutes: 10.5, resolutionTimeMinutes: 30 });
+    expect(rows[0]).toMatchObject({ responseTimeMinutes: 11, resolutionTimeMinutes: 40 });
   });
 
   it("limits Top dimensions to five, breaks ties by key, and does not manufacture Unknown", () => {

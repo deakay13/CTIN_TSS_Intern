@@ -1,6 +1,6 @@
 import type { IReportSourceData } from "../../../../src/features/reporting/repositories/interfaces/IReportRepository";
 import ReportDetailReadService from "../../../../src/features/reporting/services/ReportDetailReadService";
-import { query, resolvedFilter } from "../helpers/reportPhase2Fixtures";
+import { completeDataQuality, emptyQuarantineEvidence, query, resolvedFilter } from "../helpers/reportPhase2Fixtures";
 
 const source: IReportSourceData = {
   tickets: [{
@@ -16,20 +16,25 @@ const source: IReportSourceData = {
   ticketSla: [],
   statusActivities: [],
   slaEvents: [],
+  dataQuality: completeDataQuality(1),
+  quarantineEvidence: emptyQuarantineEvidence(),
 };
 
 describe("ReportDetailReadService SLA Timeline diagnostic", () => {
   it("identifies the TicketSLA when its SLA Definition cannot be loaded", async () => {
     const loadSlaTimelineSource = jest.fn().mockResolvedValue({
-      ticketSla: [{
-        ticketSlaId: 1001,
-        ticketId: 1,
-        slaDefinitionId: 501,
-        startedAt: "2026-08-01T00:00:00.000Z",
-      }],
-      slaDefinitions: [],
-      events: [],
-      escalations: [],
+      value: {
+        ticketSla: [{
+          ticketSlaId: 1001,
+          ticketId: 1,
+          slaDefinitionId: 501,
+          startedAt: "2026-08-01T00:00:00.000Z",
+        }],
+        slaDefinitions: [],
+        events: [],
+        escalations: [],
+      },
+      quarantineEvidence: emptyQuarantineEvidence(),
     });
     const service = new ReportDetailReadService(
       { loadSlaTimelineSource } as never,

@@ -184,6 +184,9 @@ function mergeOperationalSla(
       onsiteDueAt: operational.onsiteDueAt,
       workaroundDueAt: operational.workaroundDueAt,
       resolutionDueAt: operational.resolutionDueAt,
+      pauseRequest: operational.pauseRequest,
+      canApprovePause: operational.canApprovePause,
+      canRejectPause: operational.canRejectPause,
     },
   };
 }
@@ -1237,6 +1240,8 @@ export async function getWorkflowCapabilities(
     canUpdateResolutionContent: false,
     canCorrectWorklog: false,
     canCorrectScope: false,
+    canApprovePause: false,
+    canRejectPause: false,
   };
 
   if (!runtime.capabilitiesGateway || !ticket) {
@@ -1261,5 +1266,7 @@ export async function getWorkflowCapabilities(
     canUpdateResolutionContent: Boolean(caps.canUpdateResolutionContent),
     canCorrectWorklog: Boolean(caps.canCorrectWorklog),
     canCorrectScope: Boolean(caps.canCorrectScope),
+    canApprovePause: Boolean(caps.canApprovePause),
+    canRejectPause: Boolean(caps.canRejectPause),
   } as ITicketWorkflowCapabilities;
 }

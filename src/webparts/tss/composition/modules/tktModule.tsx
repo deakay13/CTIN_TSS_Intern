@@ -124,6 +124,12 @@ export const useTktPageModule = (
     changeStatus: async (input: Parameters<ITicketCommandService["changeStatus"]>[0]): Promise<void> => {
       assertTicketCommand(await rawTicketCommands.changeStatus(input));
     },
+    approveWaiting: async (input: Parameters<ITicketCommandService["approveWaiting"]>[0]): Promise<void> => {
+      assertTicketCommand(await rawTicketCommands.approveWaiting(input));
+    },
+    rejectWaiting: async (input: Parameters<ITicketCommandService["rejectWaiting"]>[0]): Promise<void> => {
+      assertTicketCommand(await rawTicketCommands.rejectWaiting(input));
+    },
     resolve: async (input: Parameters<ITicketCommandService["resolve"]>[0]): Promise<void> => {
       assertTicketCommand(await rawTicketCommands.resolve(input));
     },
@@ -278,6 +284,20 @@ export const useTktPageModule = (
                     status,
                     reason: note,
                     waitingReason: waitingReason ? waitingReason as TktWaitingReason : undefined,
+                  });
+                },
+                onApproveWaiting: async (ticketId, note, expectedVersion) => {
+                  await ticketCommands.approveWaiting({
+                    ticketId: Number(ticketId),
+                    ...commandMeta(`tkt-wait-approve-${ticketId}-${Date.now()}`, expectedVersion),
+                    note,
+                  });
+                },
+                onRejectWaiting: async (ticketId, reason, expectedVersion) => {
+                  await ticketCommands.rejectWaiting({
+                    ticketId: Number(ticketId),
+                    ...commandMeta(`tkt-wait-reject-${ticketId}-${Date.now()}`, expectedVersion),
+                    note: reason,
                   });
                 },
                 onResolve: async (ticketId, content, expectedVersion, closureFormResponseId) => {
@@ -452,6 +472,16 @@ export const useTktPageModule = (
                 status,
                 reason: note,
                 waitingReason: waitingReason ? waitingReason as TktWaitingReason : undefined,
+              }),
+              onApproveWaiting: async (note, expectedVersion) => ticketCommands.approveWaiting({
+                ticketId,
+                ...commandMeta(`tkt-wait-approve-${ticketId}-${Date.now()}`, expectedVersion),
+                note,
+              }),
+              onRejectWaiting: async (reason, expectedVersion) => ticketCommands.rejectWaiting({
+                ticketId,
+                ...commandMeta(`tkt-wait-reject-${ticketId}-${Date.now()}`, expectedVersion),
+                note: reason,
               }),
               closureFormGateway: ticketUiRuntime.closureFormGateway,
               onResolve: async (content, expectedVersion, closureFormResponseId) => ticketCommands.resolve({

@@ -87,10 +87,10 @@ implements ISlaTicketAdministrationWorkspace {
     // alone is not an SLA Event record and must not create a synthetic row.
     const source = stored;
     if (!source) return undefined;
-    const snapshot = await this.hydrate(source, this.withProjectName(ticket, projectOptions), policies);
-    const events = snapshot.id
-      ? await this.ticketSlaEvents.getByTicketSlaId(snapshot.id, ticketId)
+    const events = source.id
+      ? await this.ticketSlaEvents.getByTicketSlaId(source.id, ticketId)
       : [];
+    const snapshot = await this.hydrate(source, this.withProjectName(ticket, projectOptions), policies, undefined, events);
     const restoredSnapshot = this.restoreWorkflowState(snapshot, events);
     return {
       snapshot: restoredSnapshot,
@@ -138,12 +138,12 @@ implements ISlaTicketAdministrationWorkspace {
       const stored = snapshotsByTicketId.get(ticketId);
       if (!stored) return undefined;
       if (!ticket?.sla) fallbackSlaCount += 1;
-      const snapshot = await this.hydrate(stored, ticket, policies, calendarById);
-      const events = snapshot.id
+      const events = stored.id
         ? allEvents
-          ? allEvents.filter((event: ITicketSlaEvent) => event.ticketSlaId === snapshot.id)
-          : await this.ticketSlaEvents.getByTicketSlaId(snapshot.id, snapshot.ticketId)
+          ? allEvents.filter((event: ITicketSlaEvent) => event.ticketSlaId === stored.id)
+          : await this.ticketSlaEvents.getByTicketSlaId(stored.id, stored.ticketId)
         : [];
+      const snapshot = await this.hydrate(stored, ticket, policies, calendarById, events);
       const restoredSnapshot = this.restoreWorkflowState(snapshot, events);
       return {
         snapshot: restoredSnapshot,
@@ -291,6 +291,7 @@ implements ISlaTicketAdministrationWorkspace {
     ticket: ISlaTicketRecord | undefined,
     policies: readonly ISlaPolicyAdministrationRecord[],
     calendarById?: ReadonlyMap<number, IBusinessCalendar>,
+    events: readonly ITicketSlaEvent[] = [],
   ): Promise<ITicketSlaSnapshot> {
     const hydrated = !ticket ? stored : {
       ...stored,
@@ -300,6 +301,8 @@ implements ISlaTicketAdministrationWorkspace {
       projectName: ticket.projectName || stored.projectName,
       severity: ticket.severity || stored.severity,
       ticketStatus: ticket.status,
+      primaryAssigneeEmail: ticket.primaryAssigneeEmail,
+      createdByEmail: ticket.createdByEmail,
       policyId: ticket.sla?.policy.id || stored.policyId,
       projection: ticket.sla || stored.projection,
       state: stored.state,
@@ -322,7 +325,12 @@ implements ISlaTicketAdministrationWorkspace {
         : this.calendars ? await this.calendars.getById(policy.businessCalendarId) : undefined
       : undefined;
     const projection = this.applyPersistedDueAt(
-      hydrated.projection || this.rehydrateProjection(hydrated, policy, businessCalendar),
+      hydrated.projection || this.rehydrateProjection(
+        hydrated,
+        policy,
+        businessCalendar,
+        this.resolveProjectionStartedAt(hydrated, ticket, events),
+      ),
       hydrated.persistedDueAt,
     );
     return {
@@ -608,12 +616,27 @@ implements ISlaTicketAdministrationWorkspace {
     return Number.isNaN(date.getTime()) ? undefined : date;
   }
 
+  private resolveProjectionStartedAt(
+    snapshot: ITicketSlaSnapshot,
+    ticket: ISlaTicketRecord | undefined,
+    events: readonly ITicketSlaEvent[],
+  ): Date {
+    // TSS_TicketSLA.Created is persistence time; it is not the SLA business start.
+    const startEvent = [...events]
+      .filter((event) => event.type === "SLA_STARTED" || event.type === "TICKET_REOPENED")
+      .sort((left, right) => right.occurredAt.getTime() - left.occurredAt.getTime())[0];
+    const auditedStartedAt = startEvent
+      ? this.parseDate(this.parseAuditSnapshot(startEvent.newValueJson)?.startedAt)
+      : undefined;
+    return auditedStartedAt || startEvent?.occurredAt || ticket?.createdAt || snapshot.createdAt;
+  }
+
   private rehydrateProjection(
     snapshot: ITicketSlaSnapshot,
     policy: ISlaPolicyAdministrationRecord,
     businessCalendar?: IBusinessCalendar,
+    startedAt = snapshot.createdAt,
   ): ITicketSla {
-    const startedAt = snapshot.createdAt;
     const targetMinutes: Partial<Record<typeof TICKET_SLA_TARGETS[number], number | undefined>> = {
       response: policy.responseMinutes,
       onsite: policy.onsiteMinutes,

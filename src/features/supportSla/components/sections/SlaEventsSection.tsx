@@ -28,6 +28,29 @@ import { SlaReviewGrid } from "../flow/SlaReviewGrid";
 import { SlaOverflowActions } from "../SlaOverflowActions";
 import styles from "../../styles/SlaManagementPage.module.scss";
 
+export type SlaTicketQueueFilter = "all" | "my_tickets" | "in_progress" | "resolved" | "waiting" | "cancelled" | "closed";
+
+export const matchesSlaTicketQueue = (
+  snapshot: { ticketStatus?: string; primaryAssigneeEmail?: string; createdByEmail?: string },
+  queue: SlaTicketQueueFilter,
+  actorEmail: string,
+): boolean => {
+  const status = snapshot.ticketStatus || "";
+  switch (queue) {
+    case "my_tickets": {
+      const email = actorEmail.trim().toLowerCase();
+      return snapshot.primaryAssigneeEmail?.trim().toLowerCase() === email ||
+        snapshot.createdByEmail?.trim().toLowerCase() === email;
+    }
+    case "in_progress": return ["New", "Triage", "Assigned", "InProgress"].includes(status);
+    case "resolved": return status === "Resolved";
+    case "waiting": return ["Waiting", "WaitingCustomer", "ApprovedHold", "PendingApproval"].includes(status);
+    case "cancelled": return status === "Cancelled";
+    case "closed": return status === "Closed";
+    default: return true;
+  }
+};
+
 const getTicketSlaStateTone = (state: TicketSlaLifecycleState): SlaStatusDotTone => {
   if (state === "Met" || state === "OnTrack") return "success";
   if (state === "AtRisk") return "warning";
@@ -96,9 +119,10 @@ const formatAuditValue = (value?: string): string => {
 
 export const SlaEventsSection: React.FC<{
   vm: SlaAdministrationVM;
+  queueFilter: SlaTicketQueueFilter;
   showNotificationLog: boolean;
   onNotificationLogChange: (show: boolean) => void;
-}> = ({ vm, showNotificationLog, onNotificationLogChange }) => {
+}> = ({ vm, queueFilter, showNotificationLog, onNotificationLogChange }) => {
   const toast = useToast();
   const isCompactViewport = useIsMobile(1024);
   const isMobile = useIsMobile(768);
@@ -143,7 +167,8 @@ export const SlaEventsSection: React.FC<{
       readModel.policyCode || "",
     ].join(" ").toLowerCase();
     return (!keyword || haystack.indexOf(keyword.toLowerCase()) >= 0) &&
-      (state === "All" || readModel.state === state);
+      (state === "All" || readModel.state === state) &&
+      matchesSlaTicketQueue(aggregate.snapshot, queueFilter, vm.commandActor.id);
   });
   const events = vm.ticketSlaReadModel.events.filter((event) =>
     (!keyword ||
@@ -282,7 +307,7 @@ export const SlaEventsSection: React.FC<{
     { key: "firstResponse", text: aggregate.snapshot.actuals.firstResponseAt ? "Đã gửi phản hồi đầu tiên" : "Ghi phản hồi đầu tiên", iconName: "CheckMark", disabled: !vm.canOperateSla || !!aggregate.snapshot.actuals.resolvedAt || !!aggregate.snapshot.actuals.firstResponseAt, onClick: () => openQuickAction(aggregate, "firstResponse") },
     { key: "recalculate", text: "Tính lại SLA", iconName: "Refresh", disabled: !vm.canRecalculateSla || !!aggregate.snapshot.actuals.resolvedAt || !!aggregate.snapshot.activePause, onClick: () => openQuickAction(aggregate, "recalculate") },
     { key: "monitor", text: "Chạy giám sát SLA", iconName: "Play", disabled: !vm.canOperateSla || !!aggregate.snapshot.actuals.resolvedAt, onClick: () => { vm.selectTicketSla(aggregate); void runTicketCommand(vm.monitorTicket, "Giám sát SLA đã cập nhật trạng thái."); } },
-  ]);
+  ].filter((action) => !action.disabled));
 
   return (
     <>
@@ -415,7 +440,7 @@ export const SlaEventsSection: React.FC<{
                           ariaLabel={`Thao tác với ${readModel.ticketCode}`}
                           actions={[
                             ...quickActions(aggregate),
-                            {
+                            ...(!vm.canOperateSla || aggregate.snapshot.actuals.resolvedAt ? [] : [{
                               key: "controls",
                               text: "Hoàn tất phiếu yêu cầu",
                               iconName: "Settings",
@@ -423,7 +448,7 @@ export const SlaEventsSection: React.FC<{
                                 vm.selectTicketSla(aggregate);
                                 setActivePage("controls");
                               },
-                            },
+                            }]),
                             {
                               key: "history",
                               text: "Lịch sử sự kiện",
@@ -475,13 +500,13 @@ export const SlaEventsSection: React.FC<{
                         iconName: "History",
                         onClick: () => { vm.selectTicketSla(aggregate); setActivePage("history"); },
                       },
-                      {
+                      ...(!vm.canOperateSla || aggregate.snapshot.actuals.resolvedAt ? [] : [{
                         key: "controls",
                         label: "Hoàn tất",
                         iconName: "Completed",
                         isPrimary: true,
                         onClick: () => { vm.selectTicketSla(aggregate); setActivePage("controls"); },
-                      },
+                      }]),
                     ],
                     fields: [
                       { label: "Mức độ", value: slaSeverityLabel(aggregate.snapshot.severity) },

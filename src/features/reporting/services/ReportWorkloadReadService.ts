@@ -9,10 +9,15 @@ import type { IReportWorkloadContext } from "./interfaces/IReportDetailReadServi
 import ReportSourceQualityPolicy from "../domain/policies/ReportSourceQualityPolicy";
 import { logReportSourceQuality } from "./ReportSourceQualityLogger";
 import type { ReportSourceDataBroker } from "./ReportSourceDataBroker";
+import ReportHistoricalFilterPolicy from "../domain/policies/ReportHistoricalFilterPolicy";
+import type { ReportTicketStatus } from "../domain/models/ReportFacts";
+
+const TERMINAL_STATUSES: readonly ReportTicketStatus[] = ["Closed", "Cancelled", "Soft Deleted"];
 
 export class ReportWorkloadReadService {
   private readonly workloadPolicy = new ReportWorkloadPolicy();
   private readonly stateReconstructor = new ReportStateReconstructor();
+  private readonly historicalFilterPolicy = new ReportHistoricalFilterPolicy();
   private readonly sourceRepository: Pick<IReportRepository, "loadSourceData">;
 
   public constructor(
@@ -45,8 +50,31 @@ export class ReportWorkloadReadService {
       }
       throw new Error("REPORT_DETAIL_SOURCE_UNAVAILABLE");
     }
+    const fromInclusive = Date.parse(request.query.dateRange.fromInclusive);
+    const toExclusive = Date.parse(request.query.dateRange.toExclusive);
+    const cutoffState = this.stateReconstructor.reconstructCutoffState({
+      tickets: source.tickets,
+      ticketSla: source.ticketSla,
+      statusActivities: source.statusActivities,
+      slaEvents: source.slaEvents,
+      cutoff: request.query.dateRange.toExclusive,
+      buildStartedAt,
+    });
+    const filteredSource = this.historicalFilterPolicy.apply(source, cutoffState, request.resolvedFilter);
+    const closedInPeriod = new Set(filteredSource.tickets
+      .filter((ticket) => ticket.closedAt && Date.parse(ticket.closedAt) >= fromInclusive && Date.parse(ticket.closedAt) < toExclusive)
+      .map((ticket) => ticket.id));
+    filteredSource.statusActivities.forEach((activity) => {
+      const occurredAt = Date.parse(activity.occurredAt);
+      if (activity.newStatus === "Closed" && occurredAt >= fromInclusive && occurredAt < toExclusive) closedInPeriod.add(activity.ticketId);
+    });
+    const relevantTickets = filteredSource.tickets.filter((ticket) => {
+      const status = cutoffState.ticketStatusByTicketId.get(ticket.id);
+      if (!status) throw new Error("REPORT_CUTOFF_STATE_MISSING");
+      return TERMINAL_STATUSES.indexOf(status) === -1 || closedInPeriod.has(ticket.id);
+    });
     const worklogResult = await this.dataRepository.loadWorklogs({
-      ticketIds: source.tickets.map((ticket) => ticket.id),
+      ticketIds: relevantTickets.map((ticket) => ticket.id),
       fromInclusiveUtc: request.query.dateRange.fromInclusive,
       toExclusiveUtc: request.query.dateRange.toExclusive,
       budget,
@@ -60,19 +88,9 @@ export class ReportWorkloadReadService {
     const evidence = quality.evidence();
     if (dataQuality.status === "partial") logReportSourceQuality(dataQuality, evidence, "partial");
     const excludedIds = new Set(evidence.ticketIds);
-    const tickets = source.tickets.filter((ticket) => !excludedIds.has(ticket.id));
-    const ticketSla = source.ticketSla.filter((row) => !excludedIds.has(row.ticketId));
-    const statusActivities = source.statusActivities.filter((row) => !excludedIds.has(row.ticketId));
-    const slaEvents = source.slaEvents.filter((row) => !excludedIds.has(row.ticketId));
+    const tickets = relevantTickets.filter((ticket) => !excludedIds.has(ticket.id));
+    const ticketSla = filteredSource.ticketSla.filter((row) => !excludedIds.has(row.ticketId));
     const worklogs = worklogResult.value.filter((row) => !excludedIds.has(row.ticketId));
-    const cutoffState = this.stateReconstructor.reconstructCutoffState({
-      tickets,
-      ticketSla,
-      statusActivities,
-      slaEvents,
-      cutoff: request.query.dateRange.toExclusive,
-      buildStartedAt,
-    });
 
     const groupOptions = request.groupOptions ?? { teams: [], assignees: [] };
     const teamLabelById = new Map(groupOptions.teams.map((team) => [team.id, team.label]));

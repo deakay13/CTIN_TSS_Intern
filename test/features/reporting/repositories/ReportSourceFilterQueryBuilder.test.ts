@@ -137,7 +137,7 @@ describe("ReportSourceFilterQueryBuilder", () => {
       cutoff,
     );
 
-    expect(clause).toContain("ActivityType eq 'Status'");
+    expect(clause).toContain("(ActivityType eq 'Status' or ActivityType eq 'Assign' or ActivityType eq 'Approval')");
     expect(clause).not.toContain("Communication");
     expect(clause).not.toContain("Worklog");
   });

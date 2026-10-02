@@ -22,7 +22,7 @@
 
 .metrics {
   display: grid;
-  grid-template-columns: repeat(5, minmax(0, 1fr));
+  grid-template-columns: repeat(7, minmax(0, 1fr));
   gap: 12px;
   margin-bottom: 4px;
 }
@@ -301,17 +301,17 @@
 }
 
 .countBadge {
-  background: #f1f5f9;
+  background: #dbe3ec;
   border-radius: 12px;
-  color: #475569;
+  color: #334155;
   font-size: 12px;
   font-weight: 700;
   padding: 2px 8px;
 }
 
 .queueActive .countBadge {
-  background: #eff6ff;
-  color: #1d4ed8;
+  background: #0078d4;
+  color: #ffffff;
 }
 
 .toolbar {

@@ -196,6 +196,7 @@ export interface ITicketWorkflowActionsProps {
   assetOptions?: readonly ITicketAssetOption[];
   capabilities?: Readonly<Record<string, boolean>>;
   isExecuting?: boolean;
+  initialAction?: TicketActionType;
   onTriage?(selection: ITicketTriageSelection): Promise<void> | void;
   onSubmitTriage?(values: ITriageFormValues, expectedVersion?: string): Promise<void> | void;
   onAssign?(assigneeEmail: string): Promise<void> | void;
@@ -205,7 +206,9 @@ export interface ITicketWorkflowActionsProps {
   onUpdateResolutionContent?(content: ITicketResolutionContent, expectedVersion?: string): Promise<void> | void;
   onClose?(closureNote: string, content: ITicketResolutionContent, expectedVersion?: string, formResponseId?: number): Promise<void> | void;
   onApprove?(note?: string, expectedVersion?: string, formResponseId?: number): Promise<void> | void;
+  onApproveWaiting?(note?: string, expectedVersion?: string): Promise<void> | void;
   onReject?(reason: string, expectedVersion?: string): Promise<void> | void;
+  onRejectWaiting?(reason: string, expectedVersion?: string): Promise<void> | void;
   onReopen?(reason: string, expectedVersion?: string): Promise<void> | void;
   onCancel?(reason: string, expectedVersion?: string): Promise<void> | void;
   onEscalate?(reason: string, expectedVersion?: string, formResponseId?: number): Promise<void> | void;
@@ -229,6 +232,7 @@ export const TicketWorkflowActions: React.FC<ITicketWorkflowActionsProps> = ({
   assetOptions = [],
   capabilities,
   isExecuting,
+  initialAction,
   onTriage,
   onSubmitTriage,
   onAssign,
@@ -238,7 +242,9 @@ export const TicketWorkflowActions: React.FC<ITicketWorkflowActionsProps> = ({
   onUpdateResolutionContent,
   onClose,
   onApprove,
+  onApproveWaiting,
   onReject,
+  onRejectWaiting,
   onReopen,
   onCancel,
   onEscalate,
@@ -251,7 +257,7 @@ export const TicketWorkflowActions: React.FC<ITicketWorkflowActionsProps> = ({
   extraActions,
 }) => {
   const isMobile = useIsMobile(768);
-  const [activeAction, setActiveAction] = React.useState<TicketActionType | undefined>();
+  const [activeAction, setActiveAction] = React.useState<TicketActionType | undefined>(initialAction);
   const [statusError, setStatusError] = React.useState<string | undefined>();
   const [isRunningStatus, setIsRunningStatus] = React.useState(false);
   const [selectedActionKeys, setSelectedActionKeys] = React.useState<string[]>(loadSelectedActionKeys);
@@ -263,6 +269,10 @@ export const TicketWorkflowActions: React.FC<ITicketWorkflowActionsProps> = ({
     hasAction: false,
     disabled: false,
   });
+
+  React.useEffect(() => {
+    if (initialAction) setActiveAction(initialAction);
+  }, [initialAction, ticket.id]);
 
   React.useEffect(() => {
     if (!extraActionsRef.current) return;
@@ -339,6 +349,17 @@ export const TicketWorkflowActions: React.FC<ITicketWorkflowActionsProps> = ({
         invoke: () => void runStatusAction(statusAction),
         disabled: Boolean(isExecuting || isRunningStatus),
         loading: isRunningStatus,
+      });
+    }
+
+    if (ticket.slaSnapshot?.pauseRequest?.status === "PendingApproval" &&
+      (onApproveWaiting || onRejectWaiting) && (can("canApprovePause") || can("canRejectPause"))) {
+      items.push({
+        key: "waitApproval",
+        label: "Duyệt chuyển sang chờ",
+        iconName: "Completed",
+        invoke: () => setActiveAction("waitApproval"),
+        disabled: Boolean(isExecuting),
       });
     }
 
@@ -450,7 +471,9 @@ export const TicketWorkflowActions: React.FC<ITicketWorkflowActionsProps> = ({
     onEscalate,
     onClose,
     onApprove,
+    onApproveWaiting,
     onReject,
+    onRejectWaiting,
     onReopen,
     onCancel,
     onResolve,
@@ -663,7 +686,9 @@ export const TicketWorkflowActions: React.FC<ITicketWorkflowActionsProps> = ({
         onClose={() => setActiveAction(undefined)}
         onCloseTicket={onClose ? (_: number | string, closureNote: string, content: ITicketResolutionContent, expectedVersion?: string, formResponseId?: number) => onClose(closureNote, content, expectedVersion, formResponseId) : undefined}
         onApprove={onApprove ? (_: number | string, note?: string, expectedVersion?: string, formResponseId?: number) => onApprove(note, expectedVersion, formResponseId) : undefined}
+        onApproveWaiting={onApproveWaiting ? (_: number | string, note?: string, expectedVersion?: string) => onApproveWaiting(note, expectedVersion) : undefined}
         onReject={onReject ? (_: number | string, reason: string, expectedVersion?: string) => onReject(reason, expectedVersion) : undefined}
+        onRejectWaiting={onRejectWaiting ? (_: number | string, reason: string, expectedVersion?: string) => onRejectWaiting(reason, expectedVersion) : undefined}
         onReopen={onReopen ? (_: number | string, reason: string, expectedVersion?: string) => onReopen(reason, expectedVersion) : undefined}
         onCancel={onCancel ? (_: number | string, reason: string, expectedVersion?: string) => onCancel(reason, expectedVersion) : undefined}
         onEscalate={onEscalate ? (_: number | string, reason: string, expectedVersion?: string, formResponseId?: number) => onEscalate(reason, expectedVersion, formResponseId) : undefined}

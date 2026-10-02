@@ -68,6 +68,8 @@ export interface IProjectListPage {
 }
 
 export interface ISupportCatalogManagement {
+  /** Refresh customer projections after an import or another external write. */
+  invalidateCategoryData?(): void;
   /** Refresh projections after a replacement written by an integrated workflow. */
   invalidateDeviceData?(projectId?: number): void;
   listProjects(): Promise<readonly ISupportProject[]>;

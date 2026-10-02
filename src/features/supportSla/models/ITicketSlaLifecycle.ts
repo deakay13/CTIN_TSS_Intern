@@ -86,6 +86,9 @@ export interface ITicketSlaSnapshot {
   severity: TicketSeverity;
   /** Current TSS_Tickets.Status hydrated by the runtime workspace. */
   ticketStatus?: string;
+  /** Current ticket participants hydrated for queue metrics and filtering. */
+  primaryAssigneeEmail?: string;
+  createdByEmail?: string;
   state: TicketSlaLifecycleState;
   projection?: ITicketSla;
   persistedDueAt?: Partial<Record<TicketSlaTarget, Date>>;

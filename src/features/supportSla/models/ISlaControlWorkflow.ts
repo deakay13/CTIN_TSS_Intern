@@ -15,6 +15,8 @@ export interface ISlaCommandActor {
 export const SLA_TICKET_WORKFLOW_STATUSES = [
   "InProgress",
   "WaitingCustomer",
+  "WaitingVendor",
+  "InternalBlocker",
   "ApprovedHold",
   "Resolved",
   "Closed",
@@ -33,7 +35,7 @@ export type SlaPauseRequestState = (typeof SLA_PAUSE_REQUEST_STATES)[number];
 export interface ISlaPauseRecord {
   requestKey: string;
   status: SlaPauseRequestState;
-  ticketStatus: Extract<SlaTicketWorkflowStatus, "WaitingCustomer" | "ApprovedHold">;
+  ticketStatus: Extract<SlaTicketWorkflowStatus, "WaitingCustomer" | "WaitingVendor" | "InternalBlocker" | "ApprovedHold">;
   reason: string;
   requestedBy: ISlaCommandActor;
   requestedAt: Date;

@@ -11,7 +11,9 @@ import type { TicketPermissionActionCode } from "../contracts/TicketAuthorizatio
 import { nextTicketVersion } from "./policies/TicketVersionPolicy";
 
 type SlaStep =
-  | { kind: "pause"; reason: string }
+  | { kind: "pause"; reason: string; note?: string }
+  | { kind: "approvePause"; note?: string }
+  | { kind: "rejectPause"; note: string }
   | { kind: "resume" }
   | { kind: "milestone"; milestone: string }
   | { kind: "startOutOfScope"; slaCode: string; occurredAt?: string }
@@ -447,7 +449,15 @@ export class TicketSlaTransitionCoordinator {
     // SLA starts only once a Severity exists (triage or OutOfScope). An
     // untriaged Ticket (e.g. cancelled while New) has no SLA to signal.
     if (!ticket.severityId) return Promise.resolve();
-    if (step.kind === "pause") return this.options.sla.pause(ticket.id, step.reason, command.occurredAt, key, command.correlationId);
+    if (step.kind === "pause") return this.options.sla.pause(ticket.id, step.reason, command.occurredAt, key, command.correlationId, step.note);
+    if (step.kind === "approvePause") {
+      if (!this.options.sla.approvePause) throw new Error("SLA pause approval gateway is not configured.");
+      return this.options.sla.approvePause(ticket.id, command.occurredAt, step.note).then(() => undefined);
+    }
+    if (step.kind === "rejectPause") {
+      if (!this.options.sla.rejectPause) throw new Error("SLA pause rejection gateway is not configured.");
+      return this.options.sla.rejectPause(ticket.id, command.occurredAt, step.note);
+    }
     if (step.kind === "resume") return this.options.sla.resume(ticket.id, command.occurredAt, key, command.correlationId);
     return this.options.sla.signalMilestone(ticket.id, step.milestone, command.occurredAt, key, command.correlationId);
   }

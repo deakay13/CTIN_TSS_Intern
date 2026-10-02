@@ -34,7 +34,7 @@ const toSharePointEventType = (type: TicketSlaEventType): "START" | "WARN" | "PA
   if (type === "SLA_BREACHED") return "BREACH";
   if (type === "SLA_MET") return "MET";
   if (type === "SLA_RESUMED") return "RESUME";
-  if (type === "SLA_PAUSE_REQUESTED") return "PAUSE";
+  if (type === "SLA_PAUSE_REQUESTED" || type === "SLA_PAUSED") return "PAUSE";
   if (type === "FIRST_RESPONSE_RECORDED" || type === "SLA_PAUSE_APPROVED" || type === "SLA_PAUSE_REJECTED") return type === "SLA_PAUSE_APPROVED" ? "PAUSE" : type === "SLA_PAUSE_REJECTED" ? "START" : "MET";
   // The live EventType choice predates milestone events. Keep the durable
   // choice valid and retain the exact milestone in NewValueJson/auditJson.

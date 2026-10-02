@@ -17,8 +17,8 @@ describe("ReportSavedView contracts", () => {
   };
 
   it("defines only BA report types and synchronous formats", () => {
-    expect(REPORT_TYPES).toEqual(["Dashboard", "Workload", "Customer", "SLA"]);
-    expect(REPORT_EXPORT_FORMATS).toEqual(["csv", "xlsx", "print"]);
+    expect(REPORT_TYPES).toEqual(["Dashboard", "Workload", "Customer", "SLA", "SlaRisk"]);
+    expect(REPORT_EXPORT_FORMATS).toEqual(["xlsx", "print"]);
   });
 
   it("provides deterministic saved-view and export fixtures", async () => {
@@ -30,8 +30,8 @@ describe("ReportSavedView contracts", () => {
       ownerEmail: "owner@ctin.vn",
       reportType: "Dashboard",
     });
-    expect(request).toMatchObject({ reportType: "Dashboard", format: "csv" });
-    expect(dataset).toEqual({
+    expect(request).toMatchObject({ reportType: "Dashboard", format: "xlsx" });
+    expect(dataset).toMatchObject({
       columns: [
         { key: "metric", label: "Chỉ số" },
         { key: "value", label: "Giá trị" },

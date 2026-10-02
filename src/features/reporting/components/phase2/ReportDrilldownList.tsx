@@ -119,13 +119,36 @@ export const ReportDrilldownList: React.FC<IReportDrilldownListProps> = ({
   onPrevious,
   onRetry,
 }) => {
+  const focusTargetRef = React.useRef<HTMLElement | null>(null);
+  const focusIntentRef = React.useRef(false);
+  const previousStateKindRef = React.useRef(state.kind);
+  const setFocusTarget = (element: HTMLElement | null): void => {
+    focusTargetRef.current = element;
+  };
+
+  React.useLayoutEffect(() => {
+    if (previousStateKindRef.current === "closed" && state.kind === "loading") {
+      focusIntentRef.current = true;
+    }
+    if (focusIntentRef.current && (state.kind === "ready" || state.kind === "empty" || state.kind === "error")) {
+      focusTargetRef.current?.focus();
+      focusIntentRef.current = false;
+    }
+    previousStateKindRef.current = state.kind;
+  }, [state.kind]);
+
+  const markTransition = (callback: () => void): void => {
+    focusIntentRef.current = true;
+    callback();
+  };
+
   if (state.kind !== "ready") {
     if (state.kind === "closed") {
       return null;
     }
     if (state.kind === "loading") return <ProgressIndicator aria-label="Đang tải danh sách phiếu" label="Đang tải danh sách phiếu" />;
     if (state.kind === "empty") return (
-      <div>
+      <div data-focus-target="drilldown-empty" ref={setFocusTarget} tabIndex={-1}>
         <EmptyState
           description="Không tìm thấy dữ liệu phiếu nào thỏa mãn chỉ số hoặc bộ lọc hiện tại."
           iconName="Table"
@@ -140,7 +163,7 @@ export const ReportDrilldownList: React.FC<IReportDrilldownListProps> = ({
             <DefaultButton
               className={styles.retryButton}
               iconProps={{ iconName: "Refresh" }}
-              onClick={onRetry}
+              onClick={() => markTransition(onRetry)}
               text="Thử lại danh sách"
             />
           }
@@ -187,7 +210,7 @@ export const ReportDrilldownList: React.FC<IReportDrilldownListProps> = ({
     <div data-layout={layoutMode === "mobile" ? "phase2-mobile" : "phase2-desktop"}>
       <ReportDataQualityNotice compact dataQuality={state.page.dataQuality} />
       {layoutMode === "mobile" ? (
-        <ul aria-label="Danh sách phiếu" className={styles.cardList}>{state.page.rows.map((row: IReportDrilldownRow) => (
+        <ul aria-label="Danh sách phiếu" className={styles.cardList} data-focus-target="drilldown-mobile" ref={setFocusTarget} tabIndex={-1}>{state.page.rows.map((row: IReportDrilldownRow) => (
           <DrilldownCard key={row.ticketId} onOpenTicket={onOpenTicket} row={row} />
         ))}</ul>
       ) : (
@@ -195,7 +218,9 @@ export const ReportDrilldownList: React.FC<IReportDrilldownListProps> = ({
           aria-label="Danh sách phiếu, có thể cuộn ngang"
           className={styles.tableRegion}
           data-report-region="drilldown-table"
+          ref={setFocusTarget}
           role="region"
+          tabIndex={0}
         >
           <DataTable columns={columns} items={[...state.page.rows]} scrollMode="page" />
         </div>
@@ -205,8 +230,8 @@ export const ReportDrilldownList: React.FC<IReportDrilldownListProps> = ({
         canPrevious={canPrevious}
         currentPage={currentPage}
         mode="cursor"
-        onNext={onNext}
-        onPrevious={onPrevious}
+        onNext={() => { if (state.page.nextLink) markTransition(onNext); }}
+        onPrevious={() => { if (canPrevious) markTransition(onPrevious); }}
         pageItemCount={state.page.rows.length}
         pageSize={pageSize}
         totalItems={totalItems ?? state.page.totalItems ?? ((currentPage - 1) * pageSize + state.page.rows.length)}

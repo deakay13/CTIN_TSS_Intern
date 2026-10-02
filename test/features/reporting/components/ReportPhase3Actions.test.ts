@@ -109,7 +109,7 @@ const renderActions = (
 
 const openExportPanel = async (renderer: ReactTestRenderer): Promise<void> => {
   const exportBtn = renderer.root.findAllByType(PrimaryButton)
-    .find((b) => b.props.text === "Xuất báo cáo");
+    .find((b) => b.props.text === "Xuất");
   if (exportBtn) {
     await act(async () => {
       exportBtn.props.onClick();

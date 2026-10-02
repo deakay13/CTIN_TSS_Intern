@@ -31,6 +31,8 @@ import { ENV_TSS_TARGET_SITE_URL } from "@config/EnvConfig";
 
 
 export default class SharePointSupportCatalogManagement implements ISupportCatalogManagement {
+  private static readonly READ_CACHE_TTL_MS = 5 * 60_000;
+  private static readonly READ_CACHE_MAX_ENTRIES = 100;
   private readonly categoryRepo: SupportCategoryRepository;
   private readonly projectRepo: SupportProjectRepository;
   private readonly assetRepo: AssetRepository;
@@ -38,6 +40,8 @@ export default class SharePointSupportCatalogManagement implements ISupportCatal
   private readonly ticketUsageRepo: SupportCatalogTicketUsageRepository;
   private readonly projectPoService: ProjectPoService;
   private readonly deviceSupportRepo: DeviceSupportPeriodRepository;
+  private readonly readCache = new Map<string, { expiresAt: number; value: unknown }>();
+  private readonly inFlightReads = new Map<string, Promise<unknown>>();
 
 
   public constructor(context: WebPartContext) {
@@ -53,21 +57,27 @@ export default class SharePointSupportCatalogManagement implements ISupportCatal
   }
 
   public async listCategories(): Promise<readonly ISupportCategory[]> {
-    return this.categoryRepo.getAll();
+    return this.readCached("category:all", () => this.categoryRepo.getAll());
+  }
+
+  public invalidateCategoryData(): void {
+    this.categoryRepo.clearCache();
+    this.invalidateReadCache("category:");
   }
 
   public invalidateDeviceData(_projectId?: number): void {
     this.assetRepo.clearCache();
     this.lookupRepo.invalidateDeviceData();
     this.projectRepo.clearCache();
+    this.invalidateReadCache("asset:", "project:");
   }
 
   public async listCategoriesPage(request: ICategoryListPageRequest): Promise<ICategoryListPage> {
-    return this.categoryRepo.getPage(request);
+    return this.readCached(`category:page:${JSON.stringify(request)}`, () => this.categoryRepo.getPage(request));
   }
 
   public async getCategoryTotalCount(): Promise<number> {
-    return this.categoryRepo.getTotalCount();
+    return this.readCached("category:total", () => this.categoryRepo.getTotalCount());
   }
 
   public async findCategoryByCode(code: string): Promise<ISupportCategory | undefined> {
@@ -75,10 +85,11 @@ export default class SharePointSupportCatalogManagement implements ISupportCatal
   }
 
   public async saveCategory(draft: ISupportCategoryDraft, id?: number): Promise<ISupportCategory> {
-    if (id !== undefined && id > 0) {
-      return this.categoryRepo.update(id, draft);
-    }
-    return this.categoryRepo.create(draft);
+    const saved = id !== undefined && id > 0
+      ? await this.categoryRepo.update(id, draft)
+      : await this.categoryRepo.create(draft);
+    this.invalidateCategoryData();
+    return saved;
   }
 
   public async getCategoryServiceGroupChoices(): Promise<string[]> {
@@ -90,15 +101,15 @@ export default class SharePointSupportCatalogManagement implements ISupportCatal
   }
 
   public async listProjects(): Promise<readonly ISupportProject[]> {
-    return this.projectRepo.getAll();
+    return this.readCached("project:all", () => this.projectRepo.getAll());
   }
 
   public async listProjectsPage(request: IProjectListPageRequest): Promise<IProjectListPage> {
-    return this.projectRepo.getPage(request);
+    return this.readCached(`project:page:${JSON.stringify(request)}`, () => this.projectRepo.getPage(request));
   }
 
   public async getProjectTotalCount(): Promise<number> {
-    return this.projectRepo.getTotalCount();
+    return this.readCached("project:total", () => this.projectRepo.getTotalCount());
   }
 
   public async findProjectByCode(code: string): Promise<ISupportProject | undefined> {
@@ -161,6 +172,7 @@ export default class SharePointSupportCatalogManagement implements ISupportCatal
           deviceIds: mergedDeviceIds,
         });
         this.lookupRepo.invalidateProjectDeviceContext(projectId);
+        this.invalidateReadCache("project:", "asset:");
         return saved;
       } catch (error) {
         if (!(error instanceof SupportProjectConcurrencyError) || attempt === 1) throw error;
@@ -177,6 +189,7 @@ export default class SharePointSupportCatalogManagement implements ISupportCatal
       saved = await this.projectRepo.create(draft);
     }
     this.lookupRepo.invalidateProjectDeviceContext(saved.id);
+    this.invalidateReadCache("project:", "asset:");
     return saved;
   }
 
@@ -215,7 +228,7 @@ export default class SharePointSupportCatalogManagement implements ISupportCatal
   }
 
   public async listAssets(): Promise<readonly IAsset[]> {
-    return this.assetRepo.getAll();
+    return this.readCached("asset:all", () => this.assetRepo.getAll());
   }
 
   public async listAssetsByProject(projectId: number): Promise<readonly IAsset[]> {
@@ -223,11 +236,11 @@ export default class SharePointSupportCatalogManagement implements ISupportCatal
   }
 
   public async listAssetsPage(request: IAssetListPageRequest): Promise<IAssetListPage> {
-    return this.assetRepo.getPage(request);
+    return this.readCached(`asset:page:${JSON.stringify(request)}`, () => this.assetRepo.getPage(request));
   }
 
   public async getAssetTotalCount(): Promise<number> {
-    return this.assetRepo.getTotalCount();
+    return this.readCached("asset:total", () => this.assetRepo.getTotalCount());
   }
 
   public async checkAssetCodeExists(assetCode: string, excludeId?: number): Promise<boolean> {
@@ -248,8 +261,15 @@ export default class SharePointSupportCatalogManagement implements ISupportCatal
     this.invalidateDeviceData(draft.projectId);
     return saved;
   }
-  public saveProjectPo(projectId: number, draft: IProjectPoDraft, id?: number) { return this.projectPoService.save(projectId, draft, id); }
-  public assignProjectPoDevices(projectId: number, projectPoId: number, deviceIds: readonly number[]) { return this.projectPoService.assignDevices(projectId, projectPoId, deviceIds); }
+  public async saveProjectPo(projectId: number, draft: IProjectPoDraft, id?: number) {
+    const saved = await this.projectPoService.save(projectId, draft, id);
+    this.invalidateDeviceData(projectId);
+    return saved;
+  }
+  public async assignProjectPoDevices(projectId: number, projectPoId: number, deviceIds: readonly number[]) {
+    await this.projectPoService.assignDevices(projectId, projectPoId, deviceIds);
+    this.invalidateDeviceData(projectId);
+  }
 
   public async findAssetById(id: number): Promise<IAsset | undefined> {
     return this.assetRepo.getById(id);
@@ -260,10 +280,11 @@ export default class SharePointSupportCatalogManagement implements ISupportCatal
   }
 
   public async saveAsset(draft: IAssetDraft, id?: number): Promise<IAsset> {
-    if (id !== undefined && id > 0) {
-      return this.assetRepo.update(id, draft);
-    }
-    return this.assetRepo.create(draft);
+    const saved = id !== undefined && id > 0
+      ? await this.assetRepo.update(id, draft)
+      : await this.assetRepo.create(draft);
+    this.invalidateDeviceData();
+    return saved;
   }
 
   public async getDeviceTypeChoices(): Promise<string[]> {
@@ -288,15 +309,55 @@ export default class SharePointSupportCatalogManagement implements ISupportCatal
   }
 
   public async getProjectMetrics() {
-    return this.projectRepo.getProjectMetrics();
+    return this.readCached("project:metrics", () => this.projectRepo.getProjectMetrics());
   }
 
   public async getAssetMetrics() {
-    return this.assetRepo.getAssetMetrics();
+    return this.readCached("asset:metrics", () => this.assetRepo.getAssetMetrics());
   }
 
   public async getCategoryMetrics() {
-    return this.categoryRepo.getCategoryMetrics();
+    return this.readCached("category:metrics", () => this.categoryRepo.getCategoryMetrics());
+  }
+
+  private readCached<T>(key: string, load: () => Promise<T>): Promise<T> {
+    const cached = this.readCache.get(key);
+    if (cached && cached.expiresAt > Date.now()) return Promise.resolve(cached.value as T);
+
+    const pending = this.inFlightReads.get(key) as Promise<T> | undefined;
+    if (pending) return pending;
+
+    const request = load();
+    this.inFlightReads.set(key, request);
+    request.then(
+      (value) => {
+        if (this.inFlightReads.get(key) !== request) return;
+        this.inFlightReads.delete(key);
+        const now = Date.now();
+        this.readCache.forEach((entry, cachedKey) => {
+          if (entry.expiresAt <= now) this.readCache.delete(cachedKey);
+        });
+        if (this.readCache.size >= SharePointSupportCatalogManagement.READ_CACHE_MAX_ENTRIES) {
+          const oldestKey = this.readCache.keys().next().value as string | undefined;
+          if (oldestKey) this.readCache.delete(oldestKey);
+        }
+        this.readCache.set(key, {
+          expiresAt: now + SharePointSupportCatalogManagement.READ_CACHE_TTL_MS,
+          value,
+        });
+      },
+      () => { if (this.inFlightReads.get(key) === request) this.inFlightReads.delete(key); },
+    );
+    return request;
+  }
+
+  private invalidateReadCache(...prefixes: string[]): void {
+    Array.from(this.readCache.keys()).forEach((key) => {
+      if (prefixes.some((prefix) => key.startsWith(prefix))) this.readCache.delete(key);
+    });
+    Array.from(this.inFlightReads.keys()).forEach((key) => {
+      if (prefixes.some((prefix) => key.startsWith(prefix))) this.inFlightReads.delete(key);
+    });
   }
 }
 

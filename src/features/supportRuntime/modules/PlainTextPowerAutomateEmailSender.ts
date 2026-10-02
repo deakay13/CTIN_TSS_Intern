@@ -1,7 +1,7 @@
 import type { IEmailNotificationPayload } from "@core/services";
 import type { IHighlightedEmailNotificationPayload } from "@features/supportCore/email/standardEmailModel";
 import { ENV_TEAMS_APP_ID_TSS, ENV_WEBPART_ID } from "@config/EnvConfig";
-import { generateDeepLinkWithParams } from "@core/helper/teamsDeepLinkHelper";
+import { generateDeepLinkWithParams, generateTicketActionDeepLink } from "@core/helper/teamsDeepLinkHelper";
 import {
   isStandardEmailHtml,
   renderStandardEmailHtml,
@@ -59,16 +59,24 @@ export class PlainTextPowerAutomateEmailSender implements IEmailSender {
         contentText: payload.emailContent,
         contentHighlight: payload.contentHighlight,
         cta: this.options.includePortalCta === false ? undefined : {
-          label: payload.ticketId ? "Xem chi tiết phiếu" : "Mở cổng hỗ trợ TSS",
+          label: payload.portalAction === "waitApproval" ? "Mở yêu cầu phê duyệt" : payload.ticketId ? "Xem chi tiết phiếu" : "Mở cổng hỗ trợ TSS",
           url: payload.ticketId
-            ? generateDeepLinkWithParams(
+            ? payload.portalAction === "waitApproval"
+              ? generateTicketActionDeepLink(
+                ENV_WEBPART_ID,
+                ENV_TEAMS_APP_ID_TSS,
+                payload.ticketId,
+                "waitApproval",
+                "Phê duyệt chuyển Ticket sang chờ",
+              )
+              : generateDeepLinkWithParams(
               ENV_WEBPART_ID,
               "ticketDetail",
               ENV_TEAMS_APP_ID_TSS,
               payload.ticketId,
               undefined,
               "Xem chi tiết phiếu",
-            )
+              )
             : generateDeepLinkWithParams(
               ENV_WEBPART_ID,
               "tickets",

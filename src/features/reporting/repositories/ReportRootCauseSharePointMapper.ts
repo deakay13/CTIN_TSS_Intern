@@ -3,11 +3,15 @@ import {
   REPORT_ROOT_CAUSE_FIELDS,
 } from "../config/reportRootCauseSharePointSchema";
 import type { IReportRootCauseResponse } from "../domain/models/ReportRootCause";
+import { unwrapSharePointRichText } from "../../dynamicForms/repositories/mappers/sharePointRichText";
+
+const REPORT_ROOT_CAUSE_ANSWER_FIELD_CODE = "RootCause";
 
 export class ReportRootCauseSharePointMapper {
   public map(row: Record<string, unknown>): IReportRootCauseResponse | undefined {
     const answers = this.answers(row[REPORT_ROOT_CAUSE_FIELDS.responseJson]);
-    const category = answers[REPORT_ROOT_CAUSE_CATEGORY_FIELD_CODE];
+    const category = answers[REPORT_ROOT_CAUSE_CATEGORY_FIELD_CODE] ??
+      answers[REPORT_ROOT_CAUSE_ANSWER_FIELD_CODE];
     if (category === undefined || category === null) {
       return undefined;
     }
@@ -31,7 +35,13 @@ export class ReportRootCauseSharePointMapper {
       this.fail();
     }
     try {
-      return this.record(JSON.parse(value));
+      const parsed = this.record(JSON.parse(unwrapSharePointRichText(value)));
+      if (Object.prototype.hasOwnProperty.call(parsed, "answers")) {
+        return this.record(parsed.answers);
+      }
+      return {
+        [REPORT_ROOT_CAUSE_CATEGORY_FIELD_CODE]: parsed[REPORT_ROOT_CAUSE_CATEGORY_FIELD_CODE],
+      };
     } catch {
       return this.fail();
     }

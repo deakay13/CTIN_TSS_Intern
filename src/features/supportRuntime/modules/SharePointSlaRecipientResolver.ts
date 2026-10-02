@@ -54,7 +54,7 @@ export default class SharePointSlaRecipientResolver {
       result.TicketCreator!.push(this.normalizeEmail(ticket.createdByEmail));
     }
     if (requestedTargets.has("TeamLead") && ticket.assignedTeamId) {
-      result.TeamLead!.push(...await this.resolveTeamLead(String(ticket.assignedTeamId), activeEmployees));
+      result.TeamLead!.push(...(await this.resolvePrimaryTeamLead(String(ticket.assignedTeamId))).map((item) => item.email));
     }
     if (requestedTargets.has("Leadership")) {
       for (const assignment of assignments) {
@@ -104,20 +104,15 @@ export default class SharePointSlaRecipientResolver {
     });
   }
 
-  private async resolveTeamLead(
-    teamId: string,
-    employees: readonly ITssEmployee[],
-  ): Promise<string[]> {
+  public async resolvePrimaryTeamLead(teamId: string): Promise<readonly ISlaRecipientIdentity[]> {
+    const employees = (await this.getEmployees()).filter((employee) => employee.status === "Active");
     const members = (await this.getTeamMembers(teamId)).filter((member) => member.status === "Active");
     const primaryLeaders = members.filter((member) => member.roleInTeam === TEAM_MEMBER_ROLES.PRIMARY_LEADER);
-    const selected = primaryLeaders.length
-      ? primaryLeaders
-      : members.filter((member) => member.roleInTeam === TEAM_MEMBER_ROLES.BACKUP);
-    const identities = new Set(selected.map((member) => member.employeeId.trim().toLowerCase()));
-    return employees
+    const identities = new Set(primaryLeaders.map((member) => member.employeeId.trim().toLowerCase()));
+    return this.toIdentities(employees
       .filter((employee) => [employee.id, employee.employeeId, employee.upn, employee.email]
         .some((identity) => identities.has(identity.trim().toLowerCase())))
-      .map((employee) => employee.email);
+      .map((employee) => employee.email), employees);
   }
 
   private async resolveAssignment(

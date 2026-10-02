@@ -49,8 +49,9 @@ export class ReportDetailRequestPolicy {
       case "CustomerProject": {
         const customerCode = this.trimOptional(value.customerCode);
         const projectCode = this.trimOptional(value.projectCode);
-        if (!customerCode && !projectCode) this.throwInvalid();
-        return { kind: "CustomerProject", customerCode, projectCode };
+        if (value.isOutOfScope !== undefined && typeof value.isOutOfScope !== "boolean") this.throwInvalid();
+        if (!customerCode && !projectCode && value.isOutOfScope !== true) this.throwInvalid();
+        return { kind: "CustomerProject", customerCode, projectCode, ...(value.isOutOfScope === true ? { isOutOfScope: true } : {}) };
       }
       default:
         this.throwInvalid();

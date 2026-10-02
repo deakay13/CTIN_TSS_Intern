@@ -81,6 +81,9 @@ export const REPORT_ACTIVITY_FIELDS = {
   newValueJson: "NewValueJson",
 } as const;
 
+// These activity kinds can persist a Ticket status transition.
+export const REPORT_STATUS_ACTIVITY_TYPES = ["Status", "Assign", "Approval"] as const;
+
 export const REPORT_ACTIVITY_PERSISTENCE_STATES = {
   completed: "Completed",
 } as const;

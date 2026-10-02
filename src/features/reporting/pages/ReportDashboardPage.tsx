@@ -3,6 +3,8 @@ import {
   Icon,
   MessageBar,
   MessageBarType,
+  PrimaryButton,
+  ProgressIndicator,
 } from "@fluentui/react";
 import { saveAs } from "file-saver";
 import * as React from "react";
@@ -59,9 +61,7 @@ export interface IReportDashboardViewProps {
   readonly phase2?: React.ReactNode;
   readonly phase3?: React.ReactNode;
   readonly canViewKpi?: boolean;
-  readonly canOpenSavedViews?: boolean;
   readonly canExport?: boolean;
-  onOpenSavedViews?(): void;
   onOpenExport?(): void;
   onMetricSelect?(metric: ReportMetricKey): void;
 }
@@ -84,12 +84,8 @@ const formatAppliedPeriod = (dateRange: IReportDateRange): string => {
   const localTo = new Date(toInstant + UTC_PLUS_SEVEN_MS);
   const isExactLocalMidnight = localTo.getUTCHours() === 0 &&
     localTo.getUTCMinutes() === 0 && localTo.getUTCSeconds() === 0;
-  const currentLocal = new Date(Date.now() + UTC_PLUS_SEVEN_MS);
-  const isCurrentLocalDay = localTo.getUTCFullYear() === currentLocal.getUTCFullYear() &&
-    localTo.getUTCMonth() === currentLocal.getUTCMonth() &&
-    localTo.getUTCDate() === currentLocal.getUTCDate();
   const displayedTo = formatReportDate(new Date(
-    isExactLocalMidnight && !isCurrentLocalDay ? toInstant - 1 : toInstant,
+    isExactLocalMidnight ? toInstant - 1 : toInstant,
   ).toISOString());
 
   return displayedTo ? `Từ ${from} đến ${displayedTo}` : "Kỳ báo cáo đã áp dụng";
@@ -150,18 +146,23 @@ const errorMessage = (error: string | undefined): string => {
   return "Không thể cập nhật báo cáo. Vui lòng thử lại.";
 };
 
+import {
+  getQuickDatePresets,
+  detectActivePreset,
+  getCustomPeriodLabel,
+  type IReportDatePresetOption,
+} from "../helpers/reportDatePresets";
+
 export const ReportDashboardView: React.FC<IReportDashboardViewProps> = ({
   vm,
   phase2,
   phase3,
   canViewKpi = true,
-  canOpenSavedViews = false,
   canExport = false,
-  onOpenSavedViews,
   onOpenExport,
   onMetricSelect,
 }) => {
-  const isBuilding = vm.state === "calculating";
+  const isBuilding = vm.isApplying || vm.state === "loading" || vm.state === "calculating";
   const isMobile = useIsMobile(768);
   const [isFilterPanelOpen, setIsFilterPanelOpen] = React.useState(false);
 
@@ -176,6 +177,32 @@ export const ReportDashboardView: React.FC<IReportDashboardViewProps> = ({
     filter.severityKeys.length +
     filter.statusKeys.length +
     filter.slaStatusKeys.length;
+
+  const quickPresets = React.useMemo(() => getQuickDatePresets(), []);
+  const [selectedPreset, setSelectedPreset] = React.useState<{
+    readonly key: IReportDatePresetOption["key"];
+    readonly range: IReportDateRange;
+  }>();
+  const activePresetKey = React.useMemo(() => {
+    if (selectedPreset &&
+      selectedPreset.range.fromInclusive === vm.displayedQuery.dateRange.fromInclusive &&
+      selectedPreset.range.toExclusive === vm.displayedQuery.dateRange.toExclusive) {
+      return selectedPreset.key;
+    }
+    return detectActivePreset(vm.displayedQuery.dateRange);
+  }, [vm.displayedQuery.dateRange, selectedPreset]);
+
+  const handleSelectPreset = React.useCallback((preset: IReportDatePresetOption) => {
+    if (!preset.getRange) {
+      setIsFilterPanelOpen(true);
+      return;
+    }
+    const range = preset.getRange();
+    setSelectedPreset({ key: preset.key, range });
+    vm.updateDraftFilter(vm.appliedQuery.filter);
+    vm.updateDraftDateRange(range);
+    void vm.apply();
+  }, [vm]);
 
   const mobileActions = React.useMemo<readonly IMobileActionItem[]>(() => [
     {
@@ -197,14 +224,6 @@ export const ReportDashboardView: React.FC<IReportDashboardViewProps> = ({
       badgeText: activeFilterCount > 0 ? activeFilterCount : undefined,
     },
     {
-      id: "dashboard:saved-views",
-      label: "Bộ lọc đã lưu",
-      iconName: "FavoriteStar",
-      visible: canOpenSavedViews,
-      onInvoke: () => onOpenSavedViews?.(),
-      ariaLabel: "Mở bộ lọc đã lưu",
-    },
-    {
       id: "dashboard:export",
       label: "Xuất báo cáo",
       iconName: "Download",
@@ -212,7 +231,7 @@ export const ReportDashboardView: React.FC<IReportDashboardViewProps> = ({
       onInvoke: () => onOpenExport?.(),
       ariaLabel: "Mở chức năng xuất báo cáo",
     },
-  ], [activeFilterCount, canExport, canOpenSavedViews, isBuilding, onOpenExport, onOpenSavedViews, vm.canRebuild, vm.rebuild]);
+  ], [activeFilterCount, canExport, isBuilding, onOpenExport, vm.canRebuild, vm.rebuild]);
   useRegisterMobileActions("dashboard", mobileActions);
 
   return (
@@ -226,7 +245,27 @@ export const ReportDashboardView: React.FC<IReportDashboardViewProps> = ({
               Tổng hợp và phân tích toàn bộ số liệu thống kê chi tiết theo kỳ báo cáo và các điều kiện bộ lọc đã áp dụng.
             </p>
           </div>
-          {!isMobile && <div className={styles.headerActions}>
+          <div className={styles.headerActions}>
+            <div className={styles.headerPresetsBar} role="group" aria-label="Chọn kỳ báo cáo nhanh">
+              {quickPresets.map((preset) => {
+                const isSelected = (isBuilding && selectedPreset
+                  ? selectedPreset.key
+                  : activePresetKey) === preset.key;
+                return (
+                  <button
+                    aria-pressed={isSelected}
+                    className={`${styles.presetChip} ${isSelected ? styles.activePreset : ""}`}
+                    disabled={isBuilding}
+                    key={preset.key}
+                    onClick={() => handleSelectPreset(preset)}
+                    type="button"
+                  >
+                    {preset.label}
+                  </button>
+                );
+              })}
+            </div>
+
             <DefaultButton
               aria-controls="report-filter-panel"
               aria-expanded={isFilterPanelOpen}
@@ -245,10 +284,13 @@ export const ReportDashboardView: React.FC<IReportDashboardViewProps> = ({
             />
             {phase3 && (
               <section
-                aria-label="Thao tác bộ lọc và xuất báo cáo"
+                aria-labelledby="report-phase3-title"
                 className={styles.phase3ActionShell}
                 data-report-shell-region="phase3"
               >
+                <h2 id="report-phase3-title" className={styles.visuallyHidden}>
+                  Thao tác bộ lọc và xuất báo cáo
+                </h2>
                 {phase3}
               </section>
             )}
@@ -258,29 +300,45 @@ export const ReportDashboardView: React.FC<IReportDashboardViewProps> = ({
               onRebuild={() => { void vm.rebuild(); }}
               onCancel={vm.cancel}
             />
-          </div>}
+          </div>
         </div>
 
         <div className={styles.toolbarRow} data-layout="responsive-toolbar">
           <div className={styles.period}>
-            <span>Kỳ báo cáo</span>
+            <span>Kỳ báo cáo · {activePresetKey === "custom"
+              ? getCustomPeriodLabel(vm.displayedQuery.dateRange)
+              : quickPresets.find((preset) => preset.key === activePresetKey)?.label}</span>
             <strong>{formatAppliedPeriod(vm.displayedQuery.dateRange)}</strong>
+            <span>Mốc chốt (không bao gồm): {formatGeneratedAt(vm.displayedQuery.dateRange.toExclusive)}</span>
             {vm.generatedAt && (
               <span className={styles.timestampBadge} data-report-timestamp="true">
                 <Icon iconName="Clock" className={styles.timestampIcon} aria-hidden="true" />
-                Số liệu chốt lúc: {formatGeneratedAt(vm.generatedAt)}
+                Tính kết quả lúc: {formatGeneratedAt(vm.generatedAt)}
               </span>
             )}
           </div>
+
           <ReportBuildStatus state={vm.state} />
         </div>
       </header>
 
-      {isMobile && phase3 && (
-        <div aria-hidden="true" className={styles.mobilePhase3Host}>
-          {phase3}
-        </div>
+      {isBuilding && (
+        <ProgressIndicator
+          label={vm.progressLabel || "Đang tính báo cáo..."}
+          description={vm.canCancel
+            ? "Bạn có thể hủy nếu không muốn tiếp tục chờ."
+            : "Vui lòng chờ lượt tính hiện tại hoàn tất."}
+        />
       )}
+
+      <div data-layout="report-filter-panel">
+        <ReportFilterPanel
+          appliedPresetKey={activePresetKey}
+          vm={vm}
+          isOpen={isFilterPanelOpen}
+          onDismiss={() => setIsFilterPanelOpen(false)}
+        />
+      </div>
 
       {isBuilding && !vm.metrics && canViewKpi && (
         <ReportKpiGridSkeleton />
@@ -313,7 +371,7 @@ export const ReportDashboardView: React.FC<IReportDashboardViewProps> = ({
       )}
 
       {vm.state === "empty" && (
-        <ReportEmptyState />
+        <ReportEmptyState onRetry={() => { void vm.reload(); }} />
       )}
 
       {vm.state === "loading" && !vm.metrics && canViewKpi && (
@@ -322,15 +380,18 @@ export const ReportDashboardView: React.FC<IReportDashboardViewProps> = ({
 
       {vm.metrics && <ReportDataQualityNotice dataQuality={vm.dataQuality} />}
 
-      {vm.metrics && canViewKpi && <ReportKpiGrid metrics={vm.metrics} onMetricSelect={onMetricSelect} />}
+      {vm.metrics && canViewKpi && <ReportKpiGrid metrics={vm.metrics} onMetricSelect={onMetricSelect} slaAssessmentAvailable={vm.state === "ready" && vm.dataQuality?.status === "complete"} />}
 
       {phase2 !== undefined && vm.state !== "empty" && (
         <div className={styles.reportRegions}>
           <section
-            aria-label="Khu vực báo cáo chi tiết"
+            aria-labelledby="report-phase2-title"
             className={styles.reportRegion}
             data-report-shell-region="phase2"
           >
+            <h2 id="report-phase2-title" className={styles.visuallyHidden}>
+              Khu vực báo cáo chi tiết
+            </h2>
             {phase2}
           </section>
         </div>
@@ -338,12 +399,6 @@ export const ReportDashboardView: React.FC<IReportDashboardViewProps> = ({
 
       <ReportBackToTopButton />
       </section>
-
-      <ReportFilterPanel
-        vm={vm}
-        isOpen={isFilterPanelOpen}
-        onDismiss={() => setIsFilterPanelOpen(false)}
-      />
     </>
   );
 };
@@ -425,7 +480,14 @@ export const ReportDashboardPage: React.FC<IReportDashboardPageProps> = (props) 
       <ReportDashboardView
         vm={vm}
         canViewKpi={canViewKpi}
-        phase2={<ReportPhase2Skeleton />}
+        phase2={(
+          <div className={styles.phasePlaceholder} role="status">
+            <span className={styles.visuallyHidden}>
+              Đang chuẩn bị dữ liệu chi tiết và thao tác báo cáo...
+            </span>
+            <ReportPhase2Skeleton />
+          </div>
+        )}
       />
     );
   }
@@ -463,6 +525,7 @@ export const ReportDashboardPage: React.FC<IReportDashboardPageProps> = (props) 
         savedViewsQuery={vm.appliedQuery}
         services={props.services.phase3}
         showTriggerButtons={!isMobile}
+        showSavedViewsButton={false}
         ref={phase3ActionsRef}
       />
     </div>
@@ -470,11 +533,9 @@ export const ReportDashboardPage: React.FC<IReportDashboardPageProps> = (props) 
   return <ReportDashboardView
     vm={vm}
     canViewKpi={canViewKpi}
-    canOpenSavedViews={true}
     canExport={capabilities.can("report.export") && canViewKpi}
     phase2={phase2}
     phase3={phase3}
-    onOpenSavedViews={() => phase3ActionsRef.current?.openSavedViews()}
     onOpenExport={() => phase3ActionsRef.current?.openExport()}
     onMetricSelect={canViewKpi && capabilities.can("report.drill_down")
       ? openMetric

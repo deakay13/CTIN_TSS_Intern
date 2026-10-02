@@ -2,6 +2,7 @@ import { DefaultButton, Icon, MessageBar, MessageBarType, ProgressIndicator } fr
 import * as React from "react";
 import type { IReportSlaTimelineEventMetric, IReportSlaTimelineMetrics } from "../../domain/models/ReportDetailModels";
 import type { IReportSlaTimelineState } from "../../viewmodels/useReportSlaTimelineVM";
+import type { IReportDateRange } from "../../domain/models/ReportQuery";
 import type { ReportPhase2LayoutMode } from "./ReportDrilldownList";
 import { REPORT_UNAVAILABLE_DISPLAY } from "./ReportUnavailableDisplay";
 import styles from "../../styles/ReportPhase2.module.scss";
@@ -40,7 +41,7 @@ const renderSeverityBadge = (value: string): React.ReactNode => {
   return <span className={badgeClass}>{value}</span>;
 };
 
-export const ReportSlaTimelineReport: React.FC<{ readonly state: IReportSlaTimelineState; readonly layoutMode: ReportPhase2LayoutMode; readonly isExporting?: boolean; onExport?(): void; onLoad?(): void; onRetry(): void }> = ({ state, layoutMode, isExporting, onExport, onLoad, onRetry }) => {
+export const ReportSlaTimelineReport: React.FC<{ readonly state: IReportSlaTimelineState; readonly dateRange: IReportDateRange; readonly layoutMode: ReportPhase2LayoutMode; readonly isExporting?: boolean; onExport?(): void; onLoad?(): void; onRetry(): void }> = ({ state, dateRange, layoutMode, isExporting, onExport, onLoad, onRetry }) => {
   const reportRows = state.kind === "ready" ? [...state.rows] : [];
   const pagination = usePagination(reportRows, 10, [state]);
   
@@ -172,7 +173,7 @@ export const ReportSlaTimelineReport: React.FC<{ readonly state: IReportSlaTimel
       <div>
         <ReportDataQualityNotice compact dataQuality={state.dataQuality} />
         {renderHeader()}
-        <ReportSlaTimelineChart activeGroup={activeGroup} layoutMode={layoutMode} />
+        <ReportSlaTimelineChart activeGroup={activeGroup} dateRange={dateRange} layoutMode={layoutMode} />
         <ul className={styles.cardList}>
           {pagination.paginatedItems.map((row) => {
             const total = totalEligibleByDay[row.day] || 0;
@@ -232,7 +233,7 @@ export const ReportSlaTimelineReport: React.FC<{ readonly state: IReportSlaTimel
     <div className={styles.tableRegion} role="region" aria-label="Chỉ số diễn biến SLA">
       <ReportDataQualityNotice compact dataQuality={state.dataQuality} />
       {renderHeader()}
-      <ReportSlaTimelineChart activeGroup={activeGroup} layoutMode={layoutMode} />
+      <ReportSlaTimelineChart activeGroup={activeGroup} dateRange={dateRange} layoutMode={layoutMode} />
       <DataTable columns={columns} items={pagination.paginatedItems} scrollMode="page" />
       <CompactPagination {...pagination} totalItems={state.rows.length} onPageChange={pagination.setCurrentPage} onPageSizeChange={pagination.setPageSize} unit="dòng" />
     </div>

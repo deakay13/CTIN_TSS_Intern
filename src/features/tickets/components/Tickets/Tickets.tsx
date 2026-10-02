@@ -189,25 +189,6 @@ export const Tickets: React.FC<ITicketsProps> = ({
     });
   }, [assigneeFilter, createdFromFilter, createdToFilter, onServerFiltersChange, priorityFilter, regionFilter, requesterFilter, searchTerm, slaFilter, statusFilter, ticketTypeFilter, toServerStatus]);
 
-  const metrics = React.useMemo(() => {
-    if (counts) {
-      return {
-        total: counts.total,
-        newItems: counts.newItems,
-        inProgress: counts.inProgress,
-        atRisk: counts.atRisk,
-        breached: counts.breached,
-      };
-    }
-    return {
-      total: items.length,
-      newItems: items.filter((ticket) => includesAny(ticket.status, ["new", "open", "mới"])).length,
-      inProgress: items.filter((ticket) => includesAny(ticket.status, ["progress", "assign", "xử lý"])).length,
-      atRisk: items.filter((ticket) => ticket.slaState === "AtRisk").length,
-      breached: items.filter((ticket) => ticket.slaState === "Breached").length,
-    };
-  }, [counts, items]);
-
   const queueCounts = React.useMemo<ITicketQueueCountsHeader>(() => {
     if (counts) {
       return {
@@ -390,34 +371,6 @@ export const Tickets: React.FC<ITicketsProps> = ({
     }
   };
 
-  const handleMetricSelect = (metric: "all" | "new" | "in_progress" | "at_risk" | "breached") => {
-    switch (metric) {
-      case "all":
-        onQueueChange("all");
-        break;
-      case "new":
-        onQueueChange("in_progress");
-        setStatusFilter("new");
-        publishServerFilters({ status: "new" });
-        break;
-      case "in_progress":
-        onQueueChange("in_progress");
-        setStatusFilter("in_progress");
-        publishServerFilters({ status: "in_progress" });
-        break;
-      case "at_risk":
-        onQueueChange("all");
-        setSlaFilter("at_risk");
-        publishServerFilters({ sla: "at_risk" });
-        break;
-      case "breached":
-        onQueueChange("all");
-        setSlaFilter("breached");
-        publishServerFilters({ sla: "breached" });
-        break;
-    }
-  };
-
   const dateRangeError = createdFromFilter && createdToFilter && createdFromFilter > createdToFilter
     ? "Ngày bắt đầu không được sau ngày kết thúc."
     : undefined;
@@ -463,7 +416,7 @@ export const Tickets: React.FC<ITicketsProps> = ({
           />
         ) : (
           <>
-            <TicketMetrics metrics={metrics} onSelectMetric={handleMetricSelect} />
+            <TicketMetrics metrics={queueCounts} onSelectMetric={onQueueChange} />
       {isCountLoading && <div className={styles.lastRefreshed} aria-live="polite">Đang cập nhật số liệu tổng hợp...</div>}
       {countError && (
         <div>

@@ -30,10 +30,11 @@ export function isValidDeepLinkRouteKey(key: string | undefined | null): key is 
  */
 export function getRoutePathFromKey(
     key: DeepLinkRouteKey,
-    params: Pick<IDeepLinkParams, "itemId"> = {},
+    params: Pick<IDeepLinkParams, "itemId" | "action"> = {},
 ): string {
     if (key === "ticketDetail") {
-        return params.itemId ? `/tickets/${params.itemId}` : "/tickets";
+        if (!params.itemId) return "/tickets";
+        return `/tickets/${params.itemId}${params.action ? `?action=${encodeURIComponent(params.action)}` : ""}`;
     }
     return TSS_ROUTES.find((route) => route.key === key)?.path || "/";
 }
@@ -171,6 +172,7 @@ export function generateTeamsDeepLink(
 export interface IDeepLinkParams {
     routeKey: DeepLinkRouteKey | undefined;
     itemId?: number;
+    action?: string;
 }
 
 /**
@@ -199,11 +201,27 @@ export function parseDeepLinkSubEntityId(subEntityId: string | undefined): IDeep
     // Standard format: routeKey:itemId
     const itemId = parts[1] ? parseInt(parts[1], 10) : undefined;
     const validItemId = itemId && !isNaN(itemId) ? itemId : undefined;
+    const action = parts[2]?.trim() || undefined;
 
     return {
         routeKey,
         itemId: validItemId,
+        action,
     };
+}
+
+export function generateTicketActionDeepLink(
+    entityId: string,
+    appId: string,
+    ticketId: number,
+    action: string,
+    label?: string,
+): string {
+    const context: Record<string, string> = {
+        subEntityId: `ticketDetail:${ticketId}:${action}`,
+    };
+    if (label) context.subEntityLabel = label;
+    return `https://teams.microsoft.com/l/entity/${appId}/${encodeURIComponent(entityId)}?context=${encodeURIComponent(JSON.stringify(context))}`;
 }
 
 /**

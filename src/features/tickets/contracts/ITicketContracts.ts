@@ -62,6 +62,15 @@ export interface ITicketSlaSnapshot {
   readonly onsiteDueAt?: Date;
   readonly workaroundDueAt?: Date;
   readonly resolutionDueAt?: Date;
+  readonly pauseRequest?: {
+    readonly status: "PendingApproval" | "Approved" | "Rejected" | "Resumed";
+    readonly waitingReason: TktWaitingReason;
+    readonly reason: string;
+    readonly requestedBy: string;
+    readonly requestedAt: Date;
+  };
+  readonly canApprovePause?: boolean;
+  readonly canRejectPause?: boolean;
 }
 
 export type TicketParticipantRole = "Assignee" | "Collaborator" | "Approver";
@@ -137,6 +146,11 @@ export interface IChangeTicketStatusCommand extends ITicketCommandMeta {
   readonly status: TktStatus;
   readonly waitingReason?: TktWaitingReason;
   readonly reason?: string;
+}
+
+export interface IDecideTicketWaitingCommand extends ITicketCommandMeta {
+  readonly ticketId: number;
+  readonly note?: string;
 }
 
 export type TicketSlaReconcileMode = "SafeOnly" | "UserConfirmed";
@@ -452,6 +466,8 @@ export interface ITicketCommandService {
   correctScope(command: ICorrectTicketScopeCommand): Promise<ITicketCommandResult<ITicketReadModel>>;
   triage(command: ITriageTicketCommand): Promise<ITicketCommandResult<ITicketReadModel>>;
   changeStatus(command: IChangeTicketStatusCommand): Promise<ITicketCommandResult<ITicketReadModel>>;
+  approveWaiting(command: IDecideTicketWaitingCommand): Promise<ITicketCommandResult<ITicketReadModel>>;
+  rejectWaiting(command: IDecideTicketWaitingCommand): Promise<ITicketCommandResult<ITicketReadModel>>;
   reconcilePendingSla(command: IReconcilePendingSlaCommand): Promise<ITicketCommandResult<ITicketReadModel>>;
   assign(command: IAssignTicketCommand): Promise<ITicketCommandResult<ITicketReadModel>>;
   updateResolutionContent(command: IUpdateTicketResolutionContentCommand): Promise<ITicketCommandResult<ITicketReadModel>>;

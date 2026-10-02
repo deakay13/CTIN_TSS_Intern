@@ -20,6 +20,7 @@ import {
   createReportServices,
   ReportDashboardPage,
   REPORT_PERMISSION_ACTION_CODES,
+  type IReportServices,
   type IReportRuntimeAccess,
 } from "@features/reporting";
 import type { TssRuntime } from "@features/supportRuntime/useTssRuntime";
@@ -34,6 +35,30 @@ interface IReportDashboardRouteProps {
   readonly context: WebPartContext;
   readonly currentUser: ICurrentUser;
 }
+
+const reportServicesByContext = new WeakMap<WebPartContext, Map<string, IReportServices>>();
+
+const reportAccessKey = (access: IReportRuntimeAccess): string => JSON.stringify({
+  principalEmail: access.snapshot.principalEmail,
+  decisions: Object.keys(access.snapshot.decisions).sort().map((action) => {
+    const decision = access.snapshot.decisions[action as keyof typeof access.snapshot.decisions];
+    return [action, decision.allowed, decision.scope.fingerprint];
+  }),
+});
+
+const getReportServices = (context: WebPartContext, access: IReportRuntimeAccess): IReportServices => {
+  let byAccess = reportServicesByContext.get(context);
+  if (!byAccess) {
+    byAccess = new Map<string, IReportServices>();
+    reportServicesByContext.set(context, byAccess);
+  }
+  const key = reportAccessKey(access);
+  const cached = byAccess.get(key);
+  if (cached) return cached;
+  const created = createReportServices(context, access);
+  byAccess.set(key, created);
+  return created;
+};
 
 export const ReportDashboardRoute: React.FC<IReportDashboardRouteProps> = ({ context, currentUser }) => {
   const resolver = React.useMemo(() => new ReportRuntimeAccessResolver(context), [context]);
@@ -61,7 +86,7 @@ export const ReportDashboardRoute: React.FC<IReportDashboardRouteProps> = ({ con
 
   const reporting = React.useMemo(
     () => access?.can(REPORT_PERMISSION_ACTION_CODES.view)
-      ? createReportServices(context, access)
+      ? getReportServices(context, access)
       : undefined,
     [access, context],
   );

@@ -38,6 +38,8 @@ const ticketFact = (id: number) => ({
   currentStatus: "In Progress" as const,
   customerId: 11,
   projectId: 21,
+  customerCode: "CUS-A",
+  projectCode: "PRJ-A",
   ticketType: "Incident" as const,
   severityCode: "Normal",
   primaryAssigneeEmail: "engineer@ctin.vn",
@@ -136,7 +138,7 @@ describe("SharePointReportDetailRepository", () => {
     const info = jest.spyOn(console, "info").mockImplementation(() => undefined);
     jest.spyOn(repository, "getItems").mockResolvedValue({ items: [ticketRow(1), ticketRow(2)] });
 
-    const result = await repository.loadTicketRows([1, 2], new ReportWorkBudget());
+    const result = await repository.loadTicketRows([1, 2], new ReportWorkBudget(), undefined, "rep.drilldown");
 
     expect(result.value).toHaveLength(2);
     const payloads = info.mock.calls
@@ -273,7 +275,7 @@ describe("SharePointReportDetailRepository", () => {
       page: { pageSize: 200 },
     });
 
-    expect(result.rows.map((row) => row.ticketId)).toEqual([1, 2]);
+    expect(result.rows.map((row) => row.ticketId)).toEqual([1]);
   });
 
   it("narrows the complete effective-query population for a Workload engineer, including closed tickets", async () => {
@@ -281,7 +283,7 @@ describe("SharePointReportDetailRepository", () => {
       ...source,
       tickets: [
         { ...ticketFact(1), primaryAssigneeEmail: "engineer@ctin.vn" },
-        { ...ticketFact(2), currentStatus: "Closed", primaryAssigneeEmail: " ENGINEER@CTIN.VN " },
+        { ...ticketFact(2), currentStatus: "Closed", closedAt: "2026-07-20T00:00:00.000Z", primaryAssigneeEmail: " ENGINEER@CTIN.VN " },
       ],
     });
     jest.spyOn(repository, "getItems").mockResolvedValue({ items: [ticketRow(1), ticketRow(2, { Status: "Closed" })] });
@@ -374,6 +376,10 @@ describe("SharePointReportDetailRepository", () => {
       ticketSla: [
         { id: 1001, ticketId: 1, currentStatus: "Met" },
         { id: 1002, ticketId: 2, currentStatus: "Breached" },
+      ],
+      slaEvents: [
+        ...source.slaEvents,
+        { id: 6, ticketId: 1, occurredAt: "2026-07-20T00:00:00.000Z", eventType: "MET" },
       ],
     };
     const loadSourceData = jest.fn().mockResolvedValue(scopedSource);
@@ -524,7 +530,7 @@ describe("SharePointReportDetailRepository", () => {
       page: { pageSize: 2, nextLink: first.nextLink },
     } as never) as unknown as IReportPage<IReportSlaRiskRow>;
 
-    expect(first.rows.map((row) => row.ticketId)).toEqual([2, 1]);
+    expect(first.rows.map((row) => row.ticketId)).toEqual([1, 2]);
     expect(second.rows.map((row) => row.ticketId)).toEqual([3, 4]);
     expect(first.rows[0]).not.toHaveProperty("severityLevel");
   });
@@ -590,18 +596,13 @@ describe("SharePointReportDetailRepository", () => {
   });
 
   it("checks the shared time budget before hydration reads", async () => {
-    jest.spyOn(Date, "now")
-      .mockReturnValueOnce(0)
-      .mockReturnValue(REPORT_MAX_ELAPSED_MS + 1);
-    const repository = createRepository(riskSource(1));
-    jest.spyOn(repository, "getItems").mockResolvedValue({ items: [ticketRow(1)] });
+    let reads = 0;
+    const budget = new ReportWorkBudget(() => (reads++ === 0 ? 0 : REPORT_MAX_ELAPSED_MS + 1));
+    const repository = new SharePointReportDetailRepository({} as never);
+    const getItems = jest.spyOn(repository, "getItems").mockResolvedValue({ items: [ticketRow(1)] });
 
-    await expect(repository.loadDrilldown({
-      query,
-      resolvedFilter,
-      population: { kind: "Metric", metric: "open" },
-      page: { pageSize: 1 },
-    })).rejects.toThrow("REPORT_DETAIL_BUDGET_EXCEEDED");
+    await expect(repository.loadTicketRows([1], budget)).rejects.toThrow("REPORT_DETAIL_BUDGET_EXCEEDED");
+    expect(getItems).not.toHaveBeenCalled();
   });
 
   it("sanitizes direct SharePoint hydration failures", async () => {

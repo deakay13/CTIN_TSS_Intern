@@ -1,5 +1,10 @@
 import type { ITicketAssignmentEligibilityDecision, ITicketRoutingGateway } from '../contracts/ITicketDependencyGateways';
-import { candidateMatchesIdentity, filterAssignmentCandidates } from '../services/policies/TicketAssignmentCandidatePolicy';
+import {
+  candidateMatchesIdentity,
+  filterAssignmentCandidates,
+  getAssigneeSupportRegions,
+  selectAssigneeSupportRegion,
+} from '../services/policies/TicketAssignmentCandidatePolicy';
 
 /** Recheck explicit criteria at command time, including partial OutOfScope filters. */
 export async function validateAssignmentCapability(
@@ -33,5 +38,12 @@ export async function validateAssignmentCapability(
   const candidates = filterAssignmentCandidates(await gateway.getAssignmentCandidates(context), context);
   const allowed = candidates.some((candidate) => candidate.teamId === input.teamId
     && candidateMatchesIdentity(candidate, input.assigneeId));
-  return { allowed, reason: allowed ? undefined : 'Người xử lý không còn thuộc nhóm hoặc không đủ năng lực theo tiêu chí đã chọn. Vui lòng kiểm tra lại.' };
+  const assigneeRegion = allowed
+    ? selectAssigneeSupportRegion(getAssigneeSupportRegions(candidates, input.teamId, input.assigneeId, context))
+    : undefined;
+  return {
+    allowed,
+    ...(assigneeRegion ? { assigneeRegion } : {}),
+    reason: allowed ? undefined : 'Người xử lý không còn thuộc nhóm hoặc không đủ năng lực theo tiêu chí đã chọn.',
+  };
 }

@@ -211,6 +211,7 @@ const createService = (
     readonly metricPolicy?: ReportMetricPolicy;
     readonly serializer?: ReportSummarySerializer;
     readonly now?: () => Date;
+    readonly sourceRepository?: Pick<IReportRepository, "loadSourceData">;
   },
 ) => {
   const queryService = new ReportQueryService();
@@ -225,6 +226,9 @@ const createService = (
     dependencies?.metricPolicy ?? new ReportMetricPolicy(),
     dependencies?.serializer ?? new ReportSummarySerializer(),
     dependencies?.now ?? (() => new Date("2026-07-31T18:00:00.000Z")),
+    undefined,
+    undefined,
+    dependencies?.sourceRepository,
   );
 };
 
@@ -431,6 +435,16 @@ describe("ReportRebuildService", () => {
     expect(fixture.commitReady).toHaveBeenCalledTimes(1);
     expect(fixture.findSummary).not.toHaveBeenCalled();
     expect(fixture.markFailed).not.toHaveBeenCalled();
+  });
+
+  it("loads rebuild source through the injected shared broker", async () => {
+    const fixture = createRepository();
+    const loadSourceData = jest.fn().mockResolvedValue(sourceData);
+
+    await createService(fixture, { sourceRepository: { loadSourceData } }).rebuild(request());
+
+    expect(loadSourceData).toHaveBeenCalledTimes(1);
+    expect(fixture.loadSourceData).not.toHaveBeenCalled();
   });
 
   it("rejects a future cutoff before repository access or cleanup", async () => {

@@ -28,4 +28,20 @@ describe('PermissionPreviewPrincipalProviders', () => {
       expect.objectContaining({ type: 'SupportTeam', key: 'TEAM_HN', displayName: 'Đội Hà Nội', status: 'active' }),
     ]);
   });
+
+  it('shares concurrent team membership reads without keeping stale results', async () => {
+    const getActiveTeamsByMemberEmail = jest.fn().mockResolvedValue([]);
+    const membership = new SupportOrganizationTeamMembershipProvider({ getActiveTeamsByMemberEmail });
+    const user = { id: '1', email: 'USER@CTIN.VN', displayName: 'User', status: 'active' as const };
+
+    await Promise.all([
+      membership.getActiveTeamsForUser(user),
+      membership.getActiveTeamsForUser(user),
+    ]);
+    expect(getActiveTeamsByMemberEmail).toHaveBeenCalledTimes(1);
+    expect(getActiveTeamsByMemberEmail).toHaveBeenCalledWith('user@ctin.vn');
+
+    await membership.getActiveTeamsForUser(user);
+    expect(getActiveTeamsByMemberEmail).toHaveBeenCalledTimes(2);
+  });
 });

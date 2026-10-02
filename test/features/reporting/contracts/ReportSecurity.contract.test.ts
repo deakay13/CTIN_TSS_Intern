@@ -180,6 +180,7 @@ describe("REP-4C current-scope security evidence", () => {
     const repository = new ReportDetailReadService(
       new SharePointReportDetailRepository({} as never),
       source,
+      undefined,
       { loadByTicketIds: jest.fn() },
     );
 
@@ -198,12 +199,10 @@ describe("REP-4C current-scope security evidence", () => {
       count: jest.fn(),
       load: jest.fn(),
     };
-    const csv: jest.Mocked<IReportExportWriter> = { write: jest.fn() };
-    const xlsx: jest.Mocked<IReportExportWriter> = { write: jest.fn() };
+    const writer: jest.Mocked<IReportExportWriter> = { write: jest.fn() };
     const service = new ReportExportService(
       dataset,
-      csv,
-      xlsx,
+      writer,
       jest.fn().mockRejectedValue(new Error("FORBIDDEN")),
       200,
     );
@@ -216,8 +215,7 @@ describe("REP-4C current-scope security evidence", () => {
 
     expect(dataset.count).not.toHaveBeenCalled();
     expect(dataset.load).not.toHaveBeenCalled();
-    expect(csv.write).not.toHaveBeenCalled();
-    expect(xlsx.write).not.toHaveBeenCalled();
+    expect(writer.write).not.toHaveBeenCalled();
   });
 
   it.each(["create", "update"] as const)(

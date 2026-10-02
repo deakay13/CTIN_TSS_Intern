@@ -17,6 +17,7 @@ import ReportFilterOptionService from "./services/ReportFilterOptionService";
 import ReportQueryService from "./services/ReportQueryService";
 import ReportRebuildService from "./services/ReportRebuildService";
 import ReportSummarySerializer from "./services/ReportSummarySerializer";
+import ReportSourceDataBroker from "./services/ReportSourceDataBroker";
 import type {
   IReportRuntimeAccess,
   IReportServices,
@@ -70,6 +71,7 @@ interface IReportCoreServices {
   readonly query: ReportQueryService;
   readonly filterOptions: ReportFilterOptionService;
   readonly dataScopePolicy: ReportDataScopeQueryPolicy;
+  readonly sourceBroker: ReportSourceDataBroker;
 }
 
 const createReportCoreServices = (
@@ -86,6 +88,7 @@ const createReportCoreServices = (
   const dataScopePolicy = new ReportDataScopeQueryPolicy(
     new ReportParticipantScopeRepository(context),
   );
+  const sourceBroker = new ReportSourceDataBroker(repository, undefined, 5 * 60_000);
 
   return {
     repository,
@@ -100,10 +103,12 @@ const createReportCoreServices = (
       undefined,
       runtimeAccess,
       dataScopePolicy,
+      sourceBroker,
     ),
     query,
     filterOptions: optionService,
     dataScopePolicy,
+    sourceBroker,
   };
 };
 
@@ -146,6 +151,8 @@ export function createReportServices(
     principalEmail: runtimeAccess.snapshot.principalEmail,
     query: core.query,
     filterOptions: core.filterOptions,
+    sourceRepository: core.repository,
+    sourceBroker: core.sourceBroker,
     assertAllowed: (action) => runtimeAccess.assertAllowed(action),
     getDataScope: (action, query, options) => core.dataScopePolicy.resolve({
       action,

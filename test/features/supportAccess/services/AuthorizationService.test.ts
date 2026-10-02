@@ -109,4 +109,25 @@ describe('AuthorizationService', () => {
     }, 'ticket.read');
     expect(scope.keyedScopes.Team).toEqual(['TEAM_A']);
   });
+
+  it('shares concurrent RBAC reads without keeping stale results', async () => {
+    const allAssignments = jest.spyOn(assignmentRepo, 'getAllAssignments');
+    const principalAssignments = jest.spyOn(assignmentRepo, 'getAssignmentsByPrincipals');
+    const permissionSets = jest.spyOn(setRepo, 'getPermissionSets');
+    const context = { userEmail: 'agent@ctin.vn', m365GroupIds: [], supportTeamKeys: [] };
+
+    await Promise.all([
+      service.evaluateActions(context, ['ticket.read']),
+      service.evaluateActions(context, ['report.view']),
+    ]);
+
+    expect(allAssignments).toHaveBeenCalledTimes(1);
+    expect(principalAssignments).toHaveBeenCalledTimes(1);
+    expect(permissionSets).toHaveBeenCalledTimes(1);
+
+    await service.evaluateActions(context, ['ticket.read']);
+    expect(allAssignments).toHaveBeenCalledTimes(2);
+    expect(principalAssignments).toHaveBeenCalledTimes(2);
+    expect(permissionSets).toHaveBeenCalledTimes(2);
+  });
 });

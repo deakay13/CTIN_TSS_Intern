@@ -42,6 +42,7 @@ export class ReportSourceDataBroker {
   public constructor(
     private readonly sourceLoader: ISourceLoader,
     private readonly now: () => number = () => Date.now(),
+    private readonly ttlMs: number = SOURCE_SNAPSHOT_TTL_MS,
   ) {}
 
   public loadSourceData(request: ILoadReportSourceRequest): Promise<IReportSourceData> {
@@ -68,12 +69,19 @@ export class ReportSourceDataBroker {
     this.inFlight.set(key, shared);
     void shared.then(
       (source) => {
-        if (this.inFlight.get(key) === shared) this.inFlight.delete(key);
-        this.completed = { key, source, expiresAt: this.now() + SOURCE_SNAPSHOT_TTL_MS };
+        if (this.inFlight.get(key) === shared) {
+          this.inFlight.delete(key);
+          this.completed = { key, source, expiresAt: this.now() + this.ttlMs };
+        }
       },
       () => { if (this.inFlight.get(key) === shared) this.inFlight.delete(key); },
     );
     return this.withBudget(shared, request);
+  }
+
+  public clear(): void {
+    this.completed = undefined;
+    this.inFlight.clear();
   }
 
   private async withBudget(

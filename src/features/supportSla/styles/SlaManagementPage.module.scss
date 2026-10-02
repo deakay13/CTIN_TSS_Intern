@@ -273,7 +273,7 @@
 
 .metricStrip {
   display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
   gap: 12px;
   margin-bottom: 16px;
 }
@@ -496,6 +496,24 @@
 .statusBadge[data-status="ConfigurationError"] {
   background: #fde7e9;
   color: #b42318;
+}
+
+.queueCountBadge {
+  align-items: center;
+  background: #dbe3ec;
+  border-radius: 12px;
+  color: #334155;
+  display: inline-flex;
+  font-size: 12px;
+  font-weight: 700;
+  justify-content: center;
+  min-width: 20px;
+  padding: 2px 7px;
+}
+
+.categoryTabActive .queueCountBadge {
+  background: #0078d4;
+  color: #ffffff;
 }
 
 .statusBadge[data-status="OutsideProjectPeriod"] {

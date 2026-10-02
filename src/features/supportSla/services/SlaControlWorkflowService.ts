@@ -19,7 +19,7 @@ import TicketSlaLifecycleService from "./TicketSlaLifecycleService";
 import TicketSlaProjectionService from "./TicketSlaProjectionService";
 
 const TERMINAL_STATUSES: readonly SlaTicketWorkflowStatus[] = ["Resolved", "Closed", "Cancelled"];
-const PAUSE_STATUSES: readonly SlaTicketWorkflowStatus[] = ["WaitingCustomer", "ApprovedHold"];
+const PAUSE_STATUSES: readonly SlaTicketWorkflowStatus[] = ["WaitingCustomer", "WaitingVendor", "InternalBlocker", "ApprovedHold"];
 
 export default class SlaControlWorkflowService {
   public constructor(
@@ -278,7 +278,9 @@ export default class SlaControlWorkflowService {
   }
 
   private pauseReason(status: ISlaPauseRecord["ticketStatus"]): SlaPauseReason {
-    return status === "WaitingCustomer" ? "PendingCustomer" : "PendingChange";
+    if (status === "WaitingCustomer") return "PendingCustomer";
+    if (status === "WaitingVendor") return "PendingVendor";
+    return "PendingChange";
   }
 
   private deadlineChangeDetail(

@@ -63,6 +63,7 @@ import type { IReportPhase3Services } from "../../../../src/features/reporting/s
 import ReportExportService from "../../../../src/features/reporting/services/ReportExportService";
 import ReportDrilldownList from "../../../../src/features/reporting/components/phase2/ReportDrilldownList";
 import ReportKpiGridSkeleton from "../../../../src/features/reporting/components/ReportKpiGridSkeleton";
+import * as datePresets from "../../../../src/features/reporting/helpers/reportDatePresets";
 import { options } from "../helpers/reportPhase2Fixtures";
 import { renderHook } from "../../../helpers/renderHook";
 
@@ -122,7 +123,7 @@ const query = new ReportQueryService().createDefaultQuery(
 
 const styles = readFileSync(resolve(
   process.cwd(),
-  "src/features/reporting/pages/ReportDashboardPage.module.scss",
+  "src/features/reporting/styles/ReportDashboardPage.module.scss",
 ), "utf8");
 
 const createVM = (
@@ -187,19 +188,62 @@ describe("ReportDashboardPage", () => {
   beforeEach(() => {
     jest.clearAllMocks();
   });
+  it("applies a quick period with committed filters instead of an abandoned draft", () => {
+    const appliedQuery = { ...query, filter: { ...query.filter, customerCodes: ["CUS-A"] } };
+    const draftQuery = { ...query, filter: { ...query.filter, customerCodes: ["CUS-B"] } };
+    const vm = createVM({ appliedQuery, draftQuery });
+    const renderer = create(React.createElement(ReportDashboardView, { vm }));
+    const button = renderer.root.findByProps({ "aria-label": "Chọn kỳ báo cáo nhanh" })
+      .findAllByType("button").find((item) => item.children.join("") === "Tháng trước")!;
+    act(() => { button.props.onClick(); });
+    expect(vm.updateDraftFilter).toHaveBeenCalledWith(appliedQuery.filter);
+    expect(vm.updateDraftDateRange).toHaveBeenCalledTimes(1);
+    expect(vm.apply).toHaveBeenCalledTimes(1);
+    renderer.unmount();
+  });
+
+  it("marks the requested month while the previously displayed period is still loading", () => {
+    const vm = createVM();
+    const renderer = create(React.createElement(ReportDashboardView, { vm }));
+    const buttons = () => renderer.root.findByProps({ "aria-label": "Chọn kỳ báo cáo nhanh" }).findAllByType("button");
+    act(() => { buttons().find((button) => button.children.join("") === "Tháng trước")!.props.onClick(); });
+    act(() => { renderer.update(React.createElement(ReportDashboardView, { vm: { ...vm, isApplying: true } })); });
+    expect(buttons().find((button) => button.children.join("") === "Tháng trước")!.props["aria-pressed"]).toBe(true);
+    expect(buttons().find((button) => button.children.join("") === "Tháng này")!.props["aria-pressed"]).toBe(false);
+    renderer.unmount();
+  });
+
+  it("retains the selected quarter when its range is identical to the month", () => {
+    const range = query.dateRange;
+    const presetMock = jest.spyOn(datePresets, "getQuickDatePresets").mockReturnValue([
+      { key: "thisMonth", label: "Tháng này", getRange: () => range },
+      { key: "thisQuarter", label: "Quý này", getRange: () => range },
+    ]);
+    try {
+      const vm = createVM();
+      const renderer = create(React.createElement(ReportDashboardView, { vm }));
+      const buttons = () => renderer.root.findByProps({ "aria-label": "Chọn kỳ báo cáo nhanh" }).findAllByType("button");
+      act(() => { buttons().find((button) => button.children.join("") === "Quý này")!.props.onClick(); });
+      act(() => { renderer.update(React.createElement(ReportDashboardView, { vm: { ...vm, displayedQuery: { ...query, dateRange: { ...range } } } })); });
+      expect(buttons().find((button) => button.children.join("") === "Quý này")!.props["aria-pressed"]).toBe(true);
+      expect(buttons().find((button) => button.children.join("") === "Tháng này")!.props["aria-pressed"]).toBe(false);
+      renderer.unmount();
+    } finally {
+      presetMock.mockRestore();
+    }
+  });
   it("renders the report title, applied period and all ten KPI cards", () => {
     const renderer = create(React.createElement(ReportDashboardView, { vm: createVM() }));
 
     expect(renderer.root.findByType("h1").children).toContain("Tổng quan & Báo cáo");
-    expect(textContent(renderer)).toContain("Từ 02/07/2026 đến 31/07/2026");
-    expect(textContent(renderer)).toContain("Dữ liệu đến");
+    expect(textContent(renderer)).toContain("Từ 01/07/2026 đến 31/07/2026");
+    expect(textContent(renderer)).toContain("Tính kết quả lúc:");
     expect(textContent(renderer)).toContain("31/07/2026 15:20");
     expect(renderer.root.findAll((node) => node.props["data-metric"] !== undefined))
       .toHaveLength(10);
     expect(renderer.root.findByProps({ "data-metric": "breached" }).findByType("strong").children)
       .toContain("10");
-    expect(renderer.root.findByProps({ "data-layout": "responsive-kpi-grid" }).props.role)
-      .toBe("list");
+    expect(renderer.root.findAllByProps({ role: "list" })).toHaveLength(3);
   });
 
   it("keeps the displayed period aligned to the query that produced the visible KPI data", () => {
@@ -236,11 +280,23 @@ describe("ReportDashboardPage", () => {
     expect(textContent(renderer)).not.toContain("Từ 10/06/2026");
   });
 
+  it("shows the last included date when the exclusive cutoff is midnight today", () => {
+    const now = jest.spyOn(Date, "now").mockReturnValue(Date.parse("2026-10-01T09:00:00.000Z"));
+    try {
+      const renderer = create(React.createElement(ReportDashboardView, { vm: createVM({
+        displayedQuery: { ...query, dateRange: { ...query.dateRange,
+          fromInclusive: "2026-08-31T17:00:00.000Z", toExclusive: "2026-09-30T17:00:00.000Z",
+        } },
+      }) }));
+      expect(textContent(renderer)).toContain("Từ 01/09/2026 đến 30/09/2026");
+    } finally { now.mockRestore(); }
+  });
+
   it("uses a Fluent primary action with an accessible rebuild label", () => {
     const renderer = create(React.createElement(ReportDashboardView, { vm: createVM() }));
-    const action = findPrimaryButton(renderer, "Tính lại báo cáo");
+    const action = findPrimaryButton(renderer, "Tính lại");
 
-    expect(action.props.text).toBe("Tính lại báo cáo");
+    expect(action.props.text).toBe("Tính lại");
     expect(action.props.iconProps).toEqual({ iconName: "Refresh" });
     expect(action.props.disabled).toBe(false);
   });
@@ -260,7 +316,7 @@ describe("ReportDashboardPage", () => {
     expect(renderer.root.findAllByType(DefaultButton)
       .find((button) => button.props.text === "Hủy tính toán")?.props.text).toBe("Hủy tính toán");
     expect(renderer.root.findAllByType(PrimaryButton)
-      .filter((button) => button.props.text === "Tính lại báo cáo")).toHaveLength(0);
+      .filter((button) => button.props.text === "Tính lại")).toHaveLength(0);
   });
 
   it("keeps cached KPI visible without a skeleton while calculating", () => {
@@ -304,7 +360,7 @@ describe("ReportDashboardPage", () => {
       .toBe("Vui lòng chờ lượt tính hiện tại hoàn tất.");
     expect(renderer.root.findAllByType(DefaultButton)
       .filter((button) => button.props.text === "Hủy tính toán")).toHaveLength(0);
-    expect(findPrimaryButton(renderer, "Tính lại báo cáo").props.disabled).toBe(true);
+    expect(findPrimaryButton(renderer, "Tính lại").props.disabled).toBe(true);
   });
 
   it("renders stale status as passive metadata with the last generated time", () => {
@@ -364,7 +420,7 @@ describe("ReportDashboardPage", () => {
   it("keeps passive status and active action as different semantic elements", () => {
     const renderer = create(React.createElement(ReportDashboardView, { vm: createVM() }));
     const status = renderer.root.findByProps({ "data-report-status": "ready" });
-    const action = findPrimaryButton(renderer, "Tính lại báo cáo");
+    const action = findPrimaryButton(renderer, "Tính lại");
 
     expect(status.type).toBe("span");
     expect(status.props.role).toBe("status");
@@ -428,10 +484,10 @@ describe("ReportDashboardPage", () => {
     const renderer = create(React.createElement(ReportDashboardView, { vm: createVM() }));
     const nodes = renderer.root.findAll(() => true);
     const summary = renderer.root.findByProps({ id: "report-kpi-title" });
-    const action = findPrimaryButton(renderer, "Tính lại báo cáo");
+    const action = findPrimaryButton(renderer, "Tính lại");
 
     expect(nodes.indexOf(action)).toBeLessThan(nodes.indexOf(summary));
-    expect(action.props.text).toBe("Tính lại báo cáo");
+    expect(action.props.text).toBe("Tính lại");
     expect(styles).toContain("grid-template-columns: repeat(5, minmax(0, 1fr));");
     expect(styles).toContain("grid-template-columns: repeat(2, minmax(0, 1fr));");
     expect(styles).toContain("grid-template-columns: 1fr;");
@@ -737,9 +793,8 @@ describe("ReportDashboardPage cross-lane acceptance", () => {
       const datasetPort: jest.Mocked<IReportExportDatasetPort> = {
         count: jest.fn().mockResolvedValue(1), load: jest.fn().mockResolvedValue(dataset),
       };
-      const csvWriter: jest.Mocked<IReportExportWriter> = { write: jest.fn().mockResolvedValue(artifact) };
       const excelWriter: jest.Mocked<IReportExportWriter> = { write: jest.fn().mockResolvedValue(artifact) };
-      const service = new ReportExportService(datasetPort, csvWriter, excelWriter, jest.fn(), 100);
+      const service = new ReportExportService(datasetPort, excelWriter, jest.fn(), 100);
       const preparation = await service.prepare({ reportType, query, format: "csv" });
       if (preparation.kind !== "confirm") throw new Error("expected confirmation");
       await service.export(preparation.request);
@@ -748,7 +803,7 @@ describe("ReportDashboardPage cross-lane acceptance", () => {
         .toBe(datasetPort.load.mock.calls[0][0].query);
       expect(datasetPort.count.mock.calls[0][0].reportType).toBe(reportType);
       expect(datasetPort.load.mock.calls[0][0].reportType).toBe(reportType);
-      expect(csvWriter.write).toHaveBeenCalledWith(reportType, dataset);
+      expect(excelWriter.write).toHaveBeenCalledWith(reportType, dataset);
     },
   );
 
@@ -756,10 +811,9 @@ describe("ReportDashboardPage cross-lane acceptance", () => {
     const datasetPort: jest.Mocked<IReportExportDatasetPort> = {
       count: jest.fn(), load: jest.fn(),
     };
-    const csvWriter: jest.Mocked<IReportExportWriter> = { write: jest.fn() };
     const excelWriter: jest.Mocked<IReportExportWriter> = { write: jest.fn() };
     const deny = jest.fn().mockRejectedValue(new Error("REPORT_EXPORT_PERMISSION_UNAVAILABLE"));
-    const service = new ReportExportService(datasetPort, csvWriter, excelWriter, deny, 100);
+    const service = new ReportExportService(datasetPort, excelWriter, deny, 100);
 
     await expect(service.prepare({ reportType: "Workload", query, format: "csv" }))
       .rejects.toThrow("REPORT_EXPORT_PERMISSION_UNAVAILABLE");
@@ -767,7 +821,7 @@ describe("ReportDashboardPage cross-lane acceptance", () => {
     expect(deny).toHaveBeenCalledWith("report.export");
     expect(datasetPort.count).not.toHaveBeenCalled();
     expect(datasetPort.load).not.toHaveBeenCalled();
-    expect(csvWriter.write).not.toHaveBeenCalled();
+    expect(excelWriter.write).not.toHaveBeenCalled();
     expect(excelWriter.write).not.toHaveBeenCalled();
   });
 });

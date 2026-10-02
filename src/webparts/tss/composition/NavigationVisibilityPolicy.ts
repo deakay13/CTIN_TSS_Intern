@@ -25,6 +25,41 @@ const explicitlyDenied = (...decisions: readonly (boolean | undefined)[]): boole
 const isGranted = (...decisions: readonly (boolean | undefined)[]): boolean =>
   decisions.some((decision) => decision === true);
 
+const combineDecisions = (...decisions: readonly (boolean | undefined)[]): boolean | undefined => {
+  if (isGranted(...decisions)) return true;
+  return explicitlyDenied(...decisions) ? false : undefined;
+};
+
+/**
+ * Returns the first accessible landing path, null after every destination is
+ * denied, or undefined while at least one permission is still unresolved.
+ */
+export const resolveAccessibleLandingPath = (
+  permissions: INavigationPermissionSnapshot,
+): string | null | undefined => {
+  const destinations: readonly (readonly [boolean | undefined, string])[] = [
+    [permissions.reportView, "/"],
+    [permissions.intakeRead, "/intake"],
+    [permissions.ticketRead, "/tickets"],
+    [permissions.rmaRead, "/assets?section=rma"],
+    [permissions.mdmCustomerView, "/support-categories"],
+    [permissions.mdmDeviceView, "/assets"],
+    [permissions.mdmProjectView, "/support-projects"],
+    [permissions.slaView, "/sla-policies?section=definitions"],
+    [permissions.mdmImportExecute, "/import-project-data"],
+    [permissions.frmTemplateView, "/admin/form-templates"],
+    [permissions.mdmTicketChannelView, "/ticket-channels"],
+    [combineDecisions(permissions.admEmployeeRead, permissions.admEmployeeSync), "/adm?tab=employees"],
+    [permissions.admTeamManage, "/adm?tab=teams"],
+    [combineDecisions(permissions.admRoleManage, permissions.admPermissionView), "/adm?tab=rbac"],
+    [permissions.admRoutingEvaluate, "/adm?tab=routing"],
+    [permissions.admIntakeEmailExclusions, "/adm?tab=intake-email-exclusions"],
+  ];
+  const accessible = destinations.find(([decision]) => decision === true);
+  if (accessible) return accessible[1];
+  return destinations.every(([decision]) => decision === false) ? null : undefined;
+};
+
 /**
  * Maps RBAC permissions to hidden sidebar item IDs.
  * - Core operations (dashboard, tickets, intake, support catalog): visible by default,
@@ -35,13 +70,14 @@ const isGranted = (...decisions: readonly (boolean | undefined)[]): boolean =>
 export const resolveHiddenSidebarItems = (
   permissions: INavigationPermissionSnapshot,
   initiallyHidden: readonly string[] = [],
+  hideAllPermissionBoundItems = false,
 ): string[] => {
   const hidden = new Set(initiallyHidden);
   const hideWhenDenied = (itemId: string, ...decisions: readonly (boolean | undefined)[]): void => {
-    if (explicitlyDenied(...decisions)) hidden.add(itemId);
+    if (hideAllPermissionBoundItems || explicitlyDenied(...decisions)) hidden.add(itemId);
   };
   const hideUnlessGranted = (itemId: string, ...decisions: readonly (boolean | undefined)[]): void => {
-    if (!isGranted(...decisions)) hidden.add(itemId);
+    if (hideAllPermissionBoundItems || !isGranted(...decisions)) hidden.add(itemId);
   };
 
   hideWhenDenied("dashboard", permissions.reportView);

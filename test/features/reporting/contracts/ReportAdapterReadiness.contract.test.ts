@@ -6,6 +6,7 @@ import ReportExportDatasetAdapter from "../../../../src/features/reporting/repos
 import ReportCacheRecordInterpreter from "../../../../src/features/reporting/services/ReportCacheRecordInterpreter";
 import ReportSummarySerializer from "../../../../src/features/reporting/services/ReportSummarySerializer";
 import ReportWorkloadReadService from "../../../../src/features/reporting/services/ReportWorkloadReadService";
+import { createNotEvaluatedReportDataQuality } from "../../../../src/features/reporting/domain/models/ReportDataQuality";
 
 import { evaluateRep4Readiness } from "./helpers/reportAdapterReadinessGate";
 import { reportContractFixtures } from "./helpers/reportContractFixtures";
@@ -164,7 +165,13 @@ describe("REP-0 summary contracts", () => {
       },
     )).toEqual({
       ok: true,
-      value: reportContractFixtures.summaryRows.valid.envelope,
+      value: {
+        ...reportContractFixtures.summaryRows.valid.envelope,
+        result: {
+          ...reportContractFixtures.summaryRows.valid.envelope.result,
+          dataQuality: createNotEvaluatedReportDataQuality(),
+        },
+      },
     });
   });
 

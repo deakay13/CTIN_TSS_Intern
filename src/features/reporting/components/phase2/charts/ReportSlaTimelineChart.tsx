@@ -3,8 +3,9 @@ import ReactApexChart from "react-apexcharts";
 import type { ApexOptions } from "apexcharts";
 import { ReportChartFrame } from "./ReportChartFrame";
 import { REPORT_CHART_COLORS } from "./ReportChartPalette";
-import { buildSlaTimelineSeries, formatReportChartDay } from "./ReportChartData";
+import { buildReportChartDays, buildSlaTimelineSeries, formatReportChartDay } from "./ReportChartData";
 import type { IReportSlaTimelineMetrics } from "../../../domain/models/ReportDetailModels";
+import type { IReportDateRange } from "../../../domain/models/ReportQuery";
 
 export type ReportPhase2LayoutMode = "mobile" | "tablet" | "desktop";
 
@@ -12,13 +13,20 @@ type SlaTimelineGroup = { key: string; label: string; rows: readonly IReportSlaT
 
 export interface IReportSlaTimelineChartProps {
   readonly activeGroup: SlaTimelineGroup | undefined;
+  readonly dateRange: IReportDateRange;
   readonly layoutMode: ReportPhase2LayoutMode;
 }
 
-export const ReportSlaTimelineChart: React.FC<IReportSlaTimelineChartProps> = ({ activeGroup, layoutMode }) => {
+export const ReportSlaTimelineChart: React.FC<IReportSlaTimelineChartProps> = ({ activeGroup, dateRange, layoutMode }) => {
+  const days = React.useMemo(() => {
+    const periodDays = buildReportChartDays(dateRange);
+    if (!activeGroup || activeGroup.rows.length < 2) return periodDays;
+    const groupDays = activeGroup.rows.map((row) => row.day).sort();
+    return periodDays.filter((day) => day >= groupDays[0] && day <= groupDays[groupDays.length - 1]);
+  }, [activeGroup, dateRange]);
   const series = React.useMemo(() => {
-    return activeGroup ? buildSlaTimelineSeries(activeGroup.rows) : [];
-  }, [activeGroup]);
+    return activeGroup ? buildSlaTimelineSeries(activeGroup.rows, days) : [];
+  }, [activeGroup, days]);
 
   const options: ApexOptions = React.useMemo(() => {
     return {
@@ -47,7 +55,7 @@ export const ReportSlaTimelineChart: React.FC<IReportSlaTimelineChartProps> = ({
         size: layoutMode === "mobile" ? 4 : 3,
       },
       xaxis: {
-        categories: activeGroup ? activeGroup.rows.map((r) => formatReportChartDay(r.day)) : [],
+        categories: activeGroup ? days.map(formatReportChartDay) : [],
         labels: {
           rotate: -45,
           rotateAlways: false,
@@ -79,9 +87,9 @@ export const ReportSlaTimelineChart: React.FC<IReportSlaTimelineChartProps> = ({
         text: "Không có dữ liệu để vẽ biểu đồ",
       },
     };
-  }, [activeGroup, layoutMode]);
+  }, [activeGroup, days, layoutMode]);
 
-  const uniqueDaysCount = activeGroup ? new Set(activeGroup.rows.map((r) => r.day)).size : 0;
+  const uniqueDaysCount = activeGroup ? days.length : 0;
 
   const height = layoutMode === "mobile" ? 280 : layoutMode === "tablet" ? 320 : 340;
 

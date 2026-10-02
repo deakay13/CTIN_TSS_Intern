@@ -20,6 +20,9 @@ import ReportDataScopeQueryPolicy, {
   type IReportDataScopeQuery,
 } from "../domain/policies/ReportDataScopeQueryPolicy";
 import { logReportSourceQuality } from "./ReportSourceQualityLogger";
+import ReportHistoricalFilterPolicy from "../domain/policies/ReportHistoricalFilterPolicy";
+
+type IReportSourceRepository = Pick<IReportRepository, "loadSourceData"> & { clear?(): void };
 
 export type ReportRebuildProgressStage =
   | "validate-query"
@@ -46,8 +49,10 @@ export interface IReportAuthorizedRebuildScope {
 }
 
 export class ReportRebuildService {
+  private readonly historicalFilterPolicy = new ReportHistoricalFilterPolicy();
   private readonly cacheInterpreter: ReportCacheRecordInterpreter;
   private readonly dataScopePolicy: ReportDataScopeQueryPolicy;
+  private readonly sourceRepository: IReportSourceRepository;
 
   public constructor(
     private readonly repository: IReportRepository,
@@ -59,9 +64,11 @@ export class ReportRebuildService {
     private readonly now: () => Date = () => new Date(),
     private readonly runtimeAccess?: Pick<IReportRuntimeAccess, "assertAllowed" | "snapshot" | "getPrimaryDashboardAction">,
     dataScopePolicy?: ReportDataScopeQueryPolicy,
+    sourceRepository?: IReportSourceRepository,
   ) {
     this.cacheInterpreter = new ReportCacheRecordInterpreter(serializer);
     this.dataScopePolicy = dataScopePolicy || new ReportDataScopeQueryPolicy();
+    this.sourceRepository = sourceRepository || repository;
   }
 
   public async rebuild(
@@ -138,10 +145,11 @@ export class ReportRebuildService {
     );
 
     try {
+      this.sourceRepository.clear?.();
       this.progress(request, "load-tickets");
       this.progress(request, "load-sla");
       this.progress(request, "load-activities");
-      const source = await this.repository.loadSourceData({
+      const source = await this.sourceRepository.loadSourceData({
         fromInclusiveUtc: query.dateRange.fromInclusive,
         toExclusiveUtc: query.dateRange.toExclusive,
         buildStartedAtUtc,
@@ -160,12 +168,13 @@ export class ReportRebuildService {
         cutoff: query.dateRange.toExclusive,
         buildStartedAt: buildStartedAtUtc,
       });
+      const filteredSource = this.historicalFilterPolicy.apply(source, cutoffState, resolvedFilter);
 
       this.progress(request, "calculate-metrics");
       const metrics = this.metricPolicy.calculate({
-        tickets: source.tickets,
-        statusActivities: source.statusActivities,
-        slaEvents: source.slaEvents,
+        tickets: filteredSource.tickets,
+        statusActivities: filteredSource.statusActivities,
+        slaEvents: filteredSource.slaEvents,
         cutoffState,
         fromInclusive: query.dateRange.fromInclusive,
         toExclusive: query.dateRange.toExclusive,

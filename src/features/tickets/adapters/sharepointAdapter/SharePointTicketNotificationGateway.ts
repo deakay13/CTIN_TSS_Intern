@@ -31,6 +31,9 @@ interface ITicketNotificationEmailSender {
   sendEmail(payload: IHighlightedEmailNotificationPayload): Promise<boolean>;
 }
 
+type TicketNotificationModel = NonNullable<Awaited<ReturnType<SharePointTicketStore["getById"]>>>;
+type PrimaryTeamLeadResolver = (ticket: TicketNotificationModel) => Promise<readonly { email: string; displayName?: string }[]>;
+
 const formatTicketSeverityForEmail = (ticket: { severityCode?: string; severityLevel?: string }): string => {
   const level = ticket.severityLevel?.trim();
   if (level && !/^\d+$/.test(level)) return formatTicketSeverityDisplay(level);
@@ -55,6 +58,7 @@ export class SharePointTicketNotificationGateway extends ListRepository implemen
     context: WebPartContext,
     private readonly renderer?: ITicketEmailTemplateRenderer,
     private readonly sender?: ITicketNotificationEmailSender,
+    private readonly resolvePrimaryTeamLeads?: PrimaryTeamLeadResolver,
   ) {
     super(context, ENV_TSS_TARGET_SITE_URL);
     this.participants = new SharePointTicketParticipantRepository(context);
@@ -62,7 +66,25 @@ export class SharePointTicketNotificationGateway extends ListRepository implemen
     this.tickets = new SharePointTicketStore(context);
   }
 
-  public async notify(event: { ticketId: number; type: string; actorId: string; templateType?: "Acknowledgement" | "Progress" | "Resolution" | "Closure" | "Escalation" }): Promise<void> {
+  public async notify(event: { ticketId: number; type: string; actorId: string; templateType?: "Acknowledgement" | "Progress" | "Resolution" | "Closure" | "Escalation"; detail?: string; portalAction?: string }): Promise<void> {
+    if (event.type === "PauseRequested") {
+      const ticket = await this.tickets.getById(event.ticketId);
+      if (!ticket) throw new Error(`Ticket #${event.ticketId} was not found for notification.`);
+      if (!ticket.assignedTeamId || !this.resolvePrimaryTeamLeads) {
+        throw new Error(`Ticket #${event.ticketId} has no configured Primary Team Lead recipient.`);
+      }
+      const recipients = (await this.resolvePrimaryTeamLeads(ticket))
+        .map((recipient) => ({ email: recipient.email.trim().toLowerCase(), displayName: recipient.displayName || recipient.email, role: "PrimaryLeader" }))
+        .filter((recipient) => recipient.email);
+      if (!recipients.length) throw new Error(`Ticket #${event.ticketId} has no active Primary Team Lead recipient.`);
+      const logs = await Promise.all(recipients.map((recipient) => {
+        const key = `TKT:${ticket.id}:PauseRequested:${recipient.email}:${ticket.version || "unknown"}`;
+        return this.preparePendingLog(event, key, recipient);
+      }));
+      const pendingLogs = logs.filter((log) => log.status !== "Sent");
+      if (pendingLogs.length) await this.dispatchPauseRequestEmail(ticket, pendingLogs, event.detail);
+      return;
+    }
     if (event.type !== "Assigned") {
       await this.writeLegacyPendingLog(event);
       return;
@@ -81,6 +103,45 @@ export class SharePointTicketNotificationGateway extends ListRepository implemen
     if (pendingLogs.length === 0) return;
 
     await this.dispatchAssignmentEmail(ticket, pendingLogs);
+  }
+
+  private async dispatchPauseRequestEmail(
+    ticket: TicketNotificationModel,
+    pendingLogs: readonly IPreparedNotificationLog[],
+    detail?: string,
+  ): Promise<void> {
+    const subject = `Yêu cầu duyệt chuyển chờ - ${ticket.ticketCode}`;
+    const emailContent = [
+      `Ticket ${ticket.ticketCode} cần Team Lead phê duyệt chuyển sang trạng thái Đang chờ.`,
+      `Tiêu đề: ${ticket.subject}`,
+      `Người yêu cầu: ${ticket.requesterName || ticket.requesterEmail || "Chưa xác định"}`,
+      `Nội dung: ${detail || "Không có ghi chú"}`,
+      "Ticket vẫn đang xử lý và SLA chỉ dừng sau khi được phê duyệt.",
+    ].join("\n");
+    const failures = (await Promise.all(pendingLogs.map(async (log) => {
+      try {
+        if (!this.sender) throw new Error("Ticket email sender is not configured.");
+        const sent = await this.sender.sendEmail({
+          receiver: { email: log.recipient.email, name: log.recipient.displayName },
+          subject,
+          emailContent,
+          contentHighlight: { label: "Thông tin yêu cầu", text: detail || "Yêu cầu chuyển Ticket sang chờ" },
+          portalAction: "waitApproval",
+          idempotencyKey: log.key,
+          notificationLogId: log.id,
+          ticketId: ticket.id,
+          ticketCode: ticket.ticketCode,
+        });
+        if (!sent) throw new Error("Power Automate returned an unsuccessful email result.");
+        await this.updateLog(log.id, { Status: "Sent", SentAt: new Date().toISOString(), NextAttemptAt: null, LastError: null });
+        return undefined;
+      } catch (error) {
+        const message = error instanceof Error ? error.message : String(error);
+        await this.markFailed(log, message);
+        return `${log.recipient.email}: ${message}`;
+      }
+    }))).filter((failure): failure is string => Boolean(failure));
+    if (failures.length) throw new Error(`Pause approval email failed for ${failures.join("; ")}`);
   }
 
   private async dispatchAssignmentEmail(

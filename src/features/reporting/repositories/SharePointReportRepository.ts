@@ -6,6 +6,7 @@ import ListRepository from "@core/repositories/ListRepository";
 
 import {
   REPORT_ACTIVITY_FIELDS,
+  REPORT_STATUS_ACTIVITY_TYPES,
   REPORT_ACTIVITY_PERSISTENCE_STATES,
   REPORT_LISTS,
   REPORT_LEASE_MS,
@@ -38,6 +39,7 @@ import ReportSummarySerializer from "../services/ReportSummarySerializer";
 import ReportSourceQualityPolicy from "../domain/policies/ReportSourceQualityPolicy";
 import { isReportSourceRowValidationError } from "./ReportSourceRowValidationError";
 import { logReportSourceQuality } from "../services/ReportSourceQualityLogger";
+import type { IResolvedReportFilter } from "../domain/models/ReportFilterOptions";
 
 const TICKET_SELECT = [
   REPORT_TICKET_FIELDS.id,
@@ -203,6 +205,11 @@ export class SharePointReportRepository
     request: ILoadReportSourceRequest,
   ): Promise<IReportSourceData> {
     this.assertSourceRequest(request);
+    const historicalFilter: IResolvedReportFilter = {
+      ...request.filter,
+      statuses: [],
+      slaStatuses: [],
+    };
     const quality = ReportSourceQualityPolicy.fromCandidateIds([]);
     const shouldLogTrace = request.diagnosticTag === "rep.drilldown";
 
@@ -213,14 +220,14 @@ export class SharePointReportRepository
     const [periodTickets, snapshotTickets, statusCandidateRows, slaCandidateRows] = await Promise.all([
       this.readTicketPages(
         this.filterQueryBuilder.ticketCreatedInPeriod(
-          request.filter,
+          historicalFilter,
           request.fromInclusiveUtc,
           request.toExclusiveUtc,
           request.dataScope,
         ), request, quality, shouldLogTrace),
       this.readTicketPages(
         this.filterQueryBuilder.ticketCurrentSnapshot(
-          request.filter,
+          historicalFilter,
           request.toExclusiveUtc,
           request.dataScope,
         ), request, quality, shouldLogTrace),
@@ -231,18 +238,19 @@ export class SharePointReportRepository
             REPORT_ACTIVITY_FIELDS.id,
             `${REPORT_ACTIVITY_FIELDS.ticketId}/Id`,
             REPORT_ACTIVITY_FIELDS.newValueJson,
+            REPORT_ACTIVITY_FIELDS.activityType,
           ],
           expand: [REPORT_ACTIVITY_FIELDS.ticketId],
           filter: `${REPORT_ACTIVITY_FIELDS.occurredAt} ge '${request.fromInclusiveUtc}' and ` +
             `${REPORT_ACTIVITY_FIELDS.occurredAt} le '${request.buildStartedAtUtc}' and ` +
-            `${REPORT_ACTIVITY_FIELDS.activityType} eq 'Status' and ` +
+            `(${REPORT_STATUS_ACTIVITY_TYPES.map((type) => `${REPORT_ACTIVITY_FIELDS.activityType} eq '${type}'`).join(" or ")}) and ` +
             `${REPORT_ACTIVITY_FIELDS.persistenceState} eq '${REPORT_ACTIVITY_PERSISTENCE_STATES.completed}'`,
           orderBy: [
             { field: REPORT_ACTIVITY_FIELDS.occurredAt, ascending: true },
             { field: REPORT_ACTIVITY_FIELDS.id, ascending: true },
           ],
         },
-        (row) => this.mapper.isStatusTransitionAudit(row.NewValueJson)
+        (row) => this.mapper.isStatusTransitionAudit(row.NewValueJson, row.ActivityType)
           ? undefined
           : this.readLookupId(row, REPORT_ACTIVITY_FIELDS.ticketId),
         request.budget, "related", request.signal, quality, undefined, shouldLogTrace,
@@ -267,20 +275,21 @@ export class SharePointReportRepository
     snapshotTickets.forEach((ticket) => quality.observeCandidate(ticket.id));
     statusCandidateRows.forEach((ticketId) => quality.observeCandidate(ticketId));
     slaCandidateRows.forEach((ticketId) => quality.observeCandidate(ticketId));
-    const tickets = await this.readTicketsByIds(quality.candidateIds(), request, quality, shouldLogTrace);
+    // Post-cutoff status changes are needed to rewind existing tickets, but can
+    // also discover tickets that did not exist at the report cutoff.
+    const tickets = (await this.readTicketsByIds(quality.candidateIds(), request, quality, shouldLogTrace, historicalFilter))
+      .filter((ticket) => Date.parse(ticket.createdAt) < Date.parse(request.toExclusiveUtc));
     const ticketIds = new Set(tickets.map((ticket) => ticket.id));
 
     const ticketSla = await this.readRelatedByTicketIds(
       REPORT_LISTS.ticketSla,
       TICKET_SLA_SELECT,
       [REPORT_TICKET_SLA_FIELDS.ticketId],
-      (ids) => this.filterQueryBuilder.ticketSlaByTicketIds(request.filter, ids),
+      (ids) => this.filterQueryBuilder.ticketSlaByTicketIds(historicalFilter, ids),
       [{ field: REPORT_TICKET_SLA_FIELDS.id, ascending: true }],
       (row) => this.mapper.mapTicketSla(row), Array.from(ticketIds), request, quality, shouldLogTrace,
     );
-    const effectiveTicketIds = request.filter.slaStatuses.length === 0
-      ? ticketIds
-      : new Set(ticketSla.filter((row) => ticketIds.has(row.ticketId)).map((row) => row.ticketId));
+    const effectiveTicketIds = ticketIds;
     const effectiveTicketSla = ticketSla.filter((row) => effectiveTicketIds.has(row.ticketId));
     this.quarantineDuplicateTicketSla(effectiveTicketSla, quality);
 
@@ -368,15 +377,16 @@ export class SharePointReportRepository
     ids: readonly number[], request: ILoadReportSourceRequest,
     quality: ReportSourceQualityPolicy,
     shouldLogTrace: boolean,
+    filter: ILoadReportSourceRequest["filter"] = request.filter,
   ): Promise<IReportSourceData["tickets"]> {
     const rows: IReportSourceData["tickets"][number][] = [];
     const chunks = this.chunkIdsByFilterBudget(
       ids,
-      (chunk) => this.filterQueryBuilder.ticketByIds(request.filter, chunk, request.dataScope),
+      (chunk) => this.filterQueryBuilder.ticketByIds(filter, chunk, request.dataScope),
     );
     for (const pageIds of chunks) {
       rows.push(...await this.readTicketPages(
-        this.filterQueryBuilder.ticketByIds(request.filter, pageIds, request.dataScope), request, quality, shouldLogTrace));
+        this.filterQueryBuilder.ticketByIds(filter, pageIds, request.dataScope), request, quality, shouldLogTrace));
     }
     return rows;
   }

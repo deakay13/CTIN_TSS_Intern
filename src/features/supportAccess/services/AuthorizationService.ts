@@ -20,6 +20,12 @@ export class AuthorizationService {
   private readonly effectivePermissionEvaluator = new EffectivePermissionEvaluator();
   private readonly authorizationPolicy = new AuthorizationPolicy();
   private readonly antiLockoutPolicy = new AntiLockoutPolicy();
+  private allAssignmentsRequest?: ReturnType<IPermissionAssignmentRepository['getAllAssignments']>;
+  private permissionSetsRequest?: ReturnType<IPermissionSetRepository['getPermissionSets']>;
+  private readonly principalAssignmentRequests = new Map<
+    string,
+    ReturnType<IPermissionAssignmentRepository['getAssignmentsByPrincipals']>
+  >();
 
   constructor(
     private readonly actionRepo: IPermissionActionRepository,
@@ -49,9 +55,9 @@ export class AuthorizationService {
     const principals = this.principalResolver.resolvePrincipals(context);
     const principalKeys = principals.map((principal) => principal.key);
     const [allAssignments, knownAssignments, permissionSets] = await Promise.all([
-      this.assignmentRepo.getAllAssignments(),
-      this.assignmentRepo.getAssignmentsByPrincipals(principalKeys),
-      this.setRepo.getPermissionSets(),
+      this.getAllAssignments(),
+      this.getAssignmentsByPrincipals(principalKeys),
+      this.getPermissionSets(),
     ]);
     const hasActiveSystemAdminAssignment = allAssignments.some(
       (assignment) => assignment.isActive && assignment.permissionSetCode === SYSTEM_ADMIN_SET_CODE,
@@ -71,6 +77,46 @@ export class AuthorizationService {
       });
     });
     return result;
+  }
+
+  private getAllAssignments(): ReturnType<IPermissionAssignmentRepository['getAllAssignments']> {
+    if (!this.allAssignmentsRequest) {
+      const request = this.assignmentRepo.getAllAssignments();
+      this.allAssignmentsRequest = request;
+      void request.then(
+        () => { if (this.allAssignmentsRequest === request) this.allAssignmentsRequest = undefined; },
+        () => { if (this.allAssignmentsRequest === request) this.allAssignmentsRequest = undefined; },
+      );
+    }
+    return this.allAssignmentsRequest;
+  }
+
+  private getPermissionSets(): ReturnType<IPermissionSetRepository['getPermissionSets']> {
+    if (!this.permissionSetsRequest) {
+      const request = this.setRepo.getPermissionSets();
+      this.permissionSetsRequest = request;
+      void request.then(
+        () => { if (this.permissionSetsRequest === request) this.permissionSetsRequest = undefined; },
+        () => { if (this.permissionSetsRequest === request) this.permissionSetsRequest = undefined; },
+      );
+    }
+    return this.permissionSetsRequest;
+  }
+
+  private getAssignmentsByPrincipals(
+    principalKeys: string[],
+  ): ReturnType<IPermissionAssignmentRepository['getAssignmentsByPrincipals']> {
+    const cacheKey = principalKeys.slice().sort().join('\u0000');
+    const existing = this.principalAssignmentRequests.get(cacheKey);
+    if (existing) return existing;
+
+    const request = this.assignmentRepo.getAssignmentsByPrincipals(principalKeys);
+    this.principalAssignmentRequests.set(cacheKey, request);
+    void request.then(
+      () => { if (this.principalAssignmentRequests.get(cacheKey) === request) this.principalAssignmentRequests.delete(cacheKey); },
+      () => { if (this.principalAssignmentRequests.get(cacheKey) === request) this.principalAssignmentRequests.delete(cacheKey); },
+    );
+    return request;
   }
 
   public async isResourceAllowed(

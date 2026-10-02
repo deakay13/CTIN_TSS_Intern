@@ -30,17 +30,28 @@ export class SupportOrganizationUserDirectoryProvider implements ITssUserDirecto
 }
 
 export class SupportOrganizationTeamMembershipProvider implements ISupportTeamMembershipProvider {
+  private readonly activeTeamRequests = new Map<string, Promise<IPermissionPreviewPrincipal[]>>();
+
   public constructor(
     private readonly teamRepository: Pick<ISupportTeamRepository, 'getActiveTeamsByMemberEmail'>
   ) {}
 
   public async getActiveTeamsForUser(user: IPermissionPreviewUser): Promise<IPermissionPreviewPrincipal[]> {
-    const teams = await this.teamRepository.getActiveTeamsByMemberEmail(user.email);
-    return teams.map((team) => ({
-      type: 'SupportTeam',
-      key: team.teamCode,
-      displayName: team.teamName || team.teamCode,
-      status: 'active',
-    }));
+    const email = user.email.trim().toLowerCase();
+    const existing = this.activeTeamRequests.get(email);
+    if (existing) return existing;
+
+    const request = this.teamRepository.getActiveTeamsByMemberEmail(email).then((teams) => teams.map((team) => ({
+        type: 'SupportTeam' as const,
+        key: team.teamCode,
+        displayName: team.teamName || team.teamCode,
+        status: 'active' as const,
+    })));
+    this.activeTeamRequests.set(email, request);
+    void request.then(
+      () => { if (this.activeTeamRequests.get(email) === request) this.activeTeamRequests.delete(email); },
+      () => { if (this.activeTeamRequests.get(email) === request) this.activeTeamRequests.delete(email); },
+    );
+    return request;
   }
 }

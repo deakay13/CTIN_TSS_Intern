@@ -35,6 +35,8 @@ import ReportSourceQualityPolicy from "../domain/policies/ReportSourceQualityPol
 import { logReportSourceQuality } from "./ReportSourceQualityLogger";
 import type { IReportDetailRepositoryResult } from "../repositories/interfaces/IReportDetailRepository";
 import type { ReportSourceDataBroker } from "./ReportSourceDataBroker";
+import ReportHistoricalFilterPolicy from "../domain/policies/ReportHistoricalFilterPolicy";
+import type { IReportRootCauseRepository } from "../repositories/interfaces/IReportRootCauseRepository";
 
 type ISourceRepository = Pick<IReportRepository, "loadSourceData">;
 
@@ -50,12 +52,14 @@ export class ReportDetailReadService implements Pick<IReportDetailReadService, "
   private readonly continuationPolicy = new ReportDetailContinuationPolicy();
   private readonly customerSlaPolicy = new ReportCustomerSlaPolicy();
   private readonly slaRiskPriorityPolicy = new ReportSlaRiskPriorityPolicy();
+  private readonly historicalFilterPolicy = new ReportHistoricalFilterPolicy();
   private readonly sourceRepository: ISourceRepository;
 
   public constructor(
     private readonly dataRepository: IReportDetailRepository & IReportSlaRiskDetailRepository,
     sourceRepository: ISourceRepository,
     sourceBroker?: Pick<ReportSourceDataBroker, "loadSourceData">,
+    private readonly rootCauseRepository?: IReportRootCauseRepository,
   ) {
     this.sourceRepository = sourceBroker || sourceRepository;
   }
@@ -266,22 +270,26 @@ export class ReportDetailReadService implements Pick<IReportDetailReadService, "
   public async loadCustomerProject(request: IReportDetailContext): Promise<IReportRowsResult<IReportCustomerProjectMetrics>> {
     const normalizedQuery = this.queryService.normalize(request.query);
     const budget = new ReportWorkBudget(undefined, request.signal);
+    const buildStartedAt = new Date().toISOString();
     const source = await this.loadSource(
       normalizedQuery,
       request.resolvedFilter,
       budget,
-      new Date().toISOString(),
+      buildStartedAt,
       request.signal,
       request.dataScope,
     );
-    const ticketIds = source.tickets.map((ticket) => ticket.id).sort((left, right) => left - right);
+    const cutoff = this.reconstruct(normalizedQuery, source, buildStartedAt);
+    const scopedTickets = this.selectReportScopeTickets(normalizedQuery, source, cutoff);
+    const ticketIds = scopedTickets.map((ticket) => ticket.id).sort((left, right) => left - right);
     if (ticketIds.length === 0) {
       const quality = this.finalizeQuality(source, []);
       return { rows: [], dataQuality: quality.dataQuality };
     }
-    const [ticketResult, slaResult] = await Promise.all([
+    const [ticketResult, slaResult, rootCauseResponses] = await Promise.all([
       this.dataRepository.loadTicketRows(ticketIds, budget, request.signal),
       this.dataRepository.loadSlaRows(ticketIds, budget, request.signal),
+      this.rootCauseRepository?.loadByTicketIds(ticketIds, budget, request.signal) ?? Promise.resolve([]),
     ]);
     const quality = this.finalizeQuality(source, [
       ticketResult.quarantineEvidence,
@@ -289,10 +297,11 @@ export class ReportDetailReadService implements Pick<IReportDetailReadService, "
     ]);
     const ticketRows = ticketResult.value;
     const slaRows = slaResult.value.filter((row) => !quality.excludedTicketIds.has(row.ticketId));
-    const includedTickets = source.tickets.filter((ticket) => !quality.excludedTicketIds.has(ticket.id));
+    const includedTickets = scopedTickets.filter((ticket) => !quality.excludedTicketIds.has(ticket.id));
     const ticketRowsById = this.indexUnique(ticketRows, (row) => row.ticketId);
     const slaRowsByTicketId = this.indexUnique(slaRows, (row) => row.ticketId);
     const includedTicketIds = includedTickets.map((ticket) => ticket.id);
+    const includedTicketsById = this.indexUnique(includedTickets, (ticket) => ticket.id);
     this.assertExactKeys(ticketRowsById, includedTicketIds);
     this.assertSubsetKeys(slaRowsByTicketId, includedTicketIds);
 
@@ -312,12 +321,19 @@ export class ReportDetailReadService implements Pick<IReportDetailReadService, "
           severityKey: ticket.severityCode,
         };
         }),
-        ticketSla: slaRows.map((row) => ({
-          ticketId: row.ticketId,
-          status: row.slaStatus,
-          responseTimeMinutes: row.responseMinutesActual,
-          resolutionTimeMinutes: row.resolutionMinutesActual,
-        })),
+        ticketSla: slaRows.map((row) => {
+          const ticket = includedTicketsById.get(row.ticketId)!;
+          const cutoff = Date.parse(normalizedQuery.dateRange.toExclusive);
+          const completedBeforeCutoff = (at: string | undefined): boolean =>
+            at !== undefined && Date.parse(at) < cutoff;
+          return {
+            ticketId: row.ticketId,
+            status: this.reconstructor.reconstructSlaStatus(row.ticketId, source.slaEvents, normalizedQuery.dateRange.toExclusive),
+            responseTimeMinutes: completedBeforeCutoff(ticket.firstResponseAt) ? row.responseMinutesActual : undefined,
+            resolutionTimeMinutes: completedBeforeCutoff(ticket.resolvedAt ?? ticket.closedAt) ? row.resolutionMinutesActual : undefined,
+          };
+        }),
+        rootCauseResponses,
       }),
       dataQuality: quality.dataQuality,
     };
@@ -436,7 +452,7 @@ export class ReportDetailReadService implements Pick<IReportDetailReadService, "
     diagnosticTag?: "rep.drilldown",
   ): Promise<IReportSourceData> {
     try {
-      return await this.sourceRepository.loadSourceData({
+      const source = await this.sourceRepository.loadSourceData({
         fromInclusiveUtc: query.dateRange.fromInclusive,
         toExclusiveUtc: query.dateRange.toExclusive,
         buildStartedAtUtc: buildStartedAt,
@@ -446,6 +462,8 @@ export class ReportDetailReadService implements Pick<IReportDetailReadService, "
         signal,
         diagnosticTag,
       });
+      const cutoff = this.reconstruct(query, source, buildStartedAt);
+      return this.historicalFilterPolicy.apply(source, cutoff, filter);
     } catch (error) {
       if (error instanceof Error && error.name === "AbortError") throw error;
       if (error instanceof Error && error.message === "REPORT_SOURCE_QUALITY_THRESHOLD_EXCEEDED") throw error;
@@ -491,20 +509,48 @@ export class ReportDetailReadService implements Pick<IReportDetailReadService, "
       });
     }
     if (population.kind === "WorkloadEngineer") {
-      return source.tickets
+      return this.selectReportScopeTickets(query, source, cutoff)
         .filter((ticket) => ticket.primaryAssigneeEmail?.trim().toLowerCase() === population.assigneeEmail)
         .map((ticket) => ticket.id)
         .sort((left, right) => left - right);
     }
     if (population.kind === "CustomerProject") {
-      return source.tickets
+      return this.selectReportScopeTickets(query, source, cutoff)
         .filter((ticket) =>
-          (population.customerCode === undefined || ticket.customerCode === population.customerCode) &&
+          (population.isOutOfScope === true
+            ? ticket.scopeResolutionState === "OutOfScope" && ticket.customerCode === population.customerCode
+            : ticket.scopeResolutionState !== "OutOfScope" && (population.customerCode === undefined || ticket.customerCode === population.customerCode)) &&
           (population.projectCode === undefined || ticket.projectCode === population.projectCode))
         .map((ticket) => ticket.id)
         .sort((left, right) => left - right);
     }
     return source.tickets.map((ticket) => ticket.id).sort((left, right) => left - right);
+  }
+
+  private selectReportScopeTickets(
+    query: IReportQuery,
+    source: IReportSourceData,
+    cutoff: ReturnType<ReportStateReconstructor["reconstructCutoffState"]>,
+  ): readonly IReportSourceData["tickets"][number][] {
+    const fromInclusive = Date.parse(query.dateRange.fromInclusive);
+    const toExclusive = Date.parse(query.dateRange.toExclusive);
+    const closedInPeriod = new Set(source.tickets
+      .filter((ticket) => {
+        const closedAt = ticket.closedAt ? Date.parse(ticket.closedAt) : Number.NaN;
+        return closedAt >= fromInclusive && closedAt < toExclusive;
+      })
+      .map((ticket) => ticket.id));
+    source.statusActivities.forEach((activity) => {
+      const occurredAt = Date.parse(activity.occurredAt);
+      if (activity.newStatus === "Closed" && occurredAt >= fromInclusive && occurredAt < toExclusive) {
+        closedInPeriod.add(activity.ticketId);
+      }
+    });
+    return source.tickets.filter((ticket) => {
+      const status = cutoff.ticketStatusByTicketId.get(ticket.id);
+      if (!status) throw new Error("REPORT_CUTOFF_STATE_MISSING");
+      return ["Closed", "Cancelled", "Soft Deleted"].indexOf(status) === -1 || closedInPeriod.has(ticket.id);
+    });
   }
 
   private async hydrateDrilldownRows(
@@ -587,9 +633,11 @@ export class ReportDetailReadService implements Pick<IReportDetailReadService, "
     if (population.kind === "CustomerProject") {
       const customerCode = this.normalizeOptionalCode(population.customerCode);
       const projectCode = this.normalizeOptionalCode(population.projectCode);
-      if (!customerCode && !projectCode) throw new Error("REPORT_DETAIL_REQUEST_INVALID");
+      if (population.isOutOfScope !== undefined && typeof population.isOutOfScope !== "boolean") throw new Error("REPORT_DETAIL_REQUEST_INVALID");
+      if (!customerCode && !projectCode && population.isOutOfScope !== true) throw new Error("REPORT_DETAIL_REQUEST_INVALID");
       return {
         kind: "CustomerProject",
+        ...(population.isOutOfScope === true ? { isOutOfScope: true } : {}),
         ...(customerCode ? { customerCode } : {}),
         ...(projectCode ? { projectCode } : {}),
       };

@@ -1,4 +1,5 @@
 import type { ITicketAssignmentCandidate, ITicketRoutingContext } from '../../contracts/ITicketDependencyGateways';
+import { normalizeRegionCode } from '@features/supportCore';
 
 export const sameAssignmentKey = (left?: unknown, right?: unknown): boolean =>
   Boolean(left && right && String(left).trim().toLocaleLowerCase() === String(right).trim().toLocaleLowerCase());
@@ -20,6 +21,10 @@ export function getAssigneeSupportRegions(
     (candidate.supportCapabilities || []).filter((capability) => sameAssignmentKey(capability.domainKey, context.domainKey)
       && (!context.specializationKey || sameAssignmentKey(capability.specializationKey, context.specializationKey)))
       .map((capability) => capability.region.trim()).filter(Boolean)))).sort();
+}
+
+export function selectAssigneeSupportRegion(regions: readonly string[]): string | undefined {
+  return regions.find((region) => ["NORTH", "CENTRAL", "SOUTH"].includes(normalizeRegionCode(region))) || regions[0];
 }
 
 /** Match one actual capability pair; never combine a Domain with a different skill. */

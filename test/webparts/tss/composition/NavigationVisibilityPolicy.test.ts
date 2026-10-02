@@ -1,6 +1,35 @@
 import {
+  resolveAccessibleLandingPath,
   resolveHiddenSidebarItems,
 } from "../../../../src/webparts/tss/composition/NavigationVisibilityPolicy";
+
+describe("resolveAccessibleLandingPath", () => {
+  it("selects the first granted route and distinguishes pending from fully denied access", () => {
+    expect(resolveAccessibleLandingPath({ reportView: true, ticketRead: true })).toBe("/");
+    expect(resolveAccessibleLandingPath({ reportView: false, intakeRead: false, ticketRead: true })).toBe("/tickets");
+    expect(resolveAccessibleLandingPath({ reportView: false })).toBeUndefined();
+    expect(resolveAccessibleLandingPath({
+      reportView: false,
+      intakeRead: false,
+      ticketRead: false,
+      rmaRead: false,
+      mdmCustomerView: false,
+      mdmDeviceView: false,
+      mdmProjectView: false,
+      mdmImportExecute: false,
+      mdmTicketChannelView: false,
+      slaView: false,
+      frmTemplateView: false,
+      admEmployeeRead: false,
+      admEmployeeSync: false,
+      admTeamManage: false,
+      admRoleManage: false,
+      admPermissionView: false,
+      admRoutingEvaluate: false,
+      admIntakeEmailExclusions: false,
+    })).toBeNull();
+  });
+});
 
 describe("resolveHiddenSidebarItems", () => {
   it("hides every permission-bound destination after explicit denial", () => {
@@ -173,5 +202,18 @@ describe("resolveHiddenSidebarItems", () => {
       },
       ["custom", "tickets"],
     )).toEqual(["custom", "tickets"]);
+  });
+
+  it("keeps the permission-bound menu atomic during the initial access check", () => {
+    expect(resolveHiddenSidebarItems(
+      { reportView: true, ticketRead: true },
+      [],
+      true,
+    )).toEqual([
+      "dashboard", "intakeRequest", "tickets", "rma", "supportCategories", "assets",
+      "supportProjects", "ticketChannels", "projectDataImport", "slaPolicies", "frmTemplates",
+      "frmEmailTemplates", "admEmployees", "admTeams", "admTaxonomy", "admRbac", "admDataScope",
+      "admRouting", "admIntakeEmailExclusions",
+    ]);
   });
 });

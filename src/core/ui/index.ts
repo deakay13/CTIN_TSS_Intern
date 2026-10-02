@@ -36,3 +36,4 @@ export * from "./AuditHistoryPanel";
 export * from "./VariableChipBar/VariableChipBar";
 
 export * from "./table";
+export * from "./EmployeeAvatar";

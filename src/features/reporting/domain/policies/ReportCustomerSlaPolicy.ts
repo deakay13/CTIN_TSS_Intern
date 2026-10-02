@@ -65,13 +65,12 @@ const dimensionCounts = (values: readonly string[]): readonly IReportDimensionCo
   .sort((left, right) => right.count - left.count || compareText(left.key, right.key))
   .slice(0, REPORT_TOP_DIMENSION_LIMIT);
 
-const averageActual = (values: readonly (number | undefined)[]): number | undefined => {
+const percentile90 = (values: readonly (number | undefined)[]): number | undefined => {
   const validValues = values.filter((value): value is number =>
     typeof value === "number" && Number.isFinite(value) && value >= 0,
-  );
+  ).sort((left, right) => left - right);
   if (validValues.length === 0) return undefined;
-  const average = validValues.reduce((total, value) => total + value, 0) / validValues.length;
-  return Math.round(average * 10) / 10;
+  return validValues[Math.ceil(validValues.length * 0.9) - 1];
 };
 
 const latestRootCauseByTicketId = (
@@ -148,8 +147,8 @@ export class ReportCustomerSlaPolicy {
         slaMetCount: slas.filter((sla) => sla?.status === "Met").length,
         slaBreachedCount: slas.filter((sla) => sla?.status === "Breached").length,
         slaNotConfiguredCount: slas.filter((sla) => sla === undefined).length,
-        responseTimeMinutes: averageActual(slas.map((sla) => sla?.responseTimeMinutes)),
-        resolutionTimeMinutes: averageActual(slas.map((sla) => sla?.resolutionTimeMinutes)),
+        responseTimeMinutes: percentile90(slas.map((sla) => sla?.responseTimeMinutes)),
+        resolutionTimeMinutes: percentile90(slas.map((sla) => sla?.resolutionTimeMinutes)),
         topTicketTypes: dimensionCounts(tickets.map((ticket) => ticket.ticketType)),
         topRootCauses: dimensionCounts(tickets.map((ticket) => rootCauseByTicketId.get(ticket.ticketId)?.category).filter((category): category is string => category !== undefined)),
       };
