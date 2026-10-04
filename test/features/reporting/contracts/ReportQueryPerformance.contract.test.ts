@@ -9,6 +9,7 @@ import type { IReportSourceData } from "../../../../src/features/reporting/repos
 import type { IReportDetailReadService } from "../../../../src/features/reporting/services/interfaces/IReportDetailReadService";
 import ReportDetailReadService from "../../../../src/features/reporting/services/ReportDetailReadService";
 import ReportWorkloadReadService from "../../../../src/features/reporting/services/ReportWorkloadReadService";
+import { completeDataQuality, emptyQuarantineEvidence } from "../helpers/reportPhase2Fixtures";
 
 import {
   assertReportQueryEvidence,
@@ -83,6 +84,8 @@ const detailSource: IReportSourceData = {
     { id: 1, ticketId: 1, occurredAt: "2026-07-01T00:00:00.000Z", eventType: "START" },
     { id: 2, ticketId: 1, occurredAt: "2026-07-15T00:00:00.000Z", eventType: "WARN" },
   ],
+  dataQuality: completeDataQuality(1),
+  quarantineEvidence: emptyQuarantineEvidence(),
 };
 
 type DetailReader = IReportDetailReadService & QueryRepository;
@@ -228,23 +231,37 @@ const queryCases: ReadonlyArray<{
           "PrimaryAssigneeId eq 41",
           "TicketType eq 'Incident'",
           "SeverityId eq 1",
-          "Status eq 'Assigned'",
         ],
       },
       {
-        listTitle: "TSS_TicketSLA",
-        allOf: ["SlaStatus eq 'At Risk'"],
+        listTitle: "TSS_Tickets",
+        allOf: [
+          "Id eq 1",
+          "CustomerId eq 11",
+          "ProjectId eq 21",
+          "AssignedTeamId eq 31",
+          "PrimaryAssigneeId eq 41",
+          "TicketType eq 'Incident'",
+          "SeverityId eq 1",
+        ],
       },
       {
         listTitle: "TSS_TicketSLAEvents",
         allOf: [`OccurredAt lt '${sourceBuildStartedAtUtc}'`],
       },
       {
+        listTitle: "TSS_TicketSLAEvents",
+        allOf: [
+          `OccurredAt ge '${sourceFromUtc}'`,
+          `OccurredAt lt '${sourceToUtc}'`,
+        ],
+      },
+      {
         listTitle: "TSS_TicketActivities",
         allOf: [
           `OccurredAt ge '${sourceFromUtc}'`,
           `OccurredAt le '${sourceBuildStartedAtUtc}'`,
-          "ActivityType eq 'Status'",
+          "(ActivityType eq 'Status' or ActivityType eq 'Assign' or ActivityType eq 'Approval')",
         ],
       },
     ],
@@ -291,27 +308,6 @@ const queryCases: ReadonlyArray<{
       listTitle: "TSS_Tickets",
       allOf: ["Id eq 1"],
     }],
-  },
-  {
-    name: "SLA Risk",
-    repository: createDetailRepository,
-    execute: (repository: DetailReader) => repository.loadSlaRisk({
-      query: detailQuery,
-      resolvedFilter,
-      asOfUtc: "2026-07-31T00:00:00.000Z",
-      page: { pageSize: 20 },
-    }),
-    requiresOrder: true,
-    filterRules: [
-      {
-        listTitle: "TSS_Tickets",
-        allOf: ["Id eq 1"],
-      },
-      {
-        listTitle: "TSS_TicketSLA",
-        allOf: ["TicketId/Id eq 1"],
-      },
-    ],
   },
   {
     name: "Workload",

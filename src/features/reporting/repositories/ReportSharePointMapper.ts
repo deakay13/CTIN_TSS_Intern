@@ -1,3 +1,4 @@
+import { REPORT_STATUS_ACTIVITY_TYPES } from "../config/reportSharePointSchema";
 import type {
   IReportSlaEventFact,
   IReportStatusActivityFact,
@@ -237,10 +238,10 @@ export class ReportSharePointMapper {
     return this.withRowIdentity(row, this.rawLookupId(row, "TicketId"), () => {
       this.requiredChoice(
         row.ActivityType,
-        ["Status"],
+        REPORT_STATUS_ACTIVITY_TYPES,
         "TSS_TicketActivities.ActivityType",
       );
-      if (this.isStatusTransitionAudit(row.NewValueJson)) return undefined;
+      if (this.isStatusTransitionAudit(row.NewValueJson, row.ActivityType)) return undefined;
       const previous = this.parseStatusJson(
         row.PreviousValueJson,
         "PreviousValueJson",
@@ -439,7 +440,7 @@ export class ReportSharePointMapper {
     return typeof value.targetStatus === "string" ? value.targetStatus : undefined;
   }
 
-  public isStatusTransitionAudit(value: unknown): boolean {
+  public isStatusTransitionAudit(value: unknown, activityType: unknown = "Status"): boolean {
     let parsed: unknown = value;
     if (typeof value === "string") {
       try {
@@ -456,6 +457,8 @@ export class ReportSharePointMapper {
     const slaStep = parsed.slaStep;
     const hasStatus = this.statusFromRecord(parsed) !== undefined;
     if (hasStatus) return false;
+    // Assignment/approval audits without a status change are not transitions.
+    if (activityType === "Assign" || activityType === "Approval") return true;
 
     const isOutOfScopeSlaStart = parsed.operationType === "CreateOutOfScopeSla" &&
       this.isRecord(slaStep) && slaStep.kind === "startOutOfScope";

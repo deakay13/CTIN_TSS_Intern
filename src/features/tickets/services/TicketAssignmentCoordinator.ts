@@ -52,6 +52,7 @@ export class TicketAssignmentCoordinator {
     }
     if (!command.expectedVersion || command.expectedVersion !== current.version) return this.failure("ConcurrencyConflict", "Ticket version has changed.");
     if (!this.eligibility) return this.failure("NotConfigured", "Ticket assignment eligibility is not configured.");
+    let resolvedAssigneeRegion = command.assigneeRegion?.trim() || current.region;
     try {
       const decision = await this.eligibility.validate({
         teamId: command.teamId,
@@ -64,13 +65,14 @@ export class TicketAssignmentCoordinator {
         routingTechnologyKey: command.routingTechnologyKey !== undefined ? command.routingTechnologyKey : undefined,
       });
       if (!decision.allowed) return this.failure("ValidationFailed", decision.reason || "Ticket assignment is not eligible.");
+      resolvedAssigneeRegion = decision.assigneeRegion?.trim() || resolvedAssigneeRegion;
     } catch (error) {
       return this.failure("DependencyUnavailable", error instanceof Error ? error.message : "Ticket assignment eligibility validation failed.");
     }
     const assigneeId = command.assigneeId.trim().toLowerCase();
     const collaborators = Array.from(new Set((command.collaboratorIds || []).map((value) => value.trim().toLowerCase()).filter((value) => value && value !== assigneeId))).sort();
     if (!this.transitions) {
-      return this.assignLegacy(command, current, assigneeId, collaborators);
+      return this.assignLegacy({ ...command, assigneeRegion: resolvedAssigneeRegion }, current, assigneeId, collaborators);
     }
     if (!this.store.synchronizeAssignmentParticipants || !this.store.updateActivityPersistenceState ||
       (!this.store.listPendingActivities && !this.store.listActivities)) {
@@ -108,7 +110,7 @@ export class TicketAssignmentCoordinator {
       targetStatus: "InProgress",
       changes: previous ? reviveChanges(previous.changes) : {
         status: "InProgress", assignedTeamId: command.teamId, primaryAssigneeId: assigneeId,
-        region: command.assigneeRegion?.trim() || current.region,
+        region: resolvedAssigneeRegion,
         ...(start ? { firstResponseAt: command.occurredAt } : {}), version: this.nextVersion(current),
       },
       assignment: previous?.assignment || { primaryAssigneeId: assigneeId, collaboratorIds: collaborators },

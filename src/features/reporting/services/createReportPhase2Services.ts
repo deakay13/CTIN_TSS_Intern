@@ -14,6 +14,7 @@ import ReportWorkloadService from "./ReportWorkloadService";
 import ReportSourceDataBroker from "./ReportSourceDataBroker";
 import type { ReportPermissionActionCode } from "../constants";
 import type { IReportDataScopeQuery } from "../domain/policies/ReportDataScopeQueryPolicy";
+import type { IReportRepository } from "../repositories/interfaces/IReportRepository";
 
 export interface IReportPhase2Services {
   readonly drilldown: Pick<ReportDrilldownService, "loadPage" | "loadSlaRisk">;
@@ -27,6 +28,8 @@ export interface ICreateReportPhase2ServicesOptions {
   readonly principalEmail?: string;
   readonly query: ReportQueryService;
   readonly filterOptions: ReportFilterOptionService;
+  readonly sourceRepository?: IReportRepository;
+  readonly sourceBroker?: Pick<ReportSourceDataBroker, "loadSourceData">;
   readonly assertAllowed?: (action: ReportPermissionActionCode) => Promise<void>;
   readonly getDataScope: (
     action: "report.kpi.view" | "report.sla_risk.view" | "report.workload.view" | "report.customer_project.view" | "report.sla_timeline.view",
@@ -40,13 +43,16 @@ export const createReportPhase2Services = ({
   principalEmail,
   query,
   filterOptions,
+  sourceRepository: sharedSourceRepository,
+  sourceBroker: sharedSourceBroker,
   assertAllowed = async () => undefined,
   getDataScope,
 }: ICreateReportPhase2ServicesOptions): IReportPhase2Services => {
   const dataRepository = new SharePointReportDetailRepository(context);
-  const sourceRepository = new SharePointReportRepository(context);
-  const sourceBroker = new ReportSourceDataBroker(sourceRepository);
-  const detailReader = new ReportDetailReadService(dataRepository, sourceRepository, sourceBroker);
+  const sourceRepository = sharedSourceRepository || new SharePointReportRepository(context);
+  const sourceBroker = sharedSourceBroker || new ReportSourceDataBroker(sourceRepository);
+  const rootCauseRepository = new SharePointReportRootCauseRepository(context);
+  const detailReader = new ReportDetailReadService(dataRepository, sourceRepository, sourceBroker, rootCauseRepository);
 
   const workloadReader = new ReportWorkloadReadService(dataRepository, sourceRepository, sourceBroker);
   const drilldown = new ReportDrilldownService(

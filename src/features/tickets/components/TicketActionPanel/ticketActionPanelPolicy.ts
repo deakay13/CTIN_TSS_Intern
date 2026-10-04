@@ -3,6 +3,7 @@ import type { TicketActionType } from "./TicketActionPanel";
 
 const capabilityByAction: Partial<Record<TicketActionType, string>> = {
   triage: "canTriage", assign: "canAssign", status: "canWait", resolve: "canResolve",
+  waitApproval: "canApprovePause",
   close: "canClose", approve: "canApprove", reject: "canReject", reopen: "canReopen",
   cancel: "canCancel", escalate: "canEscalate", worklog: "canWorklog", milestone: "canMilestone",
   resolutionContent: "canUpdateResolutionContent",

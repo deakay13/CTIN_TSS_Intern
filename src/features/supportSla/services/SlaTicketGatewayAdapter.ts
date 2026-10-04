@@ -40,6 +40,15 @@ export interface ISlaGatewaySnapshot {
   readonly onsiteDueAt?: Date;
   readonly workaroundDueAt?: Date;
   readonly resolutionDueAt?: Date;
+  readonly pauseRequest?: {
+    readonly status: "PendingApproval" | "Approved" | "Rejected" | "Resumed";
+    readonly waitingReason: "Customer" | "Vendor" | "ApprovedHold" | "InternalBlocker";
+    readonly reason: string;
+    readonly requestedBy: string;
+    readonly requestedAt: Date;
+  };
+  readonly canApprovePause?: boolean;
+  readonly canRejectPause?: boolean;
 }
 
 export interface ISlaTicketAggregateLoader {
@@ -113,7 +122,22 @@ export default class SlaTicketGatewayAdapter {
 
   public async get(ticketId: number): Promise<ISlaGatewaySnapshot | undefined> {
     const aggregate = await this.aggregates.loadByTicketId(ticketId);
-    return aggregate ? this.toGatewaySnapshot(aggregate.snapshot) : undefined;
+    if (!aggregate) return undefined;
+    let authorization: ISlaCommandAuthorizationContext | undefined;
+    try {
+      authorization = this.actorResolver ? await this.actorResolver("TKT") : undefined;
+    } catch {
+      authorization = undefined;
+    }
+    const resource: IDataScopeResourceSnapshot = {
+      id: aggregate.snapshot.ticketId,
+      projectKey: aggregate.snapshot.projectCode || String(aggregate.snapshot.projectId),
+    };
+    return {
+      ...this.toGatewaySnapshot(aggregate.snapshot),
+      canApprovePause: Boolean(authorization?.isResourceAllowed(SLA_PERMISSION_ACTION_CODES.pauseApprove, resource)),
+      canRejectPause: Boolean(authorization?.isResourceAllowed(SLA_PERMISSION_ACTION_CODES.pauseReject, resource)),
+    };
   }
 
   public async signalMilestone(
@@ -235,23 +259,56 @@ export default class SlaTicketGatewayAdapter {
     void updated;
   }
 
-  public async pause(ticketId: number, reason: string, occurredAt: Date): Promise<void> {
+  public async pause(ticketId: number, reason: string, occurredAt: Date, _operationKey?: string, _correlationId?: string, note?: string): Promise<void> {
     const aggregate = await this.load(ticketId);
     const waitingReason = reason.trim();
-    if (waitingReason === "Vendor" || waitingReason === "InternalBlocker") return;
+    const requestReason = note?.trim() || waitingReason;
     if (aggregate.snapshot.activePause?.status === "PendingApproval" &&
-      aggregate.snapshot.activePause.reason === reason.trim()) return;
+      (aggregate.snapshot.activePause.reason === requestReason || aggregate.snapshot.activePause.reason === waitingReason)) return;
     const actor = await this.resolveActor("TKT", aggregate, SLA_PERMISSION_ACTION_CODES.ticketOperate);
     const requested = this.control.requestPause(aggregate, {
-      ticketStatus: waitingReason === "ApprovedHold" ? "ApprovedHold" : "WaitingCustomer",
-      reason,
+      ticketStatus: waitingReason === "ApprovedHold"
+        ? "ApprovedHold"
+        : waitingReason === "Vendor"
+          ? "WaitingVendor"
+          : waitingReason === "InternalBlocker"
+            ? "InternalBlocker"
+            : "WaitingCustomer",
+      reason: requestReason,
       actor,
       occurredAt,
     });
     await this.integration.persistAggregate(requested);
   }
 
-  public async resume(ticketId: number, occurredAt: Date): Promise<void> {
+  public async approvePause(ticketId: number, occurredAt: Date, note?: string): Promise<string> {
+    const aggregate = await this.load(ticketId);
+    const pause = aggregate.snapshot.activePause;
+    if (!pause) throw new Error("Ticket SLA không có yêu cầu tạm dừng đang chờ duyệt.");
+    const actor = await this.resolveActor("TKT", aggregate, SLA_PERMISSION_ACTION_CODES.pauseApprove);
+    if (pause.status !== "Approved") {
+      const approved = this.control.approvePause(aggregate, {
+        actor,
+        occurredAt,
+        note,
+      });
+      await this.integration.persistAggregate(approved);
+    }
+    return this.ticketWaitingReason(pause.ticketStatus);
+  }
+
+  public async rejectPause(ticketId: number, occurredAt: Date, note: string): Promise<void> {
+    const aggregate = await this.load(ticketId);
+    if (!aggregate.snapshot.activePause) return;
+    const rejected = this.control.rejectPause(aggregate, {
+      actor: await this.resolveActor("TKT", aggregate, SLA_PERMISSION_ACTION_CODES.pauseReject),
+      occurredAt,
+      note,
+    });
+    await this.integration.persistAggregate(rejected);
+  }
+
+  public async resume(ticketId: number, occurredAt: Date, _operationKey?: string, _correlationId?: string): Promise<void> {
     const aggregate = await this.load(ticketId);
     // TKT can move Waiting -> InProgress even when the waiting reason did
     // not create an approved SLA pause (for example Vendor/InternalBlocker).
@@ -261,6 +318,7 @@ export default class SlaTicketGatewayAdapter {
       ticketStatus: "InProgress",
       actor: await this.resolveActor("SLA", aggregate, SLA_PERMISSION_ACTION_CODES.resume),
       occurredAt,
+      calendar: this.calendar(aggregate),
     });
     await this.integration.persistAggregate(resumed);
   }
@@ -341,7 +399,20 @@ export default class SlaTicketGatewayAdapter {
       onsiteDueAt: due?.onsite?.dueAt || snapshot.persistedDueAt?.onsite,
       workaroundDueAt: due?.workaround?.dueAt || snapshot.persistedDueAt?.workaround,
       resolutionDueAt: due?.resolution?.dueAt || snapshot.persistedDueAt?.resolution,
+      pauseRequest: snapshot.activePause ? {
+        status: snapshot.activePause.status,
+        waitingReason: this.ticketWaitingReason(snapshot.activePause.ticketStatus),
+        reason: snapshot.activePause.reason,
+        requestedBy: snapshot.activePause.requestedBy.displayName,
+        requestedAt: snapshot.activePause.requestedAt,
+      } : undefined,
     };
+  }
+
+  private ticketWaitingReason(status: NonNullable<ITicketSlaSnapshot["activePause"]>["ticketStatus"]): "Customer" | "Vendor" | "ApprovedHold" | "InternalBlocker" {
+    if (status === "WaitingVendor") return "Vendor";
+    if (status === "InternalBlocker") return "InternalBlocker";
+    return status === "ApprovedHold" ? "ApprovedHold" : "Customer";
   }
 
   private async resolveActor(

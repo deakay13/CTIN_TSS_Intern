@@ -1,9 +1,10 @@
 import * as React from "react";
-import { useLocation } from "react-router-dom";
+import { Navigate, useLocation } from "react-router-dom";
 
 import { INTAKE_PERMISSION_ACTION_CODES } from "@features/intakeRequest/constants";
 import { useIntakeAccess } from "@features/intakeRequest/components/IntakeAccessContext";
 import { Layout, type LayoutProps } from "@features/layout";
+import { PageState } from "@core/ui/page/PageState";
 import { MDM_PERMISSION_ACTION_CODES } from "@features/supportCatalog/constants";
 import { useMdmAccess } from "@features/supportCatalog/ui/MdmAccessContext";
 import {
@@ -14,6 +15,7 @@ import { RMA_PERMISSION_ACTION_CODES, useRmaAccess } from "@features/rma";
 
 import { useNavigationAccess } from "./NavigationAccessContext";
 import {
+  resolveAccessibleLandingPath,
   resolveHiddenSidebarItems,
   type INavigationPermissionSnapshot,
 } from "./NavigationVisibilityPolicy";
@@ -23,6 +25,7 @@ export interface IPermissionAwareLayoutProps extends LayoutProps {
     INavigationPermissionSnapshot,
     "ticketRead" | "frmTemplateView"
   >;
+  readonly runtimePermissionsLoading: boolean;
 }
 
 export const PermissionAwareLayout: React.FC<IPermissionAwareLayoutProps> = (props) => {
@@ -39,8 +42,14 @@ export const PermissionAwareLayout: React.FC<IPermissionAwareLayoutProps> = (pro
   const mdmReady = !mdm.isLoading && !mdm.error;
   const intakeReady = !intake.isLoading && !intake.error;
   const admReady = !adm.isLoading && !adm.error;
+  const permissionsLoading = props.runtimePermissionsLoading
+    || navigation.isLoading
+    || rma.isLoading
+    || mdm.isLoading
+    || intake.isLoading
+    || adm.isLoading;
 
-  const hiddenSidebarItems = resolveHiddenSidebarItems({
+  const permissions: INavigationPermissionSnapshot = {
     ...runtimePermissions,
     reportView: navigationReady ? navigation.access?.reportView : undefined,
     slaView: navigationReady ? navigation.access?.slaView : undefined,
@@ -58,7 +67,13 @@ export const PermissionAwareLayout: React.FC<IPermissionAwareLayoutProps> = (pro
     admPermissionView: admReady ? adm.access.can(PERMISSION_ACTION_CODES.ADM_PERMISSION_VIEW) : undefined,
     admRoutingEvaluate: admReady ? adm.access.can(PERMISSION_ACTION_CODES.ADM_ROUTING_EVALUATE) : undefined,
     admIntakeEmailExclusions: admReady ? adm.access.can(PERMISSION_ACTION_CODES.ADM_INTAKE_EMAIL_EXCLUSION_MANAGE) : undefined,
-  }, props.hiddenSidebarItems);
+  };
+  const hiddenSidebarItems = resolveHiddenSidebarItems(
+    permissions,
+    props.hiddenSidebarItems,
+    permissionsLoading,
+  );
+  const landingPath = resolveAccessibleLandingPath(permissions);
 
   const isRmaRoute = props.route.key === "assets"
     && new URLSearchParams(location.search).get("section") === "rma";
@@ -66,5 +81,13 @@ export const PermissionAwareLayout: React.FC<IPermissionAwareLayoutProps> = (pro
     ? { ...props.route, label: "RMA", icon: "Repair", description: "Theo dõi bảo hành, sửa chữa và thay thế thiết bị." }
     : props.route;
 
-  return <Layout {...layoutProps} route={route} hiddenSidebarItems={hiddenSidebarItems} />;
+  if (route.key === "dashboard" && permissions.reportView === false && landingPath) {
+    return <Navigate to={landingPath} replace />;
+  }
+
+  const children = route.key === "dashboard" && landingPath === null
+    ? <PageState kind="empty" message="Bạn chưa được cấp quyền sử dụng hệ thống TSS. Vui lòng liên hệ quản trị viên để được cấp quyền." />
+    : props.children;
+
+  return <Layout {...layoutProps} route={route} hiddenSidebarItems={hiddenSidebarItems}>{children}</Layout>;
 };

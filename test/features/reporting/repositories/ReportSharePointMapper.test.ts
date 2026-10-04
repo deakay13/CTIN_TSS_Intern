@@ -228,6 +228,25 @@ describe("ReportSharePointMapper", () => {
     });
   });
 
+  it.each([
+    ["Assign", "New", "InProgress", "In Progress"],
+    ["Approval", "Resolved", "Closed", "Closed"],
+  ])("maps %s journals that change ticket status", (activityType, previous, target, expected) => {
+    expect(mapper.mapStatusActivity({
+      Id: 32, TicketIdId: 5, ActivityType: activityType,
+      OccurredAt: "2026-07-03T01:02:03.000Z",
+      PreviousValueJson: JSON.stringify({ status: previous }),
+      NewValueJson: JSON.stringify({ targetStatus: target, changes: { status: target } }),
+    })).toMatchObject({ previousStatus: previous, newStatus: expected });
+  });
+
+  it.each(["Assign", "Approval"])("ignores %s audits without a status transition", (activityType) => {
+    expect(mapper.mapStatusActivity({
+      Id: 33, TicketIdId: 5, ActivityType: activityType,
+      NewValueJson: JSON.stringify({ changes: { assignedTeamId: 2 } }),
+    })).toBeUndefined();
+  });
+
   it("maps completed TKT transition journals from changes.status", () => {
     expect(mapper.mapStatusActivity({
       Id: 32,

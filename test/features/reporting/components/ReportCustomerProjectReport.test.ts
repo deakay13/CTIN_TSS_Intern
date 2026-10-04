@@ -49,8 +49,8 @@ it("uses Vietnamese customer/project cards on mobile and shows unavailable value
   const renderer = create(React.createElement(ReportCustomerProjectReport, { layoutMode: "mobile", onDrilldown: jest.fn(), onExport: jest.fn(), onRetry: jest.fn(), state: { kind: "ready", rows: [row, customerOnly, outOfScopeCustomer, projectOnly], dataQuality: completeDataQuality() } }));
   expect(renderer.root.findAllByProps({ "data-report-row": "customer-project-card" })).toHaveLength(4);
   expect(JSON.stringify(renderer.toJSON())).toContain("Chưa cấu hình");
-  expect(JSON.stringify(renderer.toJSON())).toContain("Thời gian phản hồi trung bình");
-  expect(JSON.stringify(renderer.toJSON())).toContain("Thời gian giải quyết trung bình");
+  expect(JSON.stringify(renderer.toJSON())).toContain("Thời gian phản hồi P90");
+  expect(JSON.stringify(renderer.toJSON())).toContain("Thời gian giải quyết P90");
   expect(JSON.stringify(renderer.toJSON())).toContain("—");
   expect(JSON.stringify(renderer.toJSON())).not.toContain("N/A");
   expect(JSON.stringify(renderer.toJSON())).toContain("Loại phiếu: ");
@@ -65,7 +65,7 @@ it("uses Vietnamese customer/project cards on mobile and shows unavailable value
 it.each(["tablet", "desktop"] as const)("renders every Customer/Project metric in %s table mode", (layoutMode) => {
   const onDrilldown = jest.fn();
   create(React.createElement(ReportCustomerProjectReport, { layoutMode, onDrilldown, onExport: jest.fn(), onRetry: jest.fn(), state: { kind: "ready", rows: [row, customerOnly, outOfScopeCustomer, projectOnly], dataQuality: completeDataQuality() } }));
-  expect(renderedColumns.map((column) => column.name)).toEqual(expect.arrayContaining(["Khách hàng", "Dự án", "Số lượng", "Đạt SLA", "Vi phạm SLA", "Chưa cấu hình", "Phản hồi trung bình (phút)", "Giải quyết trung bình (phút)", "Loại phiếu", "Nguyên nhân gốc", "Chi tiết"]));
+  expect(renderedColumns.map((column) => column.name)).toEqual(expect.arrayContaining(["Khách hàng", "Dự án", "Số lượng", "Đạt SLA", "Vi phạm SLA", "Chưa cấu hình", "Phản hồi P90 (phút)", "Giải quyết P90 (phút)", "Loại phiếu", "Nguyên nhân gốc", "Chi tiết"]));
   const projectCell = create(renderedColumns.find((column) => column.key === "project")!.onRender!(outOfScopeCustomer) as React.ReactElement);
   expect(JSON.stringify(projectCell.toJSON())).toContain("Bổ sung sau");
   const drilldown = renderedColumns.find((column) => column.key === "drilldown");

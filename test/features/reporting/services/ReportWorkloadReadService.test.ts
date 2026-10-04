@@ -104,6 +104,23 @@ describe("ReportWorkloadReadService", () => {
     }));
   });
 
+  it("includes an older ticket that remains active at the cutoff", async () => {
+    const loadWorklogs = jest.fn().mockResolvedValue({ value: [], quarantineEvidence: emptyQuarantineEvidence() });
+    const service = new ReportWorkloadReadService(
+      { loadWorklogs },
+      { loadSourceData: jest.fn().mockResolvedValue(source({
+        tickets: [ticket({ createdAt: "2026-06-01T00:00:00.000Z" })],
+      })) },
+    );
+
+    const result = await service.loadWorkload(request);
+
+    expect(result.rows).toEqual(expect.arrayContaining([
+      expect.objectContaining({ groupKind: "Engineer", assigned: 1, inProgress: 1 }),
+    ]));
+    expect(loadWorklogs).toHaveBeenCalledWith(expect.objectContaining({ ticketIds: [1] }));
+  });
+
   it("uses stable identifiers when an option snapshot has no matching label and does not log raw Workload data", async () => {
     const consoleLog = jest.spyOn(console, "log").mockImplementation();
     const service = new ReportWorkloadReadService(
@@ -127,19 +144,11 @@ describe("ReportWorkloadReadService", () => {
     }
   });
 
-  it.each([
-    [
-      "the ticket had closed before cutoff",
-      source({ tickets: [ticket({ currentStatus: "Closed" })] }),
-    ],
-    [
-      "the BREACH event occurred exactly at cutoff",
-      source({ slaEvents: [
-        slaEvent({ id: 201, eventType: "START", occurredAt: "2026-07-01T00:00:00.000Z" }),
-        slaEvent({ id: 202, occurredAt: cutoff }),
-      ] }),
-    ],
-  ] as const)("does not count overdue when %s", async (_caseName, reportSource) => {
+  it("does not count overdue when the BREACH event occurred exactly at cutoff", async () => {
+    const reportSource = source({ slaEvents: [
+      slaEvent({ id: 201, eventType: "START", occurredAt: "2026-07-01T00:00:00.000Z" }),
+      slaEvent({ id: 202, occurredAt: cutoff }),
+    ] });
     const service = new ReportWorkloadReadService(
       { loadWorklogs: jest.fn().mockResolvedValue({ value: [], quarantineEvidence: emptyQuarantineEvidence() }) },
       { loadSourceData: jest.fn().mockResolvedValue(reportSource) },
@@ -152,6 +161,15 @@ describe("ReportWorkloadReadService", () => {
     ]));
   });
 
+  it("omits a ticket that was already closed before the selected period", async () => {
+    const service = new ReportWorkloadReadService(
+      { loadWorklogs: jest.fn().mockResolvedValue({ value: [], quarantineEvidence: emptyQuarantineEvidence() }) },
+      { loadSourceData: jest.fn().mockResolvedValue(source({ tickets: [ticket({ currentStatus: "Closed", closedAt: "2026-06-20T00:00:00.000Z" })] })) },
+    );
+
+    await expect(service.loadWorkload(request)).resolves.toMatchObject({ rows: [] });
+  });
+
   it("fails safely when a Ticket SLA has no reconstructable history at cutoff", async () => {
     const loadWorklogs = jest.fn().mockResolvedValue({ value: [], quarantineEvidence: emptyQuarantineEvidence() });
     const service = new ReportWorkloadReadService(
@@ -160,6 +178,6 @@ describe("ReportWorkloadReadService", () => {
     );
 
     await expect(service.loadWorkload(request)).rejects.toThrow("REPORT_SLA_HISTORY_MISSING");
-    expect(loadWorklogs).toHaveBeenCalledTimes(1);
+    expect(loadWorklogs).not.toHaveBeenCalled();
   });
 });

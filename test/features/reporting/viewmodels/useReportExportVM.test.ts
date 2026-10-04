@@ -140,7 +140,7 @@ describe("useReportExportVM", () => {
     const hook = await renderExportHook(service);
 
     await act(async () => { await hook.getResult().prepare(); });
-    expect(hook.getResult()).toMatchObject({ state: "error", error: "Bạn không có quyền xuất báo cáo." });
+    expect(hook.getResult()).toMatchObject({ state: "error", error: "Bạn không có quyền truy cập vào Tổng quan & Báo cáo của hệ thống TSS." });
 
     await act(async () => { await hook.getResult().prepare(); });
     expect(hook.getResult()).toMatchObject({ state: "error", error: "Không thể xuất báo cáo. Vui lòng thử lại." });

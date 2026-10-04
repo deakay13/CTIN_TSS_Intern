@@ -15,6 +15,7 @@ export type IReportWorkloadState =
 
 export interface IUseReportWorkloadVMOptions {
   readonly service: Pick<ReportWorkloadService, "load">;
+  readonly enabled?: boolean;
   readonly query: IReportQuery;
   readonly options: IReportFilterOptionSnapshot;
   onOpenEngineer(query: IReportQuery, population: ReportDrilldownPopulation): void;
@@ -34,6 +35,7 @@ export const useReportWorkloadVM = ({
   query,
   options,
   onOpenEngineer,
+  enabled = true,
 }: IUseReportWorkloadVMOptions): IReportWorkloadVM => {
   const [state, setState] = React.useState<IReportWorkloadState>({ kind: "idle" });
   const controllerRef = React.useRef<AbortController>();
@@ -66,13 +68,14 @@ export const useReportWorkloadVM = ({
 
   React.useLayoutEffect(() => {
     contextRef.current = { service, query, options, onOpenEngineer };
-    void load();
+    if (enabled) void load();
+    else setState({ kind: "idle" });
     return () => {
       generationRef.current += 1;
       controllerRef.current?.abort();
       controllerRef.current = undefined;
     };
-  }, [load, service, queryKey, options, onOpenEngineer]);
+  }, [load, service, queryKey, options, onOpenEngineer, enabled]);
 
   React.useEffect(() => () => {
     mountedRef.current = false;

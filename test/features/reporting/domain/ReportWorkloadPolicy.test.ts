@@ -166,11 +166,11 @@ describe("ReportWorkloadPolicy", () => {
 
     expect(rows).toEqual(expect.arrayContaining([
       expect.objectContaining({
-        groupKind: "SupportTeam", groupKey: "31", assigned: 2, waiting: 1, closed: 1,
+        groupKind: "SupportTeam", groupKey: "31", assigned: 1, waiting: 1, closed: 1,
         overdue: { kind: "count", value: 1 }, worklogDuration: { kind: "minutes", value: 45 },
       }),
       expect.objectContaining({
-        groupKind: "Engineer", groupKey: "engineer@ctin.vn", assigned: 2, waiting: 1, closed: 1,
+        groupKind: "Engineer", groupKey: "engineer@ctin.vn", assigned: 1, waiting: 1, closed: 1,
         overdue: { kind: "count", value: 1 }, worklogDuration: { kind: "minutes", value: 45 },
       }),
     ]));

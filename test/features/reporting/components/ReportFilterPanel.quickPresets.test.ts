@@ -3,8 +3,8 @@ jest.mock("../../../../src/core/ui", () => {
   return {
     DateField: () => null,
     MultiSelectDropdown: () => null,
-    SidePanel: ({ children }: { readonly children?: unknown }) =>
-      ReactRenderer.createElement("side-panel", undefined, children),
+    SidePanel: ({ children, footer }: { readonly children?: unknown; readonly footer?: unknown }) =>
+      ReactRenderer.createElement("side-panel", undefined, children, footer),
   };
 });
 
@@ -25,9 +25,18 @@ const query = new ReportQueryService().createDefaultQuery(
 );
 const RENDERED_AT = "2026-08-12T10:00:00.000Z";
 const CLICKED_AT = "2026-08-12T10:12:00.000Z";
+const OriginalDate = Date;
+let currentTime = RENDERED_AT;
+
+const TestDate = function (...args: unknown[]): Date {
+  return Reflect.construct(OriginalDate, args.length ? args : [currentTime]) as Date;
+} as unknown as DateConstructor;
+Object.setPrototypeOf(TestDate, OriginalDate);
+Object.defineProperty(TestDate, "prototype", { value: OriginalDate.prototype });
+TestDate.now = () => OriginalDate.parse(currentTime);
 const styles = readFileSync(resolve(
   process.cwd(),
-  "src/features/reporting/pages/ReportDashboardPage.module.scss",
+  "src/features/reporting/styles/ReportDashboardPage.module.scss",
 ), "utf8");
 
 const createVM = (): IReportDashboardVM => ({
@@ -67,6 +76,27 @@ const findPresetButton = (renderer: ReactTestRenderer, label: string) => findPre
   .find((button) => button.children.join("") === label);
 
 describe("ReportFilterPanel quick date presets", () => {
+  it("follows the header quarter choice and resets to the current month", () => {
+    currentTime = CLICKED_AT;
+    globalThis.Date = TestDate as DateConstructor;
+    const vm = createVM();
+    const renderer = create(React.createElement(ReportFilterPanel, {
+      vm, isOpen: true, onDismiss: jest.fn(), appliedPresetKey: "thisQuarter",
+    }));
+    expect(findPresetButton(renderer, "Quý này")!.props["aria-pressed"]).toBe(true);
+    const reset = renderer.root.findAll((node) => node.props.text === "Xóa bộ lọc" && typeof node.props.onClick === "function")[0];
+    expect(reset.props.disabled).toBe(false);
+    act(() => { reset.props.onClick(); });
+    expect(vm.updateDraftDateRange).toHaveBeenLastCalledWith({
+      fromInclusive: "2026-07-31T17:00:00.000Z", toExclusive: CLICKED_AT, timeZone: "Asia/Ho_Chi_Minh",
+    });
+    renderer.unmount();
+  });
+  beforeEach(() => {
+    currentTime = RENDERED_AT;
+    globalThis.Date = TestDate as DateConstructor;
+  });
+  afterEach(() => { globalThis.Date = OriginalDate; });
   it.each([
     ["Tháng này", "2026-07-31T17:00:00.000Z", CLICKED_AT],
     ["Tháng trước", "2026-06-30T17:00:00.000Z", "2026-07-31T17:00:00.000Z"],
@@ -76,14 +106,12 @@ describe("ReportFilterPanel quick date presets", () => {
   ])(
     "publishes the valid UTC+7 range for %s when clicked",
     (label, fromInclusive, toExclusive) => {
-      jest.useFakeTimers();
-      jest.setSystemTime(new Date(RENDERED_AT));
       try {
         const vm = createVM();
         const renderer = renderPanel(vm);
         const preset = findPresetButton(renderer, label);
 
-        jest.setSystemTime(new Date(CLICKED_AT));
+        currentTime = CLICKED_AT;
         act(() => { preset!.props.onClick(); });
 
         expect(vm.updateDraftDateRange).toHaveBeenLastCalledWith({
@@ -93,14 +121,13 @@ describe("ReportFilterPanel quick date presets", () => {
         });
         expect(Date.parse(toExclusive)).toBeLessThanOrEqual(Date.parse(CLICKED_AT));
       } finally {
-        jest.useRealTimers();
+        globalThis.Date = OriginalDate;
       }
     },
   );
 
   it("uses the Vietnamese year-to-date label and exposes the selected preset", () => {
-    jest.useFakeTimers();
-    jest.setSystemTime(new Date(CLICKED_AT));
+    currentTime = CLICKED_AT;
     try {
       const renderer = renderPanel(createVM());
 
@@ -111,15 +138,19 @@ describe("ReportFilterPanel quick date presets", () => {
         "Từ đầu năm",
         "30 ngày qua",
       ]);
-      expect(findPresetButton(renderer, "30 ngày qua")!.props["aria-pressed"]).toBe(true);
+      expect(findPresetButton(renderer, "30 ngày qua")!.props["aria-pressed"]).toBe(false);
       expect(findPresetButton(renderer, "Từ đầu năm")!.props["aria-pressed"]).toBe(false);
 
       act(() => { findPresetButton(renderer, "Từ đầu năm")!.props.onClick(); });
+      const selectedRange = { fromInclusive: "2025-12-31T17:00:00.000Z", toExclusive: CLICKED_AT, timeZone: "Asia/Ho_Chi_Minh" as const };
+      act(() => { renderer.update(React.createElement(ReportFilterPanel, {
+        vm: { ...createVM(), draftQuery: { ...query, dateRange: selectedRange } }, isOpen: true, onDismiss: jest.fn(),
+      })); });
 
       expect(findPresetButton(renderer, "Từ đầu năm")!.props["aria-pressed"]).toBe(true);
       expect(findPresetButton(renderer, "30 ngày qua")!.props["aria-pressed"]).toBe(false);
     } finally {
-      jest.useRealTimers();
+      globalThis.Date = OriginalDate;
     }
   });
 
@@ -132,5 +163,18 @@ describe("ReportFilterPanel quick date presets", () => {
     expect(styles).toContain("min-height: 44px");
     expect(styles).toContain("touch-action: manipulation;");
     expect(styles).toContain("&:focus-visible");
+  });
+
+  it("shows the last included date for a cutoff at midnight today", () => {
+    currentTime = "2026-10-01T10:00:00.000Z";
+    const dateRange = {
+      fromInclusive: "2026-08-31T17:00:00.000Z",
+      toExclusive: "2026-09-30T17:00:00.000Z",
+      timeZone: "Asia/Ho_Chi_Minh" as const,
+    };
+    const vm = createVM();
+    const renderer = renderPanel({ ...vm, draftQuery: { ...query, dateRange } });
+    expect(renderer.root.findByProps({ label: "Đến ngày" }).props.value).toBe("30/09/2026");
+    renderer.unmount();
   });
 });

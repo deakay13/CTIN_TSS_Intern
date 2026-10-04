@@ -1,4 +1,4 @@
-import { Icon, PrimaryButton, Spinner, SpinnerSize } from "@fluentui/react";
+import { DefaultButton, PrimaryButton } from "@fluentui/react";
 import * as React from "react";
 
 import styles from "../styles/ReportDashboardPage.module.scss";
@@ -14,20 +14,19 @@ export const ReportRebuildAction: React.FC<IReportRebuildActionProps> = ({
   canCancel,
   canRebuild,
   onRebuild,
+  onCancel,
 }) => (
   <div className={styles.action}>
-    <PrimaryButton
-      text={canCancel ? "Đang tính..." : "Làm mới"}
-      disabled={!canRebuild || Boolean(canCancel)}
-      onRenderIcon={() => (
-        canCancel ? (
-          <Spinner size={SpinnerSize.xSmall} className={styles.buttonSpinner} />
-        ) : (
-          <Icon iconName="Refresh" />
-        )
-      )}
-      onClick={onRebuild}
-    />
+    {canCancel ? (
+      <DefaultButton text="Hủy tính toán" onClick={onCancel} />
+    ) : (
+      <PrimaryButton
+        text="Tính lại"
+        iconProps={{ iconName: "Refresh" }}
+        disabled={!canRebuild}
+        onClick={onRebuild}
+      />
+    )}
   </div>
 );
 

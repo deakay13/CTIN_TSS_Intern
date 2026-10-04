@@ -1,5 +1,4 @@
 import {
-  DatePicker,
   DefaultButton,
   Dropdown,
   initializeIcons,
@@ -8,14 +7,25 @@ import {
   ResponsiveMode,
   setResponsiveMode,
 } from "@fluentui/react";
-import type { IDropdownOption } from "@fluentui/react";
 import * as React from "react";
 import { create, type ReactTestRenderer } from "react-test-renderer";
 
 import ReportFilterPanel from "../../../../src/features/reporting/components/ReportFilterPanel";
+import { DateField, MultiSelectDropdown } from "../../../../src/core/ui";
 import type { IReportFilterOptionSnapshot } from "../../../../src/features/reporting/domain/models/ReportFilterOptions";
 import type { IReportDashboardVM } from "../../../../src/features/reporting/viewmodels/useReportDashboardVM";
 import ReportQueryService from "../../../../src/features/reporting/services/ReportQueryService";
+
+jest.mock("../../../../src/core/ui", () => {
+  const actual = jest.requireActual("../../../../src/core/ui");
+  const ReactRuntime = require("react");
+  return {
+    ...actual,
+    SidePanel: ({ isOpen, children, footer }: { isOpen: boolean; children: unknown; footer?: unknown }) => isOpen
+      ? ReactRuntime.createElement("section", null, children, footer)
+      : null,
+  };
+});
 
 const testDocument = globalThis.document as unknown as { body?: { getAttribute?: unknown } } | undefined;
 if (testDocument?.body && typeof testDocument.body.getAttribute !== "function") {
@@ -107,12 +117,18 @@ const createVM = (
   ...overrides,
 });
 
-const renderPanel = (vm = createVM()): ReactTestRenderer => create(
-  React.createElement(ReportFilterPanel, { vm }),
-);
+const renderPanel = (vm = createVM()): ReactTestRenderer => {
+  const renderer = create(React.createElement(ReportFilterPanel, {
+    isOpen: true,
+    onDismiss: jest.fn(),
+    vm,
+  }));
+  renderer.root.findByProps({ "aria-controls": "advanced-filter-grid" }).props.onClick();
+  return renderer;
+};
 
 const findDropdown = (renderer: ReactTestRenderer, label: string) => renderer.root
-  .findAllByType(Dropdown)
+  .findAllByType(MultiSelectDropdown)
   .find((dropdown) => dropdown.props.label === label)!;
 
 const textContent = (renderer: ReactTestRenderer): string => {
@@ -134,30 +150,30 @@ describe("ReportFilterPanel", () => {
 
     expect(groups.map((group) => group.props["data-filter-group"])).toEqual([
       "time",
-      "region",
       "customer",
       "project",
+      "region",
       "team",
       "assignee",
-      "ticket-type",
+      "ticketType",
       "severity",
       "status",
-      "sla-status",
+      "slaStatus",
     ]);
-    expect(renderer.root.findAllByType(DatePicker)).toHaveLength(2);
-    expect(renderer.root.findAllByType(Dropdown)).toHaveLength(9);
-    expect(renderer.root.findAllByType(Dropdown).map((control) => control.props.label)).toEqual([
-      "Khu vực",
+    expect(renderer.root.findAllByType(DateField)).toHaveLength(2);
+    expect(renderer.root.findAllByType(MultiSelectDropdown)).toHaveLength(9);
+    expect(renderer.root.findAllByType(MultiSelectDropdown).map((control) => control.props.label)).toEqual([
       "Khách hàng",
       "Dự án",
+      "Khu vực",
       "Nhóm hỗ trợ",
-      "Nhân sự phụ trách",
-      "Loại phiếu",
-      "Mức độ nghiêm trọng",
-      "Trạng thái",
+      "Người hỗ trợ",
+      "Loại ticket",
+      "Độ nghiêm trọng",
+      "Trạng thái xử lý",
       "Trạng thái SLA",
     ]);
-    expect(renderer.root.findAllByType(DatePicker).map((control) => control.props.label)).toEqual([
+    expect(renderer.root.findAllByType(DateField).map((control) => control.props.label)).toEqual([
       "Từ ngày",
       "Đến ngày",
     ]);
@@ -177,20 +193,20 @@ describe("ReportFilterPanel", () => {
       },
     }));
 
-    expect(findDropdown(renderer, "Dự án").props.options.map((option: IDropdownOption) => option.key))
+    expect(findDropdown(renderer, "Dự án").props.options.map((option: { value: string }) => option.value))
       .toEqual(["PRJ-A"]);
-    expect(findDropdown(renderer, "Nhân sự phụ trách").props.options
-      .map((option: IDropdownOption) => option.key))
+    expect(findDropdown(renderer, "Người hỗ trợ").props.options
+      .map((option: { value: string }) => option.value))
       .toEqual(["user-b@ctin.vn"]);
   });
 
   it("publishes exact UTC+7 day boundaries for both calendar controls", () => {
     const vm = createVM();
     const renderer = renderPanel(vm);
-    const [fromPicker, toPicker] = renderer.root.findAllByType(DatePicker);
+    const [fromPicker, toPicker] = renderer.root.findAllByType(DateField);
 
-    fromPicker.props.onSelectDate(new Date(2026, 5, 15));
-    toPicker.props.onSelectDate(new Date(2026, 6, 16));
+    fromPicker.props.onChange("15/06/2026");
+    toPicker.props.onChange("16/07/2026");
 
     expect(vm.updateDraftDateRange).toHaveBeenNthCalledWith(1, {
       fromInclusive: "2026-06-14T17:00:00.000Z",
@@ -198,7 +214,7 @@ describe("ReportFilterPanel", () => {
       timeZone: "Asia/Ho_Chi_Minh",
     });
     expect(vm.updateDraftDateRange).toHaveBeenNthCalledWith(2, {
-      fromInclusive: "2026-07-01T17:00:00.000Z",
+      fromInclusive: "2026-06-30T17:00:00.000Z",
       toExclusive: "2026-07-16T17:00:00.000Z",
       timeZone: "Asia/Ho_Chi_Minh",
     });
@@ -249,9 +265,9 @@ describe("ReportFilterPanel", () => {
     const renderer = renderPanel(vm);
     const region = findDropdown(renderer, "Khu vực");
 
-    expect(region.props.selectedKeys).toEqual(["North"]);
-    region.props.onChange(undefined, { key: "South", text: "Miền Nam", selected: true });
-    region.props.onChange(undefined, { key: "North", text: "Miền Bắc", selected: false });
+    expect(region.props.value).toEqual(["North"]);
+    region.props.onChange(["North", "South"]);
+    region.props.onChange(["South"]);
 
     expect(vm.updateDraftFilter).toHaveBeenNthCalledWith(1, {
       ...query.filter,
@@ -259,7 +275,7 @@ describe("ReportFilterPanel", () => {
     });
     expect(vm.updateDraftFilter).toHaveBeenNthCalledWith(2, {
       ...query.filter,
-      regionKeys: [],
+      regionKeys: ["South"],
     });
   });
 
@@ -270,11 +286,11 @@ describe("ReportFilterPanel", () => {
 
     expect(findDropdown(renderer, "Dự án").props).toMatchObject({
       disabled: true,
-      errorMessage: "Không thể cập nhật danh mục này.",
+      error: "Không thể cập nhật danh mục này.",
     });
     expect(findDropdown(renderer, "Khu vực").props).toMatchObject({
       disabled: false,
-      errorMessage: undefined,
+      error: undefined,
     });
   });
 

@@ -25,6 +25,7 @@ import ReportStateReconstructor from "../../../../src/features/reporting/domain/
 import ReportWorkloadPolicy from "../../../../src/features/reporting/domain/policies/ReportWorkloadPolicy";
 import ReportCustomerSlaPolicy from "../../../../src/features/reporting/domain/policies/ReportCustomerSlaPolicy";
 import ReportSummarySerializer from "../../../../src/features/reporting/services/ReportSummarySerializer";
+import { completeDataQuality, emptyQuarantineEvidence } from "../helpers/reportPhase2Fixtures";
 
 import { reportContractFixtures } from "./helpers/reportContractFixtures";
 
@@ -113,6 +114,8 @@ const unfilteredSource: IReportSourceData = {
     { id: 10, ticketId: excludedTicketId, occurredAt: "2026-07-01T00:00:00.000Z", eventType: "START" as const },
     { id: 11, ticketId: excludedTicketId, occurredAt: "2026-07-04T00:00:00.000Z", eventType: "BREACH" as const },
   ],
+  dataQuality: completeDataQuality(8),
+  quarantineEvidence: emptyQuarantineEvidence(),
 };
 
 const filterSource = (
@@ -128,6 +131,8 @@ const filterSource = (
     ticketSla: source.ticketSla.filter((row) => ticketIds.has(row.ticketId)),
     statusActivities: source.statusActivities.filter((row) => ticketIds.has(row.ticketId)),
     slaEvents: source.slaEvents.filter((row) => ticketIds.has(row.ticketId)),
+    dataQuality: completeDataQuality(tickets.length),
+    quarantineEvidence: emptyQuarantineEvidence(),
   };
 };
 
@@ -178,7 +183,7 @@ const createDetailRepository = (
       receivedFilters.push(request.filter);
       return filterSource(unfilteredSource, request.filter);
     },
-  }, { loadByTicketIds: async () => [] });
+  }, undefined, { loadByTicketIds: async () => [] });
   jest.spyOn(data, "getItems").mockImplementation(async (_listTitle, options: IListQueryOptions) => ({
     items: idsFromFilter(options).map(ticketRow),
   }));
@@ -335,7 +340,7 @@ describe("REP-4C summary, drill-down, and export consistency", () => {
     const adapter = new ReportExportDatasetAdapter({
       dashboard: { load: jest.fn() },
       filterOptions: { load: jest.fn().mockResolvedValue(reportContractFixtures.optionSnapshot) },
-      workload: { load: jest.fn().mockResolvedValue(workloadRows) },
+      workload: { load: jest.fn().mockResolvedValue({ rows: workloadRows, dataQuality: completeDataQuality(1) }) },
       customerProject: { load: jest.fn() },
       slaTimeline: { load: jest.fn() },
     });
@@ -351,11 +356,9 @@ describe("REP-4C summary, drill-down, and export consistency", () => {
         return artifact;
       },
     };
-    const unusedWriter: IReportExportWriter = { write: jest.fn() };
     const exportService = new ReportExportService(
       adapter,
       writer,
-      unusedWriter,
       jest.fn(),
       200,
     );

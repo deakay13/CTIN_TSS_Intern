@@ -141,8 +141,8 @@ const CUSTOMER_COLUMNS: readonly IReportExportColumn[] = [
   { key: "slaMetCount", label: "SLA đạt" },
   { key: "slaBreachedCount", label: "SLA vi phạm" },
   { key: "slaNotConfiguredCount", label: "Chưa cấu hình SLA" },
-  { key: "responseTimeMinutes", label: "Thời gian phản hồi trung bình (phút)" },
-  { key: "resolutionTimeMinutes", label: "Thời gian giải quyết trung bình (phút)" },
+  { key: "responseTimeMinutes", label: "Thời gian phản hồi P90 (phút)" },
+  { key: "resolutionTimeMinutes", label: "Thời gian giải quyết P90 (phút)" },
   { key: "topTicketTypes", label: "Loại phiếu hàng đầu" },
   { key: "topRootCauses", label: "Nguyên nhân gốc hàng đầu" },
 ];

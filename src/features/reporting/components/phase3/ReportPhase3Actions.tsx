@@ -31,6 +31,8 @@ export interface IReportPhase3ActionsProps {
   readonly reportType?: ReportType;
   /** Keep the shared panels mounted while allowing the page to hide duplicate desktop triggers on mobile. */
   readonly showTriggerButtons?: boolean;
+  /** Allow hiding the saved views button while keeping panels and modal accessible. */
+  readonly showSavedViewsButton?: boolean;
   readonly onExportBusyChange?: (isBusy: boolean) => void;
   onRestore(query: IReportQuery): void;
   onDownload(artifact: IReportExportArtifact): void;
@@ -90,6 +92,7 @@ export const ReportPhase3Actions = React.forwardRef<IReportPhase3ActionsHandle, 
   viewportWidth,
   reportType = "Dashboard",
   showTriggerButtons = true,
+  showSavedViewsButton = true,
   onExportBusyChange,
   onRestore,
   onDownload,
@@ -126,26 +129,28 @@ export const ReportPhase3Actions = React.forwardRef<IReportPhase3ActionsHandle, 
     <section className={styles.actionBar} aria-label="Thao tác báo cáo" data-report-region="phase3">
       {showTriggerButtons && (
         <div className={styles.actionButtons}>
-          <DefaultButton
-            className={styles.actionButton}
-            iconProps={{ iconName: "FavoriteStar" }}
-            onClick={openSavedViews}
-            text={savedViews.views.length > 0 ? `Bộ lọc đã lưu (${savedViews.views.length})` : "Bộ lọc đã lưu"}
-            onRenderText={() => (
-              <>
-                <span>Bộ lọc đã lưu</span>
-                {savedViews.views.length > 0 && (
-                  <span className={styles.buttonBadge}>{savedViews.views.length}</span>
-                )}
-              </>
-            )}
-          />
+          {showSavedViewsButton && (
+            <DefaultButton
+              className={styles.actionButton}
+              iconProps={{ iconName: "FavoriteStar" }}
+              onClick={openSavedViews}
+              text={savedViews.views.length > 0 ? `Bộ lọc đã lưu (${savedViews.views.length})` : "Bộ lọc đã lưu"}
+              onRenderText={() => (
+                <>
+                  <span>Bộ lọc đã lưu</span>
+                  {savedViews.views.length > 0 && (
+                    <span className={styles.buttonBadge}>{savedViews.views.length}</span>
+                  )}
+                </>
+              )}
+            />
+          )}
           {canExportReport && (
             <PrimaryButton
               className={styles.exportActionButton}
               iconProps={{ iconName: "Download" }}
               onClick={openExport}
-              text="Xuất báo cáo"
+              text="Xuất"
             />
           )}
         </div>

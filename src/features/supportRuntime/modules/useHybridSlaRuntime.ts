@@ -163,6 +163,7 @@ export const useHybridSlaRuntime = (
     slaPolicyCatalog,
     slaTicketFacade: ticketSlaFacade,
     slaTicketGateway: ticketSlaGateway,
+    resolvePrimaryTeamLeadEmails: (teamId: number) => recipientResolver.resolvePrimaryTeamLead(String(teamId)),
   };
 };
 

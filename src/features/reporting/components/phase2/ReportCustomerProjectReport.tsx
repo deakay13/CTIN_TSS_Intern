@@ -110,8 +110,8 @@ export const ReportCustomerProjectReport: React.FC<{
     { id: "met", title: "Đạt SLA", width: "80px", render: (row) => row.slaMetCount },
     { id: "breached", title: "Vi phạm SLA", width: "90px", render: (row) => row.slaBreachedCount },
     { id: "notConfigured", title: "Chưa cấu hình", width: "110px", render: (row) => row.slaNotConfiguredCount },
-    { id: "response", title: "Phản hồi trung bình (phút)", width: "150px", render: (row) => row.responseTimeMinutes === undefined ? REPORT_UNAVAILABLE_DISPLAY : row.responseTimeMinutes },
-    { id: "resolution", title: "Giải quyết trung bình (phút)", width: "160px", render: (row) => row.resolutionTimeMinutes === undefined ? REPORT_UNAVAILABLE_DISPLAY : row.resolutionTimeMinutes },
+    { id: "response", title: "Phản hồi P90 (phút)", width: "150px", render: (row) => row.responseTimeMinutes === undefined ? REPORT_UNAVAILABLE_DISPLAY : row.responseTimeMinutes },
+    { id: "resolution", title: "Giải quyết P90 (phút)", width: "160px", render: (row) => row.resolutionTimeMinutes === undefined ? REPORT_UNAVAILABLE_DISPLAY : row.resolutionTimeMinutes },
     { id: "ticketType", title: "Loại phiếu", width: "160px", render: (row) => renderDimensionBadges(row.topTicketTypes, formatTicketTypeDisplay) },
     { id: "rootCause", title: "Nguyên nhân gốc", width: "170px", render: (row) => renderDimensionBadges(row.topRootCauses) },
     ...(onDrilldown ? [{
@@ -119,7 +119,7 @@ export const ReportCustomerProjectReport: React.FC<{
       title: "Chi tiết",
       width: "140px",
       sticky: "right",
-      render: (row: IReportCustomerProjectMetrics) => row.customerCode || row.projectCode ? (
+      render: (row: IReportCustomerProjectMetrics) => row.isOutOfScope || row.customerCode || row.projectCode ? (
         <ViewButton
           variant="full"
           label="Xem phiếu"
@@ -206,13 +206,13 @@ export const ReportCustomerProjectReport: React.FC<{
 
               <div className={styles.timeInfoRow}>
                 <div className={styles.timeInfoItem}>
-                  <span className={styles.timeInfoLabel}>Thời gian phản hồi trung bình</span>
+                  <span className={styles.timeInfoLabel}>Thời gian phản hồi P90</span>
                   <span className={styles.timeInfoValue}>
                     {row.responseTimeMinutes === undefined ? REPORT_UNAVAILABLE_DISPLAY : `${row.responseTimeMinutes} phút`}
                   </span>
                 </div>
                 <div className={styles.timeInfoItem}>
-                  <span className={styles.timeInfoLabel}>Thời gian giải quyết trung bình</span>
+                  <span className={styles.timeInfoLabel}>Thời gian giải quyết P90</span>
                   <span className={styles.timeInfoValue}>
                     {row.resolutionTimeMinutes === undefined ? REPORT_UNAVAILABLE_DISPLAY : `${row.resolutionTimeMinutes} phút`}
                   </span>
@@ -229,7 +229,7 @@ export const ReportCustomerProjectReport: React.FC<{
                 {renderDimensionBadges(row.topRootCauses)}
               </div>
 
-              {onDrilldown && (row.customerCode || row.projectCode) && (
+              {onDrilldown && (row.isOutOfScope || row.customerCode || row.projectCode) && (
                 <ViewButton
                   variant="full"
                   label="Xem phiếu"

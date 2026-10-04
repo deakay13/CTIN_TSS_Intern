@@ -124,6 +124,8 @@ export interface ITicketCatalogGateway {
 export interface ITicketAssignmentEligibilityDecision {
   readonly allowed: boolean;
   readonly reason?: string;
+  /** Canonical support area from the selected capability-matrix record. */
+  readonly assigneeRegion?: string;
 }
 
 /** TKT-owned boundary for validating assignees without depending on ADM implementations. */
@@ -393,7 +395,9 @@ export interface ITicketSlaGateway {
   startCorrected?(ticket: ITicketReadModel, projectId: number, severityId: number, occurredAt?: Date): Promise<ITicketReadModel["slaSnapshot"] | void>;
   get?(ticketId: number): Promise<ITicketReadModel["slaSnapshot"]>;
   signalMilestone(ticketId: number, milestone: string, occurredAt: Date, operationKey?: string, correlationId?: string): Promise<void>;
-  pause(ticketId: number, reason: string, occurredAt: Date, operationKey?: string, correlationId?: string): Promise<void>;
+  pause(ticketId: number, reason: string, occurredAt: Date, operationKey?: string, correlationId?: string, note?: string): Promise<void>;
+  approvePause?(ticketId: number, occurredAt: Date, note?: string): Promise<string>;
+  rejectPause?(ticketId: number, occurredAt: Date, note: string): Promise<void>;
   resume(ticketId: number, occurredAt: Date, operationKey?: string, correlationId?: string): Promise<void>;
 }
 
@@ -488,6 +492,8 @@ export interface ITicketNotificationGateway {
     type: string;
     actorId: string;
     templateType?: "Acknowledgement" | "Progress" | "Resolution" | "Closure" | "Escalation";
+    detail?: string;
+    portalAction?: string;
   }): Promise<void>;
 }
 

@@ -15,8 +15,8 @@ export class TicketPostCommitEffects {
     private readonly appendActivity: ITicketPostCommitActivityWriter,
   ) {}
 
-  public notify(ticketId: number, eventType: TicketNotificationEventType, actorId: string): Promise<void> {
-    return this.notifications.notify({ ticketId, type: eventType, actorId, templateType: getTicketEmailTemplateType(eventType) });
+  public notify(ticketId: number, eventType: TicketNotificationEventType, actorId: string, detail?: string, portalAction?: string): Promise<void> {
+    return this.notifications.notify({ ticketId, type: eventType, actorId, detail, portalAction, templateType: getTicketEmailTemplateType(eventType) });
   }
 
   public async completeTransition(

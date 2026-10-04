@@ -1,6 +1,7 @@
 import type { IResolvedReportFilter } from "../domain/models/ReportFilterOptions";
 import {
   REPORT_ACTIVITY_FIELDS,
+  REPORT_STATUS_ACTIVITY_TYPES,
   REPORT_ACTIVITY_PERSISTENCE_STATES,
   REPORT_TICKET_FIELDS,
   REPORT_TICKET_SLA_FIELDS,
@@ -123,7 +124,7 @@ export class ReportSourceFilterQueryBuilder {
       ids,
       `OccurredAt ge '${fromInclusiveUtc}'`,
       `OccurredAt le '${buildStartedAtUtc}'`,
-      "ActivityType eq 'Status'",
+      `(${REPORT_STATUS_ACTIVITY_TYPES.map((type) => `${REPORT_ACTIVITY_FIELDS.activityType} eq '${type}'`).join(" or ")})`,
       `${REPORT_ACTIVITY_FIELDS.persistenceState} eq '${REPORT_ACTIVITY_PERSISTENCE_STATES.completed}'`,
     ].join(" and ");
   }

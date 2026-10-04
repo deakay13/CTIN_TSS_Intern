@@ -25,12 +25,12 @@ const baseQuery: IReportQuery = {
 };
 
 describe("ReportQueryService", () => {
-  it("creates 30 UTC+7 calendar days including the current day up to the supplied instant", () => {
+  it("defaults to the current UTC+7 month up to the supplied instant", () => {
     const service = new ReportQueryService();
     const now = new Date("2026-07-31T07:00:00.000Z");
 
     expect(service.createDefaultQuery(now).dateRange).toEqual({
-      fromInclusive: "2026-07-01T17:00:00.000Z",
+      fromInclusive: "2026-06-30T17:00:00.000Z",
       toExclusive: "2026-07-31T07:00:00.000Z",
       timeZone: "Asia/Ho_Chi_Minh",
     });

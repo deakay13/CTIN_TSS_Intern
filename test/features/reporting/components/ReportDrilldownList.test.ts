@@ -1,4 +1,4 @@
-import { DefaultButton, PrimaryButton, initializeIcons } from "@fluentui/react";
+import { DefaultButton, Dropdown, PrimaryButton, initializeIcons } from "@fluentui/react";
 import * as React from "react";
 import { act, create } from "react-test-renderer";
 
@@ -125,7 +125,7 @@ describe("ReportDrilldownList", () => {
       .toBe("Hiển thị 1 - 1 / 1 phiếu");
     expect(renderer.root.findByProps({ className: "pageIndicator" }).children.join(""))
       .toBe("Trang 1 / 1");
-    expect(renderer.root.findByProps({ "aria-label": "Số dòng mỗi trang" }).props.value).toBe(50);
+    expect(renderer.root.findAllByType(Dropdown).find((control) => control.props.ariaLabel === "Số dòng mỗi trang")?.props.selectedKey).toBe(10);
   });
 
   it("focuses the mobile result only after a user retry finishes", () => {

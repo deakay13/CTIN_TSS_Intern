@@ -5,6 +5,10 @@ import type {
   IReportWorkloadRow,
   IReportCustomerProjectMetrics,
 } from "../../../domain/models/ReportDetailModels";
+import type { IReportDateRange } from "../../../domain/models/ReportQuery";
+
+const HCM_OFFSET_MS = 7 * 60 * 60 * 1000;
+const DAY_MS = 24 * 60 * 60 * 1000;
 
 export interface IReportSlaTimelineGroupOption {
   readonly key: string;
@@ -23,6 +27,22 @@ export const formatReportChartDay = (day: string): string => {
     return `${parts[2]}/${parts[1]}/${parts[0]}`;
   }
   return day;
+};
+
+export const buildReportChartDays = (dateRange: IReportDateRange): readonly string[] => {
+  const from = Date.parse(dateRange.fromInclusive);
+  const to = Date.parse(dateRange.toExclusive);
+  if (!Number.isFinite(from) || !Number.isFinite(to) || from >= to) return [];
+
+  const localFrom = new Date(from + HCM_OFFSET_MS);
+  let day = Date.UTC(localFrom.getUTCFullYear(), localFrom.getUTCMonth(), localFrom.getUTCDate());
+  const localTo = to + HCM_OFFSET_MS;
+  const days: string[] = [];
+  while (day < localTo) {
+    days.push(new Date(day).toISOString().slice(0, 10));
+    day += DAY_MS;
+  }
+  return days;
 };
 
 export const buildSlaTimelineGroups = (
@@ -77,9 +97,10 @@ export const buildSlaTimelineGroups = (
 };
 
 export const buildSlaTimelineSeries = (
-  rows: readonly IReportSlaTimelineMetrics[]
+  rows: readonly IReportSlaTimelineMetrics[],
+  days: readonly string[] = [...rows].sort((left, right) => left.bucketStartUtc.localeCompare(right.bucketStartUtc)).map((row) => row.day),
 ): ReportChartSeries => {
-  const sorted = [...rows].sort((a, b) => a.bucketStartUtc.localeCompare(b.bucketStartUtc));
+  const rowsByDay = new Map(rows.map((row) => [row.day, row]));
 
   const mapMetric = (m: IReportSlaTimelineEventMetric): number | null => {
     if (m.availability === "unavailable" || m.rate === null) return null;
@@ -87,11 +108,11 @@ export const buildSlaTimelineSeries = (
   };
 
   return [
-    { name: "Cảnh báo", data: sorted.map((r) => mapMetric(r.warning)) },
-    { name: "Vi phạm", data: sorted.map((r) => mapMetric(r.breach)) },
-    { name: "Tạm dừng", data: sorted.map((r) => mapMetric(r.pause)) },
-    { name: "Tiếp tục", data: sorted.map((r) => mapMetric(r.resume)) },
-    { name: "Chuyển cấp", data: sorted.map((r) => mapMetric(r.escalation)) },
+    { name: "Cảnh báo", data: days.map((day) => rowsByDay.has(day) ? mapMetric(rowsByDay.get(day)!.warning) : null) },
+    { name: "Vi phạm", data: days.map((day) => rowsByDay.has(day) ? mapMetric(rowsByDay.get(day)!.breach) : null) },
+    { name: "Tạm dừng", data: days.map((day) => rowsByDay.has(day) ? mapMetric(rowsByDay.get(day)!.pause) : null) },
+    { name: "Tiếp tục", data: days.map((day) => rowsByDay.has(day) ? mapMetric(rowsByDay.get(day)!.resume) : null) },
+    { name: "Chuyển cấp", data: days.map((day) => rowsByDay.has(day) ? mapMetric(rowsByDay.get(day)!.escalation) : null) },
   ];
 };
 

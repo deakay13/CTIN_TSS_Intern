@@ -11,6 +11,7 @@ import type {
 } from "../contracts/ITicketDependencyGateways";
 import type {
   IChangeTicketStatusCommand,
+  IDecideTicketWaitingCommand,
   IAssignTicketCommand,
   IApprovalCommand,
   ITicketActionCommand,
@@ -788,7 +789,11 @@ export class TicketCommandService implements ITicketCommandService {
     });
     if (!decision.allowed) return this.failure("TransitionConflict", decision.reason || "Transition is not allowed.");
     if (!isExpectedTicketVersion(current, command.expectedVersion)) return this.failure("ConcurrencyConflict", "Ticket version has changed.");
-    const waitingPause = command.status === "Waiting" && (command.waitingReason === "Customer" || command.waitingReason === "ApprovedHold");
+    const waitingTransition = command.status === "Waiting";
+    const waitingPause = waitingTransition && Boolean(this.sla.approvePause && this.sla.rejectPause);
+    if (waitingPause && (!current.severityId || current.slaSnapshot?.state === "NotConfigured" || current.slaSnapshot?.state === "Not Configured")) {
+      return this.failure("SlaNotConfigured", "Không thể gửi yêu cầu chờ khi Ticket chưa có SLA khả dụng.");
+    }
     const result = await this.slaTransitionCoordinator.execute({
       ticket: current,
       command,
@@ -797,14 +802,14 @@ export class TicketCommandService implements ITicketCommandService {
       actionCode: "ticket.status.update",
       targetStatus: command.status,
       waitingReason: command.waitingReason,
-      changes: {
+      changes: waitingPause ? {} : {
         status: command.status,
-        waitingReason: command.status === "Waiting" ? command.waitingReason : undefined,
-        firstResponseAt: command.status === "InProgress" && !current.firstResponseAt ? command.occurredAt : current.firstResponseAt,
+        waitingReason: waitingTransition ? command.waitingReason : undefined,
+        firstResponseAt: !current.firstResponseAt ? command.occurredAt : current.firstResponseAt,
         version: nextTicketVersion(current),
       },
-      slaStep: waitingPause
-        ? { kind: "pause", reason: command.waitingReason as string }
+      slaStep: waitingTransition
+        ? { kind: "pause", reason: command.waitingReason as string, note: command.reason }
         : current.status === "Waiting" && command.status === "InProgress"
           ? { kind: "resume" }
           : command.status === "InProgress" && !current.firstResponseAt
@@ -812,10 +817,64 @@ export class TicketCommandService implements ITicketCommandService {
             : undefined,
     });
     if (!result.ok || !result.value) return result;
-    try { await this.notify(result.value.id, "StatusChanged", command.actor.userId); } catch (error) {
+    try {
+      await this.notify(
+        result.value.id,
+        waitingPause ? "PauseRequested" : "StatusChanged",
+        command.actor.userId,
+        waitingPause ? `${command.waitingReason}: ${command.reason || "Không có ghi chú"}` : undefined,
+        waitingPause ? "waitApproval" : undefined,
+      );
+    } catch (error) {
       return { ...result, code: "CompletedWithWarnings", warning: `Ticket ${result.value.ticketCode} đã cập nhật nhưng chưa gửi được thông báo: ${error instanceof Error ? error.message : String(error)}` };
     }
     return result;
+  }
+
+  public async approveWaiting(command: IDecideTicketWaitingCommand): Promise<ITicketCommandResult<ITicketReadModel>> {
+    const current = await this.store.getById(command.ticketId);
+    if (!current) return this.failure("NotFound", `Ticket #${command.ticketId} was not found.`);
+    if (current.status !== "InProgress") return this.failure("TransitionConflict", "Ticket phải đang xử lý để phê duyệt chuyển sang chờ.");
+    if (!isExpectedTicketVersion(current, command.expectedVersion)) return this.failure("ConcurrencyConflict", "Ticket version has changed.");
+    const pauseRequest = (await this.sla.get?.(current.id))?.pauseRequest;
+    if (!pauseRequest || pauseRequest.status !== "PendingApproval") {
+      return this.failure("TransitionConflict", "Ticket không có yêu cầu chuyển sang chờ đang chờ duyệt.");
+    }
+    const result = await this.slaTransitionCoordinator.execute({
+      ticket: current,
+      command,
+      operationType: "ApproveWaiting",
+      activityType: "Approval",
+      actionCode: "ticket.status.update",
+      targetStatus: "Waiting",
+      waitingReason: pauseRequest.waitingReason,
+      changes: {
+        status: "Waiting",
+        waitingReason: pauseRequest.waitingReason,
+        version: nextTicketVersion(current),
+      },
+      slaStep: { kind: "approvePause", note: command.note },
+    });
+    if (result.ok && result.value) {
+      try { await this.notify(result.value.id, "StatusChanged", command.actor.userId); } catch (_error) { /* persisted transition remains authoritative */ }
+    }
+    return result;
+  }
+
+  public async rejectWaiting(command: IDecideTicketWaitingCommand): Promise<ITicketCommandResult<ITicketReadModel>> {
+    const current = await this.store.getById(command.ticketId);
+    if (!current) return this.failure("NotFound", `Ticket #${command.ticketId} was not found.`);
+    if (!command.note?.trim()) return this.failure("ValidationFailed", "Vui lòng nhập lý do từ chối.");
+    if (!isExpectedTicketVersion(current, command.expectedVersion)) return this.failure("ConcurrencyConflict", "Ticket version has changed.");
+    return this.slaTransitionCoordinator.execute({
+      ticket: current,
+      command,
+      operationType: "RejectWaiting",
+      activityType: "Approval",
+      actionCode: "ticket.status.update",
+      changes: { version: nextTicketVersion(current) },
+      slaStep: { kind: "rejectPause", note: command.note.trim() },
+    });
   }
 
   public async reconcilePendingSla(command: IReconcilePendingSlaCommand): Promise<ITicketCommandResult<ITicketReadModel>> {
@@ -1283,8 +1342,10 @@ export class TicketCommandService implements ITicketCommandService {
     ticketId: number,
     eventType: TicketNotificationEventType,
     actorId: string,
+    detail?: string,
+    portalAction?: string,
   ): Promise<void> {
-    return this.postCommitEffects.notify(ticketId, eventType, actorId);
+    return this.postCommitEffects.notify(ticketId, eventType, actorId, detail, portalAction);
   }
 
   private milestoneField(milestone: IMilestoneCommand["milestone"]): "firstResponseAt" | "onsiteAt" | "workaroundAt" | "resolvedAt" | "closedAt" {

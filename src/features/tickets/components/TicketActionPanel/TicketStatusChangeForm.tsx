@@ -58,7 +58,7 @@ export const TicketStatusChangeForm: React.FC<ITicketStatusChangeFormProps> = ({
       submissionRef.current = false;
       if (isMountedRef.current) setIsSubmitting(false);
     }
-    if (succeeded && isMountedRef.current) onSuccess("Đã chuyển phiếu sang trạng thái Đang chờ.");
+    if (succeeded && isMountedRef.current) onSuccess("Đã gửi yêu cầu chuyển Ticket sang chờ để Primary Team Lead phê duyệt.");
   };
 
   return (
@@ -84,12 +84,17 @@ export const TicketStatusChangeForm: React.FC<ITicketStatusChangeFormProps> = ({
           value={statusNote}
         />
       </div>
+      <div className={styles.dynamicFormBox}>
+        <strong>Yêu cầu phê duyệt</strong>
+        <div className={styles.helperText}>Ticket vẫn ở trạng thái Đang xử lý cho đến khi Primary Team Lead phê duyệt.</div>
+        <div className={styles.helperText}>Sau khi duyệt, SLA sẽ dừng và tiếp tục tính bù thời gian khi Ticket được xử lý lại.</div>
+      </div>
       <div className={styles.stickyFooter}>
         <ActionButton iconName="Cancel" label="Quay lại" onClick={onBack} variant="ghost" />
         <ActionButton
           disabled={isSubmitting || !waitingReason || (ticket.status as string) !== "InProgress"}
           iconName="Sync"
-          label={isSubmitting ? "Đang xử lý..." : "Chuyển sang chờ"}
+          label={isSubmitting ? "Đang xử lý..." : "Gửi yêu cầu chuyển sang chờ"}
           loading={isSubmitting}
           onClick={() => void handleSubmit()}
           variant="full"

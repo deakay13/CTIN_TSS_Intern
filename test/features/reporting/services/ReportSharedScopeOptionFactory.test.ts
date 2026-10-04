@@ -27,7 +27,7 @@ describe("ReportSharedScopeOptionFactory", () => {
         { permissionSetCode: "ADM_SYS_ADMIN", scopeType: "Region", keys: ["North", "Central", "South"] },
       ];
       const options = await factory.createMany(grants);
-      expect(options[0].text).toContain("Khu vực: Miền Bắc, Miền Nam, Miền Trung"); // Due to sorting localeCompare
+      expect(options[0].text).toContain("Khu vực: Miền Trung, Miền Bắc, Miền Nam · Tập quyền ADM_SYS_ADMIN");
     });
   });
 

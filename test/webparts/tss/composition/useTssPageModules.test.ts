@@ -83,6 +83,7 @@ describe("useTssPageModules", () => {
     const result = useTssPageModules({} as WebPartContext, {} as any, rmaRuntime);
 
     expect(result.runtimePermissions.frmTemplateView).toBeUndefined();
+    expect(result.runtimePermissionsLoading).toBe(true);
     expect(canViewFrm).not.toHaveBeenCalled();
   });
 
@@ -95,5 +96,6 @@ describe("useTssPageModules", () => {
     runtime.platform.ticketAccessLoading = true;
     const loading = useTssPageModules({} as WebPartContext, {} as any, rmaRuntime);
     expect(loading.runtimePermissions.ticketRead).toBeUndefined();
+    expect(loading.runtimePermissionsLoading).toBe(true);
   });
 });

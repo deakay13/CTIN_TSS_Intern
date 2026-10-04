@@ -49,9 +49,12 @@ export const useTssPageModules = (
     INavigationPermissionSnapshot,
     "ticketRead" | "frmTemplateView"
   > = { ticketRead, frmTemplateView };
+  const runtimePermissionsLoading = Boolean(platform.ticketAccessLoading)
+    || runtime.frm.status === "loading";
 
   return {
     routeElements: combineTssPageModules(modules, ROUTES),
     runtimePermissions,
+    runtimePermissionsLoading,
   };
 };

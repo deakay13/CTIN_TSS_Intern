@@ -12,9 +12,14 @@ export {
   partialDataQuality,
 } from "./reportDataQualityFixtures";
 
-export const query = new ReportQueryService().createDefaultQuery(
-  new Date("2026-08-01T10:00:00.000Z"),
-);
+export const query = {
+  ...new ReportQueryService().createDefaultQuery(new Date("2026-08-01T10:00:00.000Z")),
+  dateRange: {
+    fromInclusive: "2026-07-01T00:00:00.000Z",
+    toExclusive: "2026-08-01T00:00:00.000Z",
+    timeZone: "Asia/Ho_Chi_Minh",
+  },
+};
 
 export const options: IReportFilterOptionSnapshot = {
   regions: [{ key: "North", label: "Miền Bắc", customerIds: [11] }],

@@ -15,7 +15,7 @@ describe("ReportRebuildAction", () => {
     }));
     const button = renderer.root.findByType(PrimaryButton);
 
-    expect(button.props.text).toBe("Làm mới");
+    expect(button.props.text).toBe("Tính lại");
     expect(button.props.disabled).toBe(false);
 
     button.props.onClick();

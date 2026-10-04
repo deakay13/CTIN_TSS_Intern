@@ -9,6 +9,7 @@ import { TicketDetailSummary } from "../../components/TicketDetailSummary/Ticket
 import { TicketTimeline } from "../../components/TicketTimeline/TicketTimeline";
 import { TicketWorkflowActions, type ITicketWorkflowActionsProps } from "../../components/TicketWorkflowActions/TicketWorkflowActions";
 import type { TicketManualMilestone } from "../../components/TicketActionPanel/TicketMilestoneForm";
+import type { TicketActionType } from "../../components/TicketActionPanel/TicketActionPanel";
 import type { ITicketScopeCorrectionValues } from "../../components/TicketActionPanel/TicketScopeCorrectionForm";
 import type { IUpdateTicketMetadataValues } from "../../components/TicketActionPanel/TicketMetadataEditForm";
 import type { ITicket } from "../../models/ITicket";
@@ -19,6 +20,7 @@ export interface ITicketDetailPageProps {
   ticketId: number;
   dataSource: ITicketDetailDataSource;
   workflowActions?: Omit<ITicketWorkflowActionsProps, "ticket" | "isExecuting" | "availableStatuses">;
+  initialAction?: TicketActionType;
   renderExtension?: (ticket: ITicket) => React.ReactNode;
   renderActionExtension?: (ticket: ITicket) => React.ReactNode;
   onBack?: () => void;
@@ -28,6 +30,7 @@ export const DetailPage: React.FC<ITicketDetailPageProps> = ({
   ticketId,
   dataSource,
   workflowActions,
+  initialAction,
   renderExtension,
   renderActionExtension,
   onBack,
@@ -55,6 +58,7 @@ export const DetailPage: React.FC<ITicketDetailPageProps> = ({
                 {...workflowActions}
                 extraActions={renderActionExtension?.(vm.ticket)}
                 capabilities={vm.capabilities}
+                initialAction={initialAction}
                 availableStatuses={getAllowedTktTransitions(vm.ticket.status as unknown as TktStatus)}
                 isExecuting={vm.isRunningCommand}
                 onBack={onBack}

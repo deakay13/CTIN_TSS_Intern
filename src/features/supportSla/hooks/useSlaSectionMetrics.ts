@@ -108,8 +108,11 @@ export const useSlaSectionMetrics = (
           ];
         }
 
-        const onTrackOrMet = vm.ticketSlaItems.filter(
-          ({ readModel }) => readModel.state === "OnTrack" || readModel.state === "Met",
+        const onTrack = vm.ticketSlaItems.filter(
+          ({ readModel }) => readModel.state === "OnTrack",
+        ).length;
+        const met = vm.ticketSlaItems.filter(
+          ({ readModel }) => readModel.state === "Met",
         ).length;
         const atRisk = vm.ticketSlaItems.filter(
           ({ readModel }) => readModel.state === "AtRisk",
@@ -124,7 +127,8 @@ export const useSlaSectionMetrics = (
             tone: "info",
             icon: "Ticket",
           },
-          { label: "Đúng hạn", value: onTrackOrMet, tone: "success", icon: "CheckMark" },
+          { label: "Đang đúng hạn", value: onTrack, tone: "success", icon: "Clock" },
+          { label: "Đạt SLA", value: met, tone: "success", icon: "CheckMark" },
           { label: "Có nguy cơ", value: atRisk, tone: "warning", icon: "Warning" },
           {
             label: "Đã vi phạm",

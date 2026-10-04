@@ -1,15 +1,28 @@
 import { EmptyState } from "@core";
+import { DefaultButton } from "@fluentui/react";
 import * as React from "react";
 
-export interface IReportEmptyStateProps {}
+import styles from "../styles/ReportDashboardPage.module.scss";
 
-export const ReportEmptyState: React.FC<IReportEmptyStateProps> = () => {
+export interface IReportEmptyStateProps {
+  readonly onRetry?: () => void;
+}
+
+export const ReportEmptyState: React.FC<IReportEmptyStateProps> = ({ onRetry }) => {
   return (
     <div data-report-empty-state="true">
       <EmptyState
         iconName="AreaChart"
-        title="Chưa có dữ liệu báo cáo cho kỳ này"
-        description="Số liệu chưa được tổng hợp cho bộ lọc hiện tại. Vui lòng bấm tính toán để hệ thống tổng hợp báo cáo từ dữ liệu thô."
+        title="Chưa có kết quả báo cáo cho bộ lọc này."
+        description="Chưa có kết quả báo cáo cho bộ lọc này. Hãy tính lại để tạo số liệu."
+        action={
+          <DefaultButton
+            className={styles.retryAction}
+            iconProps={{ iconName: "Refresh" }}
+            onClick={onRetry}
+            text="Thử lại"
+          />
+        }
       />
     </div>
   );

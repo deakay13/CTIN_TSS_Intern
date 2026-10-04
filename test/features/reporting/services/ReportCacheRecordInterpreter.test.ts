@@ -27,6 +27,9 @@ const result = {
     status: "partial" as const,
     candidateTicketCount: 100,
     excludedTicketCount: 1,
+    validTicketCount: 99,
+    excludedRatioPercent: 1,
+    severity: "moderate" as const,
     reasonCounts: { INVALID_DATE: 1 },
   },
 };

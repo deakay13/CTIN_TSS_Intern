@@ -89,6 +89,18 @@ export const ListPage: React.FC<ITicketListPageProps> = ({ access, dataSource, a
             void vm.reload();
           }
         : undefined,
+      onApproveWaiting: actionPanelProps.onApproveWaiting
+        ? async (ticketId: number | string, note?: string, expectedVersion?: string) => {
+            await actionPanelProps.onApproveWaiting!(ticketId, note, expectedVersion);
+            void vm.reload();
+          }
+        : undefined,
+      onRejectWaiting: actionPanelProps.onRejectWaiting
+        ? async (ticketId: number | string, reason: string, expectedVersion?: string) => {
+            await actionPanelProps.onRejectWaiting!(ticketId, reason, expectedVersion);
+            void vm.reload();
+          }
+        : undefined,
       onResolve: actionPanelProps.onResolve
         ? async (ticketId: number | string, content: ITicketResolutionContent, expectedVersion?: string, closureFormResponseId?: number) => {
             try {

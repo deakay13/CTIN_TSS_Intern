@@ -333,6 +333,7 @@ export const ManagedCategories: React.FC<
           isOpen: isCustomerImportOpen,
           onClose: () => setIsCustomerImportOpen(false),
           onImported: async () => {
+            catalog.invalidateCategoryData?.();
             await vm.reload();
             toast.success("Danh mục Khách hàng đã được cập nhật.", { title: "Import hoàn tất" });
           },

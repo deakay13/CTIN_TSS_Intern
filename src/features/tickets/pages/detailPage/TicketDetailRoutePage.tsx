@@ -1,7 +1,8 @@
 import * as React from "react";
-import { Navigate, useNavigate, useParams } from "react-router-dom";
+import { Navigate, useNavigate, useParams, useSearchParams } from "react-router-dom";
 
 import type { ITicketWorkflowActionsProps } from "../../components/TicketWorkflowActions/TicketWorkflowActions";
+import type { TicketActionType } from "../../components/TicketActionPanel/TicketActionPanel";
 import type { ITicket } from "../../models/ITicket";
 import type { ITicketDetailDataSource } from "../../viewmodels/useTicketDetailVM";
 import { DetailPage } from "./DetailPage";
@@ -23,6 +24,7 @@ export const TicketDetailRoutePage: React.FC<ITicketDetailRoutePageProps> = ({
 }) => {
   const { ticketId } = useParams<{ ticketId: string }>();
   const navigate = useNavigate();
+  const [searchParams] = useSearchParams();
 
   const handleBack = React.useCallback(() => {
     if (onBack) {
@@ -38,10 +40,12 @@ export const TicketDetailRoutePage: React.FC<ITicketDetailRoutePageProps> = ({
 
   const parsedTicketId = Number(ticketId);
   if (!Number.isInteger(parsedTicketId) || parsedTicketId <= 0) return <Navigate to="/tickets" replace />;
+  const initialAction: TicketActionType | undefined = searchParams.get("action") === "waitApproval" ? "waitApproval" : undefined;
   return <DetailPage
     ticketId={parsedTicketId}
     dataSource={dataSource}
     workflowActions={workflowActionFactory?.(parsedTicketId)}
+    initialAction={initialAction}
     renderExtension={renderExtension}
     renderActionExtension={renderActionExtension}
     onBack={handleBack}

@@ -4,7 +4,7 @@ import { IconButton } from "@fluentui/react/lib/Button";
 import { ContextualMenuItemType, DirectionalHint, type IContextualMenuItem } from "@fluentui/react/lib/ContextualMenu";
 
 import { useIsMobile } from "@core/hooks";
-import { getInitials } from "@core/helper/dataHelper";
+import { EmployeeAvatar } from "@core/ui/EmployeeAvatar";
 import { PageState } from "@core/ui/page/PageState";
 import { PaginationControls } from "@core/ui/pagination";
 import DataTable, { type Column } from "@core/ui/table/DataTable";
@@ -121,100 +121,6 @@ const getSlaLabel = (
   if (relationState === "Unavailable") return "Không thể kiểm tra SLA";
   if (!slaState) return "Chưa khởi tạo SLA";
   return formatSlaStateDisplay(slaState);
-};
-
-const ASSIGNEE_AVATAR_PALETTE = [
-  { bg: "#e0f2fe", text: "#0369a1", border: "#bae6fd" }, // Sky
-  { bg: "#f3e8ff", text: "#7e22ce", border: "#e9d5ff" }, // Purple
-  { bg: "#ecfdf5", text: "#047857", border: "#a7f3d0" }, // Emerald
-  { bg: "#fef3c7", text: "#b45309", border: "#fde68a" }, // Amber
-  { bg: "#ffe4e6", text: "#be123c", border: "#fecdd3" }, // Rose
-  { bg: "#e0e7ff", text: "#4338ca", border: "#c7d2fe" }, // Indigo
-  { bg: "#ccfbf1", text: "#0f766e", border: "#99f6e4" }, // Teal
-  { bg: "#ffedd5", text: "#c2410c", border: "#fed7aa" }, // Orange
-] as const;
-
-function getAssigneeAvatarColor(name: string): typeof ASSIGNEE_AVATAR_PALETTE[number] {
-  let hash = 0;
-  for (let i = 0; i < name.length; i++) {
-    hash = name.charCodeAt(i) + ((hash << 5) - hash);
-  }
-  const index = Math.abs(hash) % ASSIGNEE_AVATAR_PALETTE.length;
-  return ASSIGNEE_AVATAR_PALETTE[index];
-}
-
-interface IAssigneeAvatarProps {
-  name: string;
-  email?: string;
-  size?: number;
-}
-
-const AssigneeAvatar: React.FC<IAssigneeAvatarProps> = ({
-  name,
-  email,
-  size = 24,
-}) => {
-  const [hasPhoto, setHasPhoto] = React.useState<boolean>(false);
-
-  const photoUrl = React.useMemo(() => {
-    if (email && email.includes("@")) {
-      return `/_layouts/15/userphoto.aspx?size=M&accountname=${encodeURIComponent(email.trim())}`;
-    }
-    return undefined;
-  }, [email]);
-
-  React.useEffect(() => {
-    setHasPhoto(false);
-  }, [photoUrl]);
-
-  const avatarColor = getAssigneeAvatarColor(name);
-  const fallback = (
-    <span
-      className={styles.assigneeAvatar}
-      style={{
-        width: `${size}px`,
-        height: `${size}px`,
-        backgroundColor: avatarColor.bg,
-        color: avatarColor.text,
-        borderColor: avatarColor.border,
-      }}
-    >
-      {getInitials(name)}
-    </span>
-  );
-
-  if (!photoUrl) {
-    return fallback;
-  }
-
-  return (
-    <span
-      className={styles.assigneeAvatarWrapper}
-      style={{ width: `${size}px`, height: `${size}px` }}
-    >
-      {!hasPhoto && fallback}
-      <img
-        src={photoUrl}
-        alt={name}
-        className={styles.assigneePhoto}
-        style={{
-          width: `${size}px`,
-          height: `${size}px`,
-          display: hasPhoto ? "block" : "none",
-        }}
-        onLoad={(e) => {
-          const img = e.currentTarget;
-          // SharePoint userphoto.aspx returns a 1x1 transparent GIF when the user has no photo
-          if (img.naturalWidth > 1 && img.naturalHeight > 1) {
-            setHasPhoto(true);
-          } else {
-            setHasPhoto(false);
-          }
-        }}
-        onError={() => setHasPhoto(false)}
-      />
-    </span>
-  );
 };
 
 function getTicketActionItems(
@@ -564,7 +470,7 @@ export const TicketQueue: React.FC<ITicketQueueProps> = ({
               className={styles.assigneeContainer}
               title={ticket.assigneeEmail ? `${displayName} (${ticket.assigneeEmail})` : displayName}
             >
-              <AssigneeAvatar
+              <EmployeeAvatar
                 name={displayName}
                 email={ticket.assigneeEmail}
                 size={24}
@@ -733,7 +639,7 @@ export const TicketQueue: React.FC<ITicketQueueProps> = ({
                       className={styles.assigneeContainer}
                       title={ticket.assigneeEmail ? `${ticket.assigneeName || ticket.assigneeEmail} (${ticket.assigneeEmail})` : (ticket.assigneeName || ticket.assigneeEmail)}
                     >
-                      <AssigneeAvatar
+                      <EmployeeAvatar
                         name={ticket.assigneeName || ticket.assigneeEmail || ""}
                         email={ticket.assigneeEmail}
                         size={24}

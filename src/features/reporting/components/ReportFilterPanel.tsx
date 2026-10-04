@@ -15,8 +15,10 @@ import type { IReportDateRange, IReportFilter } from "../domain/models/ReportQue
 import type { IReportDashboardVM } from "../viewmodels/useReportDashboardVM";
 
 import styles from "../styles/ReportDashboardPage.module.scss";
+import { detectActivePreset, getCustomPeriodLabel, type ReportQuickPresetKey } from "../helpers/reportDatePresets";
 
 export interface IReportFilterPanelProps {
+  readonly appliedPresetKey?: ReportQuickPresetKey;
   readonly vm: IReportDashboardVM;
   readonly isOpen: boolean;
   readonly onDismiss: () => void;
@@ -34,11 +36,6 @@ interface IReportDimensionDropdownProps {
 }
 
 const UTC_PLUS_SEVEN_MS = 7 * 60 * 60 * 1000;
-
-const isSameCalendarDate = (left: Date, right: Date): boolean =>
-  left.getUTCFullYear() === right.getUTCFullYear() &&
-  left.getUTCMonth() === right.getUTCMonth() &&
-  left.getUTCDate() === right.getUTCDate();
 
 const parseFormattedDateToCalendarDate = (value: string): Date | undefined => {
   if (!value) return undefined;
@@ -61,9 +58,7 @@ const queryInstantToCalendarDate = (value: string, isExclusiveEnd = false): Date
   if (!Number.isFinite(instant)) return undefined;
   const localParts = new Date(instant + UTC_PLUS_SEVEN_MS);
   const isExactMidnight = localParts.getUTCHours() === 0 && localParts.getUTCMinutes() === 0 && localParts.getUTCSeconds() === 0;
-  const currentLocalDate = new Date(Date.now() + UTC_PLUS_SEVEN_MS);
-  const isCurrentLocalDay = isSameCalendarDate(localParts, currentLocalDate);
-  const day = (isExclusiveEnd && isExactMidnight && !isCurrentLocalDay)
+  const day = (isExclusiveEnd && isExactMidnight)
     ? localParts.getUTCDate() - 1
     : localParts.getUTCDate();
   return new Date(
@@ -240,12 +235,25 @@ const getQuickPresets = (): readonly IQuickPresetOption[] => {
   ];
 };
 
-export const ReportFilterPanel: React.FC<IReportFilterPanelProps> = ({ vm, isOpen, onDismiss }) => {
+export const ReportFilterPanel: React.FC<IReportFilterPanelProps> = ({ vm, isOpen, onDismiss, appliedPresetKey }) => {
   const [isAdvancedExpanded, setIsAdvancedExpanded] = React.useState<boolean>(false);
-  const [activePresetKey, setActivePresetKey] = React.useState<QuickDatePresetKey | null>("last30Days");
+  const [selectedPreset, setSelectedPreset] = React.useState<{ key: QuickDatePresetKey; range: IReportDateRange }>();
 
   const filter = vm.draftQuery.filter;
   const dateRange = vm.draftQuery.dateRange;
+  const detectedPreset = appliedPresetKey &&
+    dateRange.fromInclusive === vm.displayedQuery.dateRange.fromInclusive &&
+    dateRange.toExclusive === vm.displayedQuery.dateRange.toExclusive
+    ? appliedPresetKey : detectActivePreset(dateRange);
+  const activePresetKey = selectedPreset &&
+    selectedPreset.range.fromInclusive === dateRange.fromInclusive &&
+    selectedPreset.range.toExclusive === dateRange.toExclusive
+    ? selectedPreset.key
+    : detectedPreset !== "custom" ? detectedPreset
+      : getCustomPeriodLabel(dateRange) === "30 ngày gần nhất" ? "last30Days"
+        : dateRange.fromInclusive === hcmDayStart(getCurrentHcmDate().year, 0).toISOString() &&
+          queryInstantToCalendarDate(dateRange.toExclusive)?.getTime() === queryInstantToCalendarDate(new Date().toISOString())?.getTime()
+          ? "thisYear" : null;
   const optionSnapshot = vm.options;
   const optionLoadFailed = hasErrors(vm.optionErrors);
   const dateRangeError = getDateRangeError(dateRange);
@@ -280,7 +288,7 @@ export const ReportFilterPanel: React.FC<IReportFilterPanelProps> = ({ vm, isOpe
 
   const updateDate = (field: "fromInclusive" | "toExclusive", date: Date | null | undefined): void => {
     if (!date) return;
-    setActivePresetKey(null);
+    setSelectedPreset(undefined);
     const isExclusiveEnd = field === "toExclusive";
     const instantConverted = calendarDateToQueryInstant(date, isExclusiveEnd);
 
@@ -291,18 +299,13 @@ export const ReportFilterPanel: React.FC<IReportFilterPanelProps> = ({ vm, isOpe
   };
 
   const applyPreset = (preset: IQuickPresetOption): void => {
-    setActivePresetKey(preset.key);
     const range = preset.getRange();
+    setSelectedPreset({ key: preset.key, range });
     vm.updateDraftDateRange(range);
   };
 
   const handleReset = (): void => {
-    const last30DaysPreset = getQuickPresets().find((preset) => preset.key === "last30Days");
-    setActivePresetKey("last30Days");
-    const defaultDateRange = last30DaysPreset
-      ? last30DaysPreset.getRange()
-      : dateRange;
-    vm.updateDraftDateRange(defaultDateRange);
+    applyPreset(getQuickPresets().find((preset) => preset.key === "thisMonth")!);
     vm.updateDraftFilter({
       customerCodes: [],
       projectCodes: [],
@@ -363,7 +366,7 @@ export const ReportFilterPanel: React.FC<IReportFilterPanelProps> = ({ vm, isOpe
           <div className={styles.filterPanelFooter}>
             <DefaultButton
               className={styles.clearFilterPanelAction}
-              disabled={activeChips.length === 0}
+              disabled={activeChips.length === 0 && activePresetKey === "thisMonth"}
               iconProps={{ iconName: "ClearFilter" }}
               onClick={handleReset}
               text="Xóa bộ lọc"
@@ -381,7 +384,12 @@ export const ReportFilterPanel: React.FC<IReportFilterPanelProps> = ({ vm, isOpe
           </div>
         ) : undefined}
       >
-        <div className={styles.filterPanelContent} aria-describedby={dateRangeError ? "report-filter-time-error" : undefined}>
+        <div
+          aria-describedby={dateRangeError ? "report-filter-time-error" : undefined}
+          className={styles.filterPanelContent}
+          data-layout="report-filter-panel"
+          role="region"
+        >
           {!optionSnapshot && !optionLoadFailed && (
             <MessageBar messageBarType={MessageBarType.info} role="status">
               Đang tải danh mục bộ lọc...
@@ -429,7 +437,11 @@ export const ReportFilterPanel: React.FC<IReportFilterPanelProps> = ({ vm, isOpe
           </div>
 
           {/* Primary Filters Grid - 4 Cột gióng hàng tuyệt đối */}
-          <div className={styles.filterGrid}>
+          <div
+            aria-describedby={dateRangeError ? "report-filter-time-error" : undefined}
+            className={styles.filterGrid}
+            data-filter-group="time"
+          >
             <DateField
               label="Từ ngày"
               value={formatCalendarDate(queryInstantToCalendarDate(dateRange.fromInclusive, false))}

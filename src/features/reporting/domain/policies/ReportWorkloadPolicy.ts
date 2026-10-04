@@ -207,7 +207,7 @@ export class ReportWorkloadPolicy {
       groupKind: group.groupKind,
       groupKey: group.groupKey,
       groupLabel: group.groupLabel,
-      assigned: tickets.length,
+      assigned: tickets.filter((ticket) => isOverdueActive(ticket.statusAtCutoff)).length,
       inProgress: tickets.filter((ticket) => ticket.statusAtCutoff === "In Progress").length,
       waiting: tickets.filter((ticket) => ticket.statusAtCutoff === "Waiting").length,
       overdue: {

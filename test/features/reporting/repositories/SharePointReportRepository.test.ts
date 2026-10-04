@@ -183,6 +183,28 @@ describe("SharePointReportRepository", () => {
     mockedFetchWithRetryAndTimeout.mockReset();
   });
 
+  it("excludes tickets discovered by post-cutoff activities before loading their SLA history", async () => {
+    const repository = new SharePointReportRepository({} as never);
+    const request = sourceRequest();
+    const getItems = jest.spyOn(repository, "getItems").mockImplementation(async (listTitle: string) => {
+      if (listTitle === "TSS_Tickets") return { items: [ticketRow(1),
+        { ...ticketRow(2), Created: request.toExclusiveUtc },
+        { ...ticketRow(3), Created: request.buildStartedAtUtc }] };
+      if (listTitle === "TSS_TicketActivities") return { items: [
+        { ...activityRow(2), TicketIdId: 2, OccurredAt: request.toExclusiveUtc },
+        { ...activityRow(3), TicketIdId: 3, OccurredAt: request.buildStartedAtUtc }] };
+      return { items: [] };
+    });
+    const result = await repository.loadSourceData(request);
+    expect(result.tickets.map((ticket) => ticket.id)).toEqual([1]);
+    expect(result.statusActivities).toEqual([]);
+    const slaReads = getItems.mock.calls.filter(([listTitle]) => listTitle === "TSS_TicketSLA");
+    expect(slaReads.length).toBeGreaterThan(0);
+    slaReads.forEach(([, options]) => {
+      expect(options?.filter).not.toMatch(/TicketIdId eq [23]/);
+    });
+  });
+
   it("emits JSON source fetch diagnostics without raw payload data", async () => {
     const repository = new SharePointReportRepository({} as never);
     const info = jest.spyOn(console, "info").mockImplementation(() => undefined);
@@ -440,7 +462,7 @@ describe("SharePointReportRepository", () => {
         "NewValueJson",
       ],
       expand: ["TicketId"],
-      filter: "TicketId/Id eq 1 and OccurredAt ge '2026-06-30T17:00:00.000Z' and OccurredAt le '2026-07-31T18:00:00.000Z' and ActivityType eq 'Status' and PersistenceState eq 'Completed'",
+      filter: "TicketId/Id eq 1 and OccurredAt ge '2026-06-30T17:00:00.000Z' and OccurredAt le '2026-07-31T18:00:00.000Z' and (ActivityType eq 'Status' or ActivityType eq 'Assign' or ActivityType eq 'Approval') and PersistenceState eq 'Completed'",
       orderBy: [{ field: "OccurredAt", ascending: true }, { field: "Id", ascending: true }],
       top: 500,
     });
@@ -453,7 +475,7 @@ describe("SharePointReportRepository", () => {
     expect(updateItem).not.toHaveBeenCalled();
   });
 
-  it("applies indexed Ticket and TicketSLA filters and intersects every fact collection", async () => {
+  it("applies stable indexed filters and defers historical status filters until cutoff reconstruction", async () => {
     const repository = new SharePointReportRepository({} as never);
     const getItems = jest.spyOn(repository, "getItems").mockImplementation(
       async (listTitle: string) => {
@@ -507,16 +529,16 @@ describe("SharePointReportRepository", () => {
       "Created ge '2026-06-30T17:00:00.000Z' and Created lt '2026-07-31T17:00:00.000Z' " +
       "and CustomerId eq 11 and ProjectId eq 21 and AssignedTeamId eq 31 " +
       "and PrimaryAssigneeId eq 41 and TicketType eq 'Incident' " +
-      "and SeverityId eq 51 and Status eq 'Closed'",
+      "and SeverityId eq 51",
     );
     const slaCall = getItems.mock.calls.find(([listTitle]) => listTitle === "TSS_TicketSLA");
     expect((slaCall?.[1] as IListQueryOptions).filter).toBe(
-      "(TicketId/Id eq 1 or TicketId/Id eq 2) and SlaStatus eq 'Breached'",
+      "(TicketId/Id eq 1 or TicketId/Id eq 2)",
     );
-    expect(result.tickets.map((row) => row.id)).toEqual([2]);
+    expect(result.tickets.map((row) => row.id)).toEqual([1, 2]);
     expect(result.ticketSla.map((row) => row.ticketId)).toEqual([2]);
-    expect(result.slaEvents.map((row) => row.ticketId)).toEqual([2]);
-    expect(result.statusActivities.map((row) => row.ticketId)).toEqual([2]);
+    expect(result.slaEvents.map((row) => row.ticketId)).toEqual([1, 2]);
+    expect(result.statusActivities.map((row) => row.ticketId)).toEqual([1, 2]);
   });
 
   it("shrinks ticket-id chunks below the default cap when a wide data scope would overflow the filter length", async () => {

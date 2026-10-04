@@ -1,4 +1,5 @@
 import {
+  buildReportChartDays,
   buildSlaTimelineGroups,
   buildSlaTimelineSeries,
   formatReportChartDay,
@@ -77,6 +78,23 @@ describe("ReportChartData", () => {
       
       // Sorted by date: 27th (null), 28th (100%), 29th (12.5%)
       expect(warningSeries?.data).toEqual([null, 100, 12.5]);
+    });
+
+    it("keeps the full selected period and leaves days without an eligible SLA empty", () => {
+      const days = buildReportChartDays({
+        fromInclusive: "2026-08-31T17:00:00.000Z",
+        toExclusive: "2026-09-30T17:00:00.000Z",
+        timeZone: "Asia/Ho_Chi_Minh",
+      });
+      const series = buildSlaTimelineSeries([
+        baseSlaRow("2026-09-24", "Critical", "SLA-01", 10, 0.125),
+      ], days);
+
+      expect(days).toHaveLength(30);
+      expect(days[0]).toBe("2026-09-01");
+      expect(days[29]).toBe("2026-09-30");
+      expect(series[0].data.slice(0, 23)).toEqual(Array(23).fill(null));
+      expect(series[0].data[23]).toBe(12.5);
     });
   });
 

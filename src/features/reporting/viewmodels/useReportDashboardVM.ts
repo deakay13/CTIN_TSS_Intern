@@ -85,6 +85,8 @@ const PROGRESS_LABELS: Record<ReportRebuildProgressStage, string> = {
   "save-summary": "Đang lưu báo cáo...",
 };
 
+const initializedReportServices = new WeakSet<IReportDashboardServices>();
+
 const OPTION_FIELDS_BY_LOAD_GROUP: Readonly<Record<
   ReportFilterOptionLoadGroup,
   readonly (keyof IReportFilterOptionSnapshot)[]
@@ -625,9 +627,17 @@ export const useReportDashboardVM = ({
       loadGenerationRef.current === expectedLoadGeneration &&
       appliedQueryRef.current === initialQuery &&
       ["ready", "empty", "stale"].indexOf(stateRef.current.state) !== -1;
-    if (!canAutoRebuild) return;
+    if (!canAutoRebuild) {
+      if (mountedRef.current && stateRef.current.state === "calculating") {
+        initializedReportServices.add(servicesRef.current);
+      }
+      return;
+    }
 
     await rebuild();
+    if (mountedRef.current && ["ready", "stale", "calculating"].indexOf(stateRef.current.state) !== -1) {
+      initializedReportServices.add(servicesRef.current);
+    }
   }, [canLoadData, rebuild, reload]);
 
   const cancel = React.useCallback((): void => {
@@ -640,7 +650,11 @@ export const useReportDashboardVM = ({
       void reload();
     } else if (!autoInitializationStartedRef.current) {
       autoInitializationStartedRef.current = true;
-      void retryInitialLoad();
+      if (initializedReportServices.has(servicesRef.current)) {
+        void reload();
+      } else {
+        void retryInitialLoad();
+      }
     }
     void retryOptions();
     return () => {

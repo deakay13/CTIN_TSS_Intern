@@ -35,6 +35,7 @@ import { TicketMilestoneForm, type TicketManualMilestone } from "./TicketMilesto
 import { TicketResolutionContentForm } from "./TicketResolutionContentForm";
 import { TicketScopeCorrectionForm, type ITicketScopeCorrectionValues } from "./TicketScopeCorrectionForm";
 import { TicketMetadataEditForm, type IUpdateTicketMetadataValues } from "./TicketMetadataEditForm";
+import { TicketWaitingApprovalForm } from "./TicketWaitingApprovalForm";
 import type { ITicketResolutionContent } from "../../contracts/ITicketContracts";
 import styles from "../../styles/TicketActionPanel.module.scss";
 
@@ -60,7 +61,7 @@ const SUCCESS_MESSAGE_TIMEOUT_MS = 3000;
 const ASSIGNMENT_SUCCESS_CLOSE_DELAY_MS = 1500;
 const EMPTY_TEAM_MEMBERS: readonly ITeamMemberWorkload[] = [];
 
-export type TicketActionType = "menu" | "triage" | "assign" | "status" | "resolve" | "resolutionContent" | "correctScope" | "editMetadata" | "close" | "approve" | "reject" | "reopen" | "cancel" | "escalate" | "worklog" | "milestone";
+export type TicketActionType = "menu" | "triage" | "assign" | "status" | "waitApproval" | "resolve" | "resolutionContent" | "correctScope" | "editMetadata" | "close" | "approve" | "reject" | "reopen" | "cancel" | "escalate" | "worklog" | "milestone";
 export interface ITicketMutationResult { readonly warning?: string; readonly version?: string; }
 export interface ITicketAssignmentSubmissionResult extends ITicketMutationResult {}
 
@@ -105,7 +106,9 @@ export interface ITicketActionPanelProps {
   onUpdateResolutionContent?(ticketId: number | string, content: ITicketResolutionContent, expectedVersion?: string): Promise<void> | void;
   onCloseTicket?(ticketId: number | string, closureNote: string, content: ITicketResolutionContent, expectedVersion?: string, formResponseId?: number): Promise<void> | void;
   onApprove?(ticketId: number | string, note?: string, expectedVersion?: string, formResponseId?: number): Promise<void> | void;
+  onApproveWaiting?(ticketId: number | string, note?: string, expectedVersion?: string): Promise<void> | void;
   onReject?(ticketId: number | string, reason: string, expectedVersion?: string): Promise<void> | void;
+  onRejectWaiting?(ticketId: number | string, reason: string, expectedVersion?: string): Promise<void> | void;
   onReopen?(ticketId: number | string, reason: string, expectedVersion?: string): Promise<void> | void;
   onCancel?(ticketId: number | string, reason: string, expectedVersion?: string): Promise<void> | void;
   onEscalate?(ticketId: number | string, reason: string, expectedVersion?: string, formResponseId?: number): Promise<void> | void;
@@ -144,7 +147,9 @@ export const TicketActionPanel: React.FC<ITicketActionPanelProps> = ({
   onUpdateResolutionContent,
   onCloseTicket,
   onApprove,
+  onApproveWaiting,
   onReject,
+  onRejectWaiting,
   onReopen,
   onCancel,
   onEscalate,
@@ -709,6 +714,17 @@ export const TicketActionPanel: React.FC<ITicketActionPanelProps> = ({
           onStatusChange={onStatusChange}
           onSuccess={(msg) => { setSuccessMessage(msg); onClose(); }}
           onError={setError}
+        />
+      )}
+
+      {activeAction === "waitApproval" && (
+        <TicketWaitingApprovalForm
+          onApprove={onApproveWaiting ? (ticketId, note, expectedVersion) => onApproveWaiting(ticketId, note, expectedVersion) : undefined}
+          onBack={handleBack}
+          onError={setError}
+          onReject={onRejectWaiting ? (ticketId, reason, expectedVersion) => onRejectWaiting(ticketId, reason, expectedVersion) : undefined}
+          onSuccess={(msg) => { setSuccessMessage(msg); onClose(); }}
+          ticket={ticket}
         />
       )}
 

@@ -1,69 +1,44 @@
 import * as React from "react";
 import * as renderer from "react-test-renderer";
 import { ReportSlaTimelineChart } from "../../../../src/features/reporting/components/phase2/charts/ReportSlaTimelineChart";
-import { MessageBar, Dropdown } from "@fluentui/react";
 import type { IReportSlaTimelineMetrics } from "../../../../src/features/reporting/domain/models/ReportDetailModels";
 
 jest.mock("react-apexcharts", () => {
   const ReactRuntime = require("react");
-  const MockApexChart = (props: unknown) => {
-    return ReactRuntime.createElement("apex-chart", props);
-  };
-  return { __esModule: true, default: MockApexChart };
+  return { __esModule: true, default: (props: unknown) => ReactRuntime.createElement("apex-chart", props) };
 });
 
-describe("ReportSlaTimelineChart", () => {
-  const baseSlaRow = (bucket: string, severityKey: string, slaDef: string): IReportSlaTimelineMetrics => ({
-    day: bucket,
-    bucketStartUtc: `${bucket}T00:00:00Z`,
-    bucketEndUtc: `${bucket}T23:59:59Z`,
-    severityKey,
-    slaDefinitionKey: slaDef,
-    eligibleTicketSlaCount: 10,
-    warning: { eventCount: 1, affectedTicketSlaCount: 1, rate: 0.1, availability: "available" },
-    breach: { eventCount: 0, affectedTicketSlaCount: 0, rate: null, availability: "unavailable" },
-    pause: { eventCount: 0, affectedTicketSlaCount: 0, rate: null, availability: "unavailable" },
-    resume: { eventCount: 0, affectedTicketSlaCount: 0, rate: null, availability: "unavailable" },
-    escalation: { eventCount: 0, affectedTicketSlaCount: 0, rate: null, availability: "unavailable" },
-  });
+const row: IReportSlaTimelineMetrics = {
+  day: "2026-09-24",
+  bucketStartUtc: "2026-09-23T17:00:00.000Z",
+  bucketEndUtc: "2026-09-24T17:00:00.000Z",
+  severityKey: "Critical",
+  slaDefinitionKey: "SLA-01:v1",
+  eligibleTicketSlaCount: 10,
+  warning: { eventCount: 1, affectedTicketSlaCount: 1, rate: 0.1, availability: "available" },
+  breach: { eventCount: 0, affectedTicketSlaCount: 0, rate: 0, availability: "available" },
+  pause: { eventCount: 0, affectedTicketSlaCount: 0, rate: 0, availability: "available" },
+  resume: { eventCount: 0, affectedTicketSlaCount: 0, rate: 0, availability: "available" },
+  escalation: { eventCount: 0, affectedTicketSlaCount: 0, rate: null, availability: "unavailable" },
+};
 
-  const getRows = (count: number, severity = "Critical", slaDef = "SLA-01") => {
-    return Array.from({ length: count }).map((_, i) => baseSlaRow(`2026-07-${10 + i}`, severity, slaDef));
-  };
+it("renders the full selected period while preserving gaps before the SLA group exists", () => {
+  const tree = renderer.create(
+    <ReportSlaTimelineChart
+      activeGroup={{ key: "Critical::SLA-01:v1", label: "Critical · SLA-01", rows: [row] }}
+      dateRange={{
+        fromInclusive: "2026-08-31T17:00:00.000Z",
+        toExclusive: "2026-09-30T17:00:00.000Z",
+        timeZone: "Asia/Ho_Chi_Minh",
+      }}
+      layoutMode="desktop"
+    />,
+  );
+  const chart = tree.root.findByType("apex-chart");
 
-  it("renders fallback message when less than 4 days of data", () => {
-    const rows = getRows(3);
-    const tree = renderer.create(<ReportSlaTimelineChart rows={rows} layoutMode="desktop" />);
-    const root = tree.root;
-    
-    // Should render MessageBar
-    expect(root.findAllByType(MessageBar)).toHaveLength(1);
-    
-    // Should NOT render apex-chart
-    expect(root.findAllByProps({ type: "line" }).filter((node: renderer.ReactTestInstance) => (node.type as string) === "apex-chart")).toHaveLength(0);
-  });
-
-  it("renders chart when >= 4 days of data", () => {
-    const rows = getRows(4);
-    const tree = renderer.create(<ReportSlaTimelineChart rows={rows} layoutMode="desktop" />);
-    const root = tree.root;
-    
-    // Should NOT render MessageBar
-    expect(root.findAllByType(MessageBar)).toHaveLength(0);
-    
-    // Should render apex-chart
-    const charts = root.findAllByProps({ type: "line" }).filter((node: renderer.ReactTestInstance) => (node.type as string) === "apex-chart");
-    expect(charts).toHaveLength(1);
-    expect(charts[0].props.height).toBe(340); // Desktop height
-  });
-
-  it("renders Dropdown with options", () => {
-    const rows = [...getRows(4, "Critical", "SLA-01"), ...getRows(4, "High", "SLA-02")];
-    const tree = renderer.create(<ReportSlaTimelineChart rows={rows} layoutMode="desktop" />);
-    const root = tree.root;
-    
-    const dropdown = root.findByType(Dropdown);
-    expect(dropdown.props.options).toHaveLength(2);
-    expect(dropdown.props.options[0].text).toBe("Nghiêm trọng · SLA-01");
-  });
+  expect(chart.props.options.xaxis.categories).toHaveLength(30);
+  expect(chart.props.options.xaxis.categories[0]).toBe("01/09/2026");
+  expect(chart.props.options.xaxis.categories[29]).toBe("30/09/2026");
+  expect(chart.props.series[0].data.slice(0, 23)).toEqual(Array(23).fill(null));
+  expect(chart.props.series[0].data[23]).toBe(10);
 });

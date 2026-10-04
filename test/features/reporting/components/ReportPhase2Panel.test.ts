@@ -9,7 +9,12 @@ import ReportDrilldownList from "../../../../src/features/reporting/components/p
 import ReportSectionHeader from "../../../../src/features/reporting/components/phase2/ReportSectionHeader";
 import ReportSlaTimelineReport from "../../../../src/features/reporting/components/phase2/ReportSlaTimelineReport";
 import ReportWorkloadReport from "../../../../src/features/reporting/components/phase2/ReportWorkloadReport";
-import { completeDataQuality, options, query } from "../helpers/reportPhase2Fixtures";
+import { completeDataQuality, partialDataQuality, options, query } from "../helpers/reportPhase2Fixtures";
+
+jest.mock("react-apexcharts", () => ({
+  __esModule: true,
+  default: (props: unknown) => require("react").createElement("apex-chart", props),
+}));
 
 const testDocument = globalThis.document as unknown as { body?: { getAttribute?: unknown } } | undefined;
 if (testDocument?.body && typeof testDocument.body.getAttribute !== "function") {
@@ -96,6 +101,33 @@ const renderPanel = (viewportWidth?: number): ReactTestRenderer => create(
 );
 
 describe("ReportPhase2Panel", () => {
+  it("shows each Bento report's own partial-data warning", async () => {
+    const dataQuality = partialDataQuality(100, 2);
+    let renderer!: ReactTestRenderer;
+    await act(async () => {
+      renderer = create(React.createElement(ReportPhase2Panel, {
+        query, options, onOpenTicket: jest.fn(),
+        services: {
+          ...services,
+          workload: { load: jest.fn().mockResolvedValue({ rows: [{
+            groupKind: "Engineer", groupKey: "engineer@ctin.vn", groupLabel: "Kỹ sư A",
+            assigned: 2, inProgress: 1, waiting: 0, closed: 0,
+            overdue: { kind: "count", value: 0 }, worklogDuration: { kind: "minutes", value: 30 },
+          }], dataQuality }) },
+          customerProject: { load: jest.fn().mockResolvedValue({ rows: [{
+            grain: "CustomerProject", customerCode: "CUS-A", projectCode: "PRJ-A",
+            ticketVolume: 2, slaMetCount: 1, slaBreachedCount: 0, slaNotConfiguredCount: 1,
+            topTicketTypes: [], topRootCauses: [],
+          }], dataQuality }) },
+        },
+      }));
+    });
+    const bento = renderer.root.findByProps({ "data-layout": "bento-hub" });
+    expect(bento.findAllByProps({ "data-report-quality": "partial" }).filter((node) => typeof node.type === "string"))
+      .toHaveLength(2);
+    expect(textContent(bento)).toContain("Đã loại 2 phiếu");
+    renderer.unmount();
+  });
   it("keeps the workload region mounted when SLA Risk has a local error", () => {
     const renderer = renderPanel();
 
@@ -123,70 +155,68 @@ describe("ReportPhase2Panel", () => {
     expect(textContent(renderer.toJSON())).toContain("Không thể tải diễn biến SLA.");
   });
 
-  it("defers Customer/Project and SLA Timeline requests until their load actions", async () => {
+  it("loads visible Bento data and reuses it while timeline waits for activation", async () => {
     const customerProjectLoad = jest.fn().mockResolvedValue({ rows: [], dataQuality: completeDataQuality() });
     const slaTimelineLoad = jest.fn().mockResolvedValue({ rows: [], dataQuality: completeDataQuality() });
-    const renderer = create(React.createElement(ReportPhase2Panel, {
-      query,
-      options,
-      services: { ...services, customerProject: { load: customerProjectLoad }, slaTimeline: { load: slaTimelineLoad } },
-      onOpenTicket: jest.fn(),
-      viewportWidth: 1025,
-    }));
-
-    expect(customerProjectLoad).not.toHaveBeenCalled();
-    expect(slaTimelineLoad).not.toHaveBeenCalled();
+    let renderer!: ReactTestRenderer;
     await act(async () => {
-      renderer.root.findByType(ReportCustomerProjectReport).props.onLoad();
-      renderer.root.findByType(ReportSlaTimelineReport).props.onLoad();
-      await Promise.resolve();
+      renderer = create(React.createElement(ReportPhase2Panel, {
+        query, options, onOpenTicket: jest.fn(),
+        services: { ...services, customerProject: { load: customerProjectLoad }, slaTimeline: { load: slaTimelineLoad } },
+      }));
     });
     expect(customerProjectLoad).toHaveBeenCalledTimes(1);
+    expect(slaTimelineLoad).not.toHaveBeenCalled();
+    await act(async () => { renderer.root.findByProps({ id: "tab-customer-project" }).props.onClick(); });
+    expect(customerProjectLoad).toHaveBeenCalledTimes(1);
+    const preventDefault = jest.fn();
+    act(() => {
+      renderer.root.findByProps({ role: "tablist" }).props.onKeyDown({
+        key: "ArrowRight", target: { id: "tab-customer-project" }, preventDefault,
+      });
+    });
+    expect(preventDefault).toHaveBeenCalled();
+    expect(renderer.root.findByProps({ id: "tab-customer-project" }).props["aria-selected"]).toBe(true);
+    expect(slaTimelineLoad).not.toHaveBeenCalled();
+    await act(async () => { renderer.root.findByProps({ id: "tab-sla-timeline" }).props.onClick(); });
     expect(slaTimelineLoad).toHaveBeenCalledTimes(1);
+    await act(async () => {
+      renderer.root.findByProps({ id: "tab-workload" }).props.onClick();
+      renderer.root.findByProps({ id: "tab-sla-timeline" }).props.onClick();
+    });
+    expect(slaTimelineLoad).toHaveBeenCalledTimes(1);
+    renderer.unmount();
   });
 
-  it("loads each deferred report once when its section approaches the viewport", async () => {
-    const customerProjectLoad = jest.fn().mockResolvedValue({ rows: [], dataQuality: completeDataQuality() });
-    const slaTimelineLoad = jest.fn().mockResolvedValue({ rows: [], dataQuality: completeDataQuality() });
-    const observers: Array<{ readonly callback: (entries: Array<{ readonly isIntersecting: boolean }>) => void; observe: jest.Mock; disconnect: jest.Mock }> = [];
-    const previousObserver = (globalThis as { IntersectionObserver?: unknown }).IntersectionObserver;
-    class TestIntersectionObserver {
-      public readonly observe = jest.fn();
-      public readonly disconnect = jest.fn();
-      public constructor(public readonly callback: (entries: Array<{ readonly isIntersecting: boolean }>) => void) {
-        observers.push(this);
-      }
-    }
-    Object.assign(globalThis, { IntersectionObserver: TestIntersectionObserver });
-
-    try {
-      await act(async () => {
-        create(React.createElement(ReportPhase2Panel, {
-          query,
-          options,
-          services: { ...services, customerProject: { load: customerProjectLoad }, slaTimeline: { load: slaTimelineLoad } },
-          onOpenTicket: jest.fn(),
-          viewportWidth: 1025,
-        }), {
-          createNodeMock: (element) => ({ region: element.props["data-report-region"] }),
-        });
-      });
-
-      expect(observers).toHaveLength(2);
-      await act(async () => {
-        observers.forEach((observer) => {
-          observer.callback([{ isIntersecting: true }]);
-          observer.callback([{ isIntersecting: true }]);
-        });
-        await Promise.resolve();
-      });
-      expect(customerProjectLoad).toHaveBeenCalledTimes(1);
-      expect(slaTimelineLoad).toHaveBeenCalledTimes(1);
-      observers.forEach((observer) => expect(observer.disconnect).toHaveBeenCalled());
-    } finally {
-      if (previousObserver === undefined) delete (globalThis as { IntersectionObserver?: unknown }).IntersectionObserver;
-      else Object.assign(globalThis, { IntersectionObserver: previousObserver });
-    }
+  it("renders canonical customer/project rows in Bento with evaluated SLA and retry", async () => {
+    const customerProjectLoad = jest.fn().mockResolvedValue({
+      rows: [{ grain: "CustomerProject", customerCode: "CUS-A", projectCode: "PRJ-A",
+        customerName: "Khách A", projectName: "Dự án A", ticketVolume: 5,
+        slaMetCount: 2, slaBreachedCount: 1, slaNotConfiguredCount: 1,
+        topTicketTypes: [], topRootCauses: [] }],
+      dataQuality: completeDataQuality(5),
+    });
+    let renderer!: ReactTestRenderer;
+    await act(async () => {
+      renderer = create(React.createElement(ReportPhase2Panel, {
+        query, options, onOpenTicket: jest.fn(),
+        services: { ...services, customerProject: { load: customerProjectLoad } },
+      }));
+    });
+    const bento = renderer.root.findByProps({ "data-layout": "bento-hub" });
+    expect(textContent(bento)).toContain("Khách A");
+    expect(textContent(bento)).toContain("Dự án A");
+    expect(textContent(bento)).toContain("2/3 phiếu đã có kết quả");
+    expect(bento.findByProps({ "aria-label": "Chưa cấu hình: 1" })).toBeDefined();
+    customerProjectLoad.mockRejectedValueOnce(new Error("unavailable"));
+    await act(async () => { renderer.root.findByType(ReportCustomerProjectReport).props.onRetry(); });
+    expect(textContent(renderer.root.findByProps({ "data-layout": "bento-hub" }))).toContain("Không thể nạp dữ liệu đối tác.");
+    const retry = renderer.root.findByProps({ "aria-labelledby": "bento-customer-title" }).findAllByType("button")
+      .find((button) => textContent(button).includes("Thử lại"));
+    expect(retry).toBeDefined();
+    await act(async () => { retry!.props.onClick(); });
+    expect(customerProjectLoad).toHaveBeenCalledTimes(3);
+    renderer.unmount();
   });
 
   it("requests the typed Workload, Customer, SLA, and SlaRisk exports with the exact current query", () => {

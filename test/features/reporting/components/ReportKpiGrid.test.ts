@@ -32,4 +32,21 @@ describe("ReportKpiGrid", () => {
     expect(breached.props.onClick).toBeUndefined();
     expect(renderer.root.findAllByType("button")).toHaveLength(0);
   });
+  it("distinguishes historical breaches from current risk without an urgent-action claim", () => {
+    const renderer = create(React.createElement(ReportKpiGrid, { metrics }));
+    const text = JSON.stringify(renderer.toJSON());
+    expect(text).toContain("phiếu ghi nhận vi phạm SLA trong kỳ");
+    expect(text).not.toContain("cần xử lý khẩn");
+    renderer.unmount();
+  });
+
+  it("does not claim no SLA alerts when the available metrics are stale or incomplete", () => {
+    const renderer = create(React.createElement(ReportKpiGrid, {
+      metrics: { ...metrics, atRisk: 0, breached: 0 }, slaAssessmentAvailable: false,
+    }));
+    expect(JSON.stringify(renderer.toJSON())).toContain("Chưa đủ dữ liệu cập nhật");
+    expect(JSON.stringify(renderer.toJSON())).not.toContain("Không ghi nhận nguy cơ");
+    renderer.unmount();
+  });
+
 });

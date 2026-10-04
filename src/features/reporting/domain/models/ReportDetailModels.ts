@@ -10,7 +10,7 @@ export type ReportMetricKey = keyof IReportMetrics;
 export type ReportDrilldownPopulation =
   | { readonly kind: "Metric"; readonly metric: ReportMetricKey }
   | { readonly kind: "WorkloadEngineer"; readonly assigneeEmail: string; readonly assigneeName?: string }
-  | { readonly kind: "CustomerProject"; readonly customerCode?: string; readonly projectCode?: string };
+  | { readonly kind: "CustomerProject"; readonly customerCode?: string; readonly projectCode?: string; readonly isOutOfScope?: boolean };
 
 export interface IReportPageRequest {
   readonly pageSize: number;

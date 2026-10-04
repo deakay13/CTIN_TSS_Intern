@@ -21,6 +21,7 @@ export interface ISlaRuntime {
   slaPolicyCatalog: ISlaPolicyCatalog;
   slaTicketFacade?: SlaTicketResolutionFacade;
   slaTicketGateway?: SlaTicketGatewayAdapter;
+  resolvePrimaryTeamLeadEmails?(teamId: number): Promise<readonly { email: string; displayName?: string }[]>;
 }
 
 /**

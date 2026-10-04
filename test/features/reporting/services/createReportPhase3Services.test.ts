@@ -36,7 +36,7 @@ describe("createReportPhase3Services", () => {
     if (preparation.kind !== "confirm") throw new Error("expected confirmation");
     const result = await services.export.export(preparation.request);
 
-    expect(result).toMatchObject({ kind: "ready", artifact: { fileName: "rep-dashboard-20260801.csv" } });
+    expect(result).toMatchObject({ kind: "ready", artifact: { fileName: "rep-dashboard-20260801.xlsx" } });
     expect(datasetPort.count).toHaveBeenCalledTimes(1);
     expect(datasetPort.load).toHaveBeenCalledTimes(1);
   });

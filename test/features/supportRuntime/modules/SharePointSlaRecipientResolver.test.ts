@@ -140,7 +140,7 @@ describe("SharePointSlaRecipientResolver", () => {
     expect(assignments.getAllAssignments).not.toHaveBeenCalled();
   });
 
-  it("falls back to active Backup when the assigned Team has no active PrimaryLeader", async () => {
+  it("does not fall back to Backup when the assigned Team has no active PrimaryLeader", async () => {
     const resolver = new SharePointSlaRecipientResolver(
       { getAllAssignments: jest.fn().mockResolvedValue([]) } as never,
       {
@@ -154,6 +154,6 @@ describe("SharePointSlaRecipientResolver", () => {
 
     const result = await resolver.resolve(ticket, ["TeamLead"]);
 
-    expect(result.targets.TeamLead).toEqual(["backup-a@ctin.vn"]);
+    expect(result.targets.TeamLead).toEqual([]);
   });
 });

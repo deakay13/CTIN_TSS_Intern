@@ -22,6 +22,7 @@ export const TICKET_NOTIFICATION_EVENT_TYPES = [
   "Closed",
   "Approved",
   "Escalated",
+  "PauseRequested",
 ] as const;
 
 export type TicketNotificationEventType =

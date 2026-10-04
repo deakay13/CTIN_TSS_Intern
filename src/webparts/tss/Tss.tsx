@@ -122,7 +122,7 @@ const DeepLinkNavigator: React.FC<IDeepLinkNavigatorProps> = ({
         state: {
           fromDeepLink: true,
           deepLinkTimestamp: Date.now(),
-          deepLinkParams: { itemId: deepLinkParams.itemId },
+          deepLinkParams: { itemId: deepLinkParams.itemId, action: deepLinkParams.action },
         },
       });
       setProcessedUpdateCount(updateCount);
@@ -161,7 +161,7 @@ const Tss: React.FC<ITssProps> = ({ context, currentUser, realUserEmail, request
   const isSharePointLive = String(ENV_TSS_DATA_SOURCE).toLowerCase() === "sharepoint";
   const isSiteAdmin = Boolean((context.pageContext.legacyPageContext as { isSiteAdmin?: boolean }).isSiteAdmin);
 
-  const admAccessService = React.useMemo(() => {
+  const accessDependencies = React.useMemo(() => {
     const actionRepo = isSharePointLive
       ? new SharePointPermissionActionRepository(context)
       : new MockPermissionActionRepository();
@@ -174,11 +174,16 @@ const Tss: React.FC<ITssProps> = ({ context, currentUser, realUserEmail, request
     const teamRepo = isSharePointLive
       ? new SharePointSupportTeamRepository(context)
       : new SupportTeamRepositoryMock();
-    return new AdmAccessService(
-      new AuthorizationService(actionRepo, setRepo, assignmentRepo),
-      new SupportOrganizationTeamMembershipProvider(teamRepo),
-    );
+    return {
+      authorization: new AuthorizationService(actionRepo, setRepo, assignmentRepo),
+      teamMembership: new SupportOrganizationTeamMembershipProvider(teamRepo),
+    };
   }, [context, isSharePointLive]);
+
+  const admAccessService = React.useMemo(() => new AdmAccessService(
+    accessDependencies.authorization,
+    accessDependencies.teamMembership,
+  ), [accessDependencies]);
 
   const mockUserService = React.useMemo(() => {
     const employeeRepo = isSharePointLive
@@ -285,69 +290,27 @@ const Tss: React.FC<ITssProps> = ({ context, currentUser, realUserEmail, request
     () => createRmaRuntime(context, effectiveCurrentUser, isSharePointLive),
     [context, effectiveCurrentUser.displayName, effectiveCurrentUser.email, isSharePointLive],
   );
-  const { routeElements, runtimePermissions } = useTssPageModules(
+  const { routeElements, runtimePermissions, runtimePermissionsLoading } = useTssPageModules(
     context,
     effectiveCurrentUser,
     rmaRuntime,
   );
   const routeCatalog = routeElements.map(({ route }) => route);
 
-  const mdmAccessService = React.useMemo(() => {
-    const actionRepo = isSharePointLive
-      ? new SharePointPermissionActionRepository(context)
-      : new MockPermissionActionRepository();
-    const setRepo = isSharePointLive
-      ? new SharePointPermissionSetRepository(context)
-      : new MockPermissionSetRepository();
-    const assignmentRepo = isSharePointLive
-      ? new SharePointPermissionAssignmentRepository(context)
-      : new MockPermissionAssignmentRepository();
-    const teamRepo = isSharePointLive
-      ? new SharePointSupportTeamRepository(context)
-      : new SupportTeamRepositoryMock();
-    return new MdmAccessService(
-      new AuthorizationService(actionRepo, setRepo, assignmentRepo),
-      new SupportOrganizationTeamMembershipProvider(teamRepo),
-    );
-  }, [context, isSharePointLive]);
+  const mdmAccessService = React.useMemo(() => new MdmAccessService(
+    accessDependencies.authorization,
+    accessDependencies.teamMembership,
+  ), [accessDependencies]);
 
-  const intakeAccessService = React.useMemo(() => {
-    const actionRepo = isSharePointLive
-      ? new SharePointPermissionActionRepository(context)
-      : new MockPermissionActionRepository();
-    const setRepo = isSharePointLive
-      ? new SharePointPermissionSetRepository(context)
-      : new MockPermissionSetRepository();
-    const assignmentRepo = isSharePointLive
-      ? new SharePointPermissionAssignmentRepository(context)
-      : new MockPermissionAssignmentRepository();
-    const teamRepo = isSharePointLive
-      ? new SharePointSupportTeamRepository(context)
-      : new SupportTeamRepositoryMock();
-    return new IntakeAccessService(
-      new AuthorizationService(actionRepo, setRepo, assignmentRepo),
-      new SupportOrganizationTeamMembershipProvider(teamRepo),
-    );
-  }, [context, isSharePointLive]);
+  const intakeAccessService = React.useMemo(() => new IntakeAccessService(
+    accessDependencies.authorization,
+    accessDependencies.teamMembership,
+  ), [accessDependencies]);
 
-  const navigationAccessService = React.useMemo(() => {
-    const actionRepo = isSharePointLive
-      ? new SharePointPermissionActionRepository(context)
-      : new MockPermissionActionRepository();
-    const setRepo = isSharePointLive
-      ? new SharePointPermissionSetRepository(context)
-      : new MockPermissionSetRepository();
-    const assignmentRepo = isSharePointLive
-      ? new SharePointPermissionAssignmentRepository(context)
-      : new MockPermissionAssignmentRepository();
-    const teamRepo = isSharePointLive
-      ? new SharePointSupportTeamRepository(context)
-      : new SupportTeamRepositoryMock();
-    return new NavigationAccessService(
-      new AuthorizationService(actionRepo, setRepo, assignmentRepo),
-      new SupportOrganizationTeamMembershipProvider(teamRepo),
-    );
-  }, [context, isSharePointLive]);
+  const navigationAccessService = React.useMemo(() => new NavigationAccessService(
+    accessDependencies.authorization,
+    accessDependencies.teamMembership,
+  ), [accessDependencies]);
 
   const userEmail = effectiveCurrentUser.email || context.pageContext.user.email || "";
 
@@ -438,6 +401,7 @@ const Tss: React.FC<ITssProps> = ({ context, currentUser, realUserEmail, request
                                       route={route}
                                       routes={routeCatalog}
                                       runtimePermissions={runtimePermissions}
+                                      runtimePermissionsLoading={runtimePermissionsLoading}
                                     >
                                       {route.key === "admHub" ? (
                                         <AdmRouteGuard>{element}</AdmRouteGuard>

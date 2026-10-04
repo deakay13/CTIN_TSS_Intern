@@ -1,7 +1,7 @@
 import * as React from "react";
-import { formatRegionDisplay, normalizeRegionCode } from "@features/supportCore";
+import { formatRegionDisplay } from "@features/supportCore";
 import { useTicketAssignmentCandidatesVM } from "./useTicketAssignmentCandidatesVM";
-import { candidateMatchesIdentity, filterAssignmentCandidates, getAssigneeSupportRegions } from "../services/policies/TicketAssignmentCandidatePolicy";
+import { candidateMatchesIdentity, filterAssignmentCandidates, getAssigneeSupportRegions, selectAssigneeSupportRegion } from "../services/policies/TicketAssignmentCandidatePolicy";
 import type { TicketCatalogAdapter } from "../adapters/TicketUiAdapters";
 import type { TicketRoutingAdapter } from "../adapters/TicketRoutingAdapter";
 import type {
@@ -45,14 +45,6 @@ export interface IAssignmentRecommendationSummary {
 }
 
 const normalizeKey = (value: string | undefined): string => value?.trim() || "";
-
-const selectAssigneeRegion = (regions: readonly string[]): string | undefined => {
-  const specificRegions = regions.filter((region) => {
-    const code = normalizeRegionCode(region);
-    return code === "NORTH" || code === "CENTRAL" || code === "SOUTH";
-  });
-  return specificRegions[0] || regions[0];
-};
 
 const sameKey = (left: string | undefined, right: string | undefined): boolean =>
   Boolean(left && right && left.trim().toLocaleLowerCase() === right.trim().toLocaleLowerCase());
@@ -343,7 +335,7 @@ export const useTicketAssignmentSelectionVM = ({
       return onSubmitAssignment({
         ...values,
         routingRegion: effectiveRoutingContext.region,
-        assigneeRegion: selectAssigneeRegion(assigneeRegions),
+        assigneeRegion: selectAssigneeSupportRegion(assigneeRegions),
         routingProjectKey: effectiveRoutingContext.projectKey,
         routingDomainKey: effectiveRoutingContext.domainKey,
         routingSpecializationKey: effectiveRoutingContext.specializationKey || "",
@@ -360,7 +352,7 @@ export const useTicketAssignmentSelectionVM = ({
     setDomainTouched(true);
     if (sameKey(value, routingSelection.domainKey) || (!value && !routingSelection.domainKey)) return;
     setAssigneeRoutingRegion(undefined);
-    vm.resetAssignmentForRoutingChange();
+    if (!employeeFirst) vm.resetAssignmentForRoutingChange();
     setSelectionNotice(undefined);
     setRoutingSelection((previous) => ({
       ...previous,
@@ -498,7 +490,7 @@ export const useTicketAssignmentSelectionVM = ({
     vm.values.assignedTeamId, vm.values.primaryAssigneeId, {
       domainKey: resolvedDomainKey, specializationKey: routingSelection.specializationKey,
     });
-  const assigneeRegion = selectAssigneeRegion(supportRegions);
+  const assigneeRegion = selectAssigneeSupportRegion(supportRegions);
   React.useEffect(() => {
     if (candidatesVM.isLoading) return;
     const nextRegion = employeeFirst ? assigneeRegion : undefined;

@@ -197,12 +197,14 @@ export const useSharePointTssRuntime = (
       startOutOfScope: (ticket, slaCode) => outOfScopeGateway.startOutOfScope(ticket, slaCode),
       startCorrected: (ticket, projectId, severityId, occurredAt) => outOfScopeGateway.startCorrected(ticket, projectId, severityId, occurredAt),
       get: (ticketId) => gateway.get(ticketId) as Promise<ITicketSlaSnapshot | undefined>,
+      approvePause: (ticketId, occurredAt, note) => gateway.approvePause(ticketId, occurredAt, note),
+      rejectPause: (ticketId, occurredAt, note) => gateway.rejectPause(ticketId, occurredAt, note),
       signalMilestone: (ticketId, milestone, occurredAt, operationKey, correlationId) =>
         gateway.signalMilestone(ticketId, milestone, occurredAt, operationKey, correlationId),
-      pause: (ticketId, reason, occurredAt) =>
-        gateway.pause(ticketId, reason, occurredAt),
-      resume: (ticketId, occurredAt) =>
-        gateway.resume(ticketId, occurredAt),
+      pause: (ticketId, reason, occurredAt, operationKey, correlationId, note) =>
+        gateway.pause(ticketId, reason, occurredAt, operationKey, correlationId, note),
+      resume: (ticketId, occurredAt, operationKey, correlationId) =>
+        gateway.resume(ticketId, occurredAt, operationKey, correlationId),
     };
   }, [context, sla.slaTicketGateway]);
 
@@ -353,6 +355,7 @@ export const useSharePointTssRuntime = (
       new PlainTextPowerAutomateEmailSender(
         new PowerAutomateEmailService(context),
       ),
+      async (ticket) => sla.resolvePrimaryTeamLeadEmails?.(ticket.assignedTeamId || 0) || [],
     );
     return new TicketCommandService(
       sharePointTicketStore,
@@ -380,16 +383,24 @@ export const useSharePointTssRuntime = (
     () => new SharePointTicketActivityQuery(context),
     [context],
   );
-  const slaReadGateway = React.useMemo(
-    () => new SharePointTicketSlaReadGateway(context),
-    [context],
-  );
+  const slaReadGateway = React.useMemo(() => {
+    const base = new SharePointTicketSlaReadGateway(context);
+    return {
+      get: async (ticketId: number) => {
+        const [legacy, canonical] = await Promise.all([base.get(ticketId), ticketSlaGateway.get(ticketId)]);
+        return canonical ? { ...legacy, ...canonical } : legacy;
+      },
+      getMany: (ticketIds: readonly number[]) => base.getMany(ticketIds),
+    };
+  }, [context, ticketSlaGateway]);
   const capabilitiesGateway = React.useMemo(
     () => {
       const base = new SharePointTicketWorkflowCapabilities(ticketAccessGateway);
       return {
         get: async (actor: ITicketActor, ticket: ITicketReadModel) => {
           const capabilities = await base.get(actor, ticket);
+          const slaSnapshot = ticket.status === "InProgress" ? await ticketSlaGateway.get(ticket.id) : undefined;
+          const pendingPause = slaSnapshot?.pauseRequest?.status === "PendingApproval";
           const frmReady = frm.status === "ready" && !!closureFormGateway;
           return {
             ...capabilities,
@@ -397,22 +408,28 @@ export const useSharePointTssRuntime = (
             canClose: Boolean(capabilities.canClose) && frmReady,
             canApprove: Boolean(capabilities.canApprove) && frmReady,
             canEscalate: Boolean(capabilities.canEscalate) && frmReady,
+            canApprovePause: pendingPause && Boolean(slaSnapshot?.canApprovePause),
+            canRejectPause: pendingPause && Boolean(slaSnapshot?.canRejectPause),
           };
         },
         getMany: async (actor: ITicketActor, tickets: readonly ITicketReadModel[]) => {
           const capabilities = await base.getMany(actor, tickets);
+          const slaSnapshots = await Promise.all(tickets.map((ticket) =>
+            ticket.status === "InProgress" ? ticketSlaGateway.get(ticket.id) : Promise.resolve(undefined)));
           const frmReady = frm.status === "ready" && !!closureFormGateway;
-          return capabilities.map((item) => ({
+          return capabilities.map((item, index) => ({
             ...item,
             canResolve: Boolean(item.canResolve) && frmReady,
             canClose: Boolean(item.canClose) && frmReady,
             canApprove: Boolean(item.canApprove) && frmReady,
             canEscalate: Boolean(item.canEscalate) && frmReady,
+            canApprovePause: slaSnapshots[index]?.pauseRequest?.status === "PendingApproval" && Boolean(slaSnapshots[index]?.canApprovePause),
+            canRejectPause: slaSnapshots[index]?.pauseRequest?.status === "PendingApproval" && Boolean(slaSnapshots[index]?.canRejectPause),
           }));
         },
       };
     },
-    [closureFormGateway, frm.status, ticketAccessGateway],
+    [closureFormGateway, frm.status, ticketAccessGateway, ticketSlaGateway],
   );
 
   const canonicalActor = React.useMemo(() => {

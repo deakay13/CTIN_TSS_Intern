@@ -20,6 +20,23 @@ const source: IReportSourceData = {
 };
 
 describe("ReportDetailReadService Customer/Project", () => {
+  it.each(["START", "BREACH"] as const)("uses %s at cutoff instead of a later MET snapshot", async (eventType) => {
+    const cutoff = query.dateRange.toExclusive;
+    const afterCutoff = new Date(Date.parse(cutoff) + 1000).toISOString();
+    const service = new ReportDetailReadService({
+      loadTicketRows: jest.fn().mockResolvedValue({ value: [{ ticketId: 1, ticketCode: "TKT-1", status: "Resolved", severityCode: "Normal", customerCode: "CUS-A", projectCode: "PRJ-A" }], quarantineEvidence: emptyQuarantineEvidence() }),
+      loadSlaRows: jest.fn().mockResolvedValue({ value: [{ ticketSlaId: 1, ticketId: 1, slaStatus: "Met", responseMinutesActual: 10, resolutionMinutesActual: 20 }], quarantineEvidence: emptyQuarantineEvidence() }),
+    } as never, { loadSourceData: jest.fn().mockResolvedValue({ ...source,
+      tickets: [{ ...source.tickets[1], firstResponseAt: afterCutoff, resolvedAt: afterCutoff }],
+      slaEvents: [{ id: 1, ticketId: 1, eventType, occurredAt: "2026-07-01T00:00:00.000Z" },
+        { id: 2, ticketId: 1, eventType: "MET", occurredAt: afterCutoff }],
+    }) });
+    const result = await service.loadCustomerProject({ query, resolvedFilter });
+    expect(result.rows[0]).toEqual(expect.objectContaining({ slaMetCount: 0,
+      slaBreachedCount: eventType === "BREACH" ? 1 : 0,
+      responseTimeMinutes: undefined, resolutionTimeMinutes: undefined }));
+  });
+
   afterEach(() => {
     jest.restoreAllMocks();
   });
@@ -122,7 +139,10 @@ describe("ReportDetailReadService Customer/Project", () => {
     const service = new ReportDetailReadService({
       loadTicketRows: ticketRows,
       loadSlaRows: slaRows,
-    } as never, { loadSourceData: jest.fn().mockResolvedValue(source) });
+    } as never, { loadSourceData: jest.fn().mockResolvedValue({ ...source,
+      tickets: source.tickets.map((ticket) => ({ ...ticket, firstResponseAt: "2026-07-02T00:00:00.000Z", resolvedAt: "2026-07-03T00:00:00.000Z" })),
+      slaEvents: [{ id: 1, ticketId: 1, occurredAt: "2026-07-01T00:00:00.000Z", eventType: "MET" }],
+    }) });
 
     const result = await service.loadCustomerProject({ query, resolvedFilter });
 

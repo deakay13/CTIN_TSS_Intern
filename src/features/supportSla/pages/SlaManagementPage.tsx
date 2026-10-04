@@ -9,7 +9,6 @@ import { useToast } from "@core/ui/Toast";
 import { InlineAlert } from "@core/ui/InlineAlert";
 
 import {
-  SlaSectionNavigation,
   SLA_SECTION_META,
   type SlaSection,
 } from "../components/layout/SlaSectionNavigation";
@@ -23,12 +22,55 @@ import {
   SlaMappingsSection,
   SlaWarningsSection,
 } from "../components/sections";
+import {
+  matchesSlaTicketQueue,
+  type SlaTicketQueueFilter,
+} from "../components/sections/SlaEventsSection";
 import type { ISlaAdministrationViewModel } from "../viewmodels/useSlaAdministrationVM";
 import styles from "../styles/SlaManagementPage.module.scss";
 
 export interface ISlaManagementPageProps {
   viewModel: ISlaAdministrationViewModel;
 }
+
+const TICKET_QUEUE_METRICS = [
+  { id: "all", label: "Tất cả", tone: "info", icon: "Ticket" },
+  { id: "my_tickets", label: "Phiếu của tôi", tone: "primary", icon: "Contact" },
+  { id: "in_progress", label: "Đang xử lý", tone: "warning", icon: "Sync" },
+  { id: "resolved", label: "Đã xử lý", tone: "success", icon: "Completed" },
+  { id: "waiting", label: "Đang chờ", tone: "neutral", icon: "Clock" },
+  { id: "cancelled", label: "Đã huỷ", tone: "danger", icon: "Cancel" },
+  { id: "closed", label: "Đã đóng", tone: "neutral", icon: "Lock" },
+] as const;
+
+const SlaTicketQueueNavigation: React.FC<{
+  active: SlaTicketQueueFilter;
+  metrics: ReadonlyArray<{ id: SlaTicketQueueFilter; label: string; value: number }>;
+  onChange: (queue: SlaTicketQueueFilter) => void;
+}> = ({ active, metrics, onChange }) => (
+  <nav aria-label="Danh mục phiếu SLA" className={styles.categoryTabs}>
+    <div className={styles.categoryTabsNav} role="tablist">
+      {metrics.map((metric) => {
+        const isActive = active === metric.id;
+        return (
+          <button
+            aria-controls="sla-panel-events"
+            aria-selected={isActive}
+            className={isActive ? styles.categoryTabActive : styles.categoryTab}
+            id={`sla-queue-tab-${metric.id}`}
+            key={metric.id}
+            onClick={() => onChange(metric.id)}
+            role="tab"
+            type="button"
+          >
+            <span>{metric.label}</span>
+            <span className={styles.queueCountBadge}>{metric.value}</span>
+          </button>
+        );
+      })}
+    </div>
+  </nav>
+);
 
 export const SlaManagementPage: React.FC<ISlaManagementPageProps> = ({
   viewModel,
@@ -40,6 +82,7 @@ export const SlaManagementPage: React.FC<ISlaManagementPageProps> = ({
   const requestedSection = searchParams.get("section") as SlaSection | null;
   const active: SlaSection = requestedSection && requestedSection in SLA_SECTION_META ? requestedSection : "definitions";
   const [showNotificationLog, setShowNotificationLog] = React.useState(false);
+  const [ticketQueueFilter, setTicketQueueFilter] = React.useState<SlaTicketQueueFilter>("all");
   const lastToastError = React.useRef<string>();
 
   React.useEffect(() => {
@@ -56,6 +99,12 @@ export const SlaManagementPage: React.FC<ISlaManagementPageProps> = ({
     },
     [setSearchParams],
   );
+
+  const handleTicketQueueChange = React.useCallback((queue: SlaTicketQueueFilter): void => {
+    setTicketQueueFilter(queue);
+    setShowNotificationLog(false);
+    handleSectionChange("events");
+  }, [handleSectionChange]);
 
   React.useEffect(() => {
     if (!vm.error) {
@@ -87,6 +136,11 @@ export const SlaManagementPage: React.FC<ISlaManagementPageProps> = ({
   }
 
   const metrics = useSlaSectionMetrics(active, vm, active === "events" && showNotificationLog);
+  const queueMetrics = React.useMemo(() => TICKET_QUEUE_METRICS.map((metric) => ({
+    ...metric,
+    value: vm.ticketSlaItems.filter(({ aggregate }) =>
+      matchesSlaTicketQueue(aggregate.snapshot, metric.id, vm.commandActor.id)).length,
+  })), [vm.commandActor.id, vm.ticketSlaItems]);
 
   return (
     <PageLayout
@@ -111,7 +165,13 @@ export const SlaManagementPage: React.FC<ISlaManagementPageProps> = ({
         {vm.error && <InlineAlert type="error" message={vm.error} />}
         <SlaMetricStrip metrics={metrics} />
         <div className={styles.shell}>
-          <SlaSectionNavigation active={active} onChange={handleSectionChange} />
+          {active === "events" && (
+            <SlaTicketQueueNavigation
+              active={ticketQueueFilter}
+              metrics={queueMetrics}
+              onChange={handleTicketQueueChange}
+            />
+          )}
           <main
             aria-label={`${active} SLA table`}
             className={styles.content}
@@ -126,6 +186,7 @@ export const SlaManagementPage: React.FC<ISlaManagementPageProps> = ({
             {active === "events" && (
               <SlaEventsSection
                 onNotificationLogChange={setShowNotificationLog}
+                queueFilter={ticketQueueFilter}
                 showNotificationLog={showNotificationLog}
                 vm={vm}
               />

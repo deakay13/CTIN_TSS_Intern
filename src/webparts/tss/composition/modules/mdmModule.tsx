@@ -15,6 +15,7 @@ import {
   SharePointSupportCatalogManagement,
   useMdmAccess,
   type MdmPermissionActionCode,
+  type ISupportCatalogManagement,
 } from "@features/supportCatalog";
 import type { IRmaRuntime } from "@features/rma";
 import type { TssRuntime } from "@features/supportRuntime/useTssRuntime";
@@ -73,7 +74,7 @@ export const useMdmPageModule = (
   context?: WebPartContext,
   rmaRuntime?: IRmaRuntime,
 ): ITssPageModule<MdmRouteKey> => {
-  const catalog = React.useMemo(() => {
+  const catalog = React.useMemo<ISupportCatalogManagement>(() => {
     if (context && (ENV_TSS_DATA_SOURCE as string) === "sharepoint") {
       return new SharePointSupportCatalogManagement(context);
     }
@@ -88,8 +89,11 @@ export const useMdmPageModule = (
   const projectImportDependencies = React.useMemo(() => {
     if (!context) return undefined;
     const siteUrl = ENV_TSS_TARGET_SITE_URL || context.pageContext.web.absoluteUrl;
-    return createProjectDataImportDependencies(context.spHttpClient, siteUrl);
-  }, [context]);
+    return createProjectDataImportDependencies(context.spHttpClient, siteUrl, () => {
+      catalog.invalidateCategoryData?.();
+      catalog.invalidateDeviceData?.();
+    });
+  }, [catalog, context]);
 
   const customerImportService = React.useMemo(() => context && (ENV_TSS_DATA_SOURCE as string) === "sharepoint"
     ? new CustomerImportService(new SharePointCustomerImportRepository(context))

@@ -7,6 +7,7 @@ export interface IEmailContentHighlight {
 
 export interface IHighlightedEmailNotificationPayload extends IEmailNotificationPayload {
   readonly contentHighlight?: IEmailContentHighlight;
+  readonly portalAction?: string;
 }
 
 export interface IStandardEmailDetailRow {
