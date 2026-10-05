@@ -69,6 +69,8 @@ export class ReportWorkloadReadService {
       if (activity.newStatus === "Closed" && occurredAt >= fromInclusive && occurredAt < toExclusive) closedInPeriod.add(activity.ticketId);
     });
     const relevantTickets = filteredSource.tickets.filter((ticket) => {
+      const createdAt = Date.parse(ticket.createdAt);
+      if (createdAt < fromInclusive || createdAt >= toExclusive) return false;
       const status = cutoffState.ticketStatusByTicketId.get(ticket.id);
       if (!status) throw new Error("REPORT_CUTOFF_STATE_MISSING");
       return TERMINAL_STATUSES.indexOf(status) === -1 || closedInPeriod.has(ticket.id);

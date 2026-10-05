@@ -400,7 +400,7 @@ export const ReportPhase2Panel = React.forwardRef<IReportPhase2PanelHandle, IRep
                     : undefined}
                   title="Khối lượng công việc"
                   titleId="report-workload-title"
-                  subtitle="Phân bổ các phiếu trong phạm vi báo cáo theo kỹ thuật viên, gồm cả phiếu còn tồn từ trước kỳ."
+                  subtitle="Phân bổ các phiếu phát sinh trong kỳ báo cáo theo kỹ thuật viên."
                 />
                 <ReportWorkloadReport
                   isExporting={isExporting}
@@ -438,7 +438,7 @@ export const ReportPhase2Panel = React.forwardRef<IReportPhase2PanelHandle, IRep
                     : undefined}
                   title="Khách hàng và dự án"
                   titleId="report-customer-project-title"
-                  subtitle="Thống kê các phiếu trong phạm vi báo cáo theo từng khách hàng và dự án, gồm cả phiếu còn tồn từ trước kỳ."
+                  subtitle="Thống kê các phiếu phát sinh trong kỳ báo cáo theo từng khách hàng và dự án."
                 />
                 <ReportCustomerProjectReport
                   isExporting={isExporting}

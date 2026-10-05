@@ -134,7 +134,7 @@ export const ReportSlaRiskWidget: React.FC<IReportSlaRiskWidgetProps> = ({ state
           compact
           iconName="ShieldAlert"
           title="Không có nguy cơ vi phạm SLA"
-          description="Không có phiếu nào sắp tới hạn hoặc đã quá hạn SLA trong phạm vi đã áp dụng."
+          description="Không có phiếu phát sinh trong kỳ báo cáo đang có nguy cơ hoặc đã vi phạm SLA."
         />
       </div>
     );

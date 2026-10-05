@@ -137,47 +137,45 @@
   align-items: center;
   display: flex;
   flex-wrap: wrap;
-  gap: 8px 12px;
+  gap: 8px;
   min-width: 0;
+}
 
-  span {
-    color: #64748b;
-    font-size: 11px;
-    font-weight: 600;
-    letter-spacing: 0.5px;
-    line-height: 16px;
-    text-transform: uppercase;
-  }
+.periodBadge {
+  align-items: baseline;
+  background: #eff6ff;
+  border: 1px solid #bfdbfe;
+  border-radius: 6px;
+  color: #1e40af;
+  display: inline-flex;
+  flex-wrap: nowrap;
+  font-size: 11px;
+  gap: 4px;
+  line-height: 16px;
+  padding: 3px 8px;
+  white-space: nowrap;
+}
 
-  strong {
-    color: #0f172a;
-    font-size: 15px;
-    font-weight: 600;
-    line-height: 22px;
-  }
+.periodBadgeLabel {
+  color: #475569;
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.3px;
+  line-height: 16px;
+  text-transform: uppercase;
+}
 
-  span + strong + span {
-    color: #64748b;
-    font-size: 12px;
-    font-weight: 400;
-    line-height: 18px;
-  }
+.periodBadgeValue {
+  color: #1e3a8a;
+  font-size: 11px;
+  font-weight: 600;
+  line-height: 16px;
 }
 
 .timestampBadge {
-  align-items: center;
-  background-color: #eff6ff;
-  border: 1px solid #bfdbfe;
-  border-radius: 12px;
+  background-color: #f8fafc;
+  border-color: #cbd5e1;
   box-shadow: 0 1px 2px rgba(0, 0, 0, 0.03);
-  color: #1e3a8a;
-  display: inline-flex;
-  font-size: 12px;
-  font-weight: 600;
-  gap: 6px;
-  margin-top: 0;
-  padding: 3px 10px;
-  width: fit-content;
 }
 
 .timestampIcon {
@@ -1261,6 +1259,19 @@
     width: 100%;
   }
 
+  .periodBadge {
+    align-items: baseline;
+    box-sizing: border-box;
+    flex-wrap: wrap;
+    width: 100%;
+    white-space: normal;
+  }
+
+  .periodBadgeValue {
+    min-width: 0;
+    overflow-wrap: anywhere;
+  }
+
   .timestampBadge {
     box-sizing: border-box;
     margin-top: 0;
@@ -1428,9 +1439,26 @@
 }
 
 .buttonSpinner {
+  animation: reportDashboardSpin 1s linear infinite;
+  display: inline-block;
   margin-right: 6px;
   :global(.ms-Spinner-circle) {
     border-top-color: #ffffff !important;
+  }
+}
+
+@keyframes reportDashboardSpin {
+  from {
+    transform: rotate(0deg);
+  }
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .buttonSpinner {
+    animation: none;
   }
 }
 

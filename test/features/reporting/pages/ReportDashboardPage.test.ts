@@ -246,6 +246,21 @@ describe("ReportDashboardPage", () => {
     expect(renderer.root.findAllByProps({ role: "list" })).toHaveLength(3);
   });
 
+  it("uses a consistent label-value format for every period badge", () => {
+    const renderer = create(React.createElement(ReportDashboardView, { vm: createVM() }));
+    const labels = renderer.root.findAll((node) =>
+      typeof node.type === "string" && typeof node.props.className === "string" &&
+      node.props.className.indexOf("periodBadgeLabel") >= 0,
+    ).map((node) => node.children.join(""));
+
+    expect(labels).toEqual([
+      "Kỳ báo cáo:",
+      "Khoảng thời gian:",
+      "Mốc chốt:",
+      "Tính kết quả lúc:",
+    ]);
+  });
+
   it("keeps the displayed period aligned to the query that produced the visible KPI data", () => {
     const renderer = create(React.createElement(ReportDashboardView, {
       vm: createVM({
@@ -301,7 +316,7 @@ describe("ReportDashboardPage", () => {
     expect(action.props.disabled).toBe(false);
   });
 
-  it("disables rebuilding and keeps progress plus cancellation visible while calculating", () => {
+  it("keeps the rebuild label and spinning icon while calculating", () => {
     const vm = createVM({
       state: "calculating",
       progressLabel: "Đang tải phiếu hỗ trợ...",
@@ -312,11 +327,12 @@ describe("ReportDashboardPage", () => {
 
     const progress = renderer.root.findByType(ProgressIndicator);
     expect(progress.props.label).toBe("Đang tải phiếu hỗ trợ...");
-    expect(progress.props.description).toBe("Bạn có thể hủy nếu không muốn tiếp tục chờ.");
+    expect(progress.props.description).toBe("Vui lòng chờ lượt tính hiện tại hoàn tất.");
     expect(renderer.root.findAllByType(DefaultButton)
-      .find((button) => button.props.text === "Hủy tính toán")?.props.text).toBe("Hủy tính toán");
-    expect(renderer.root.findAllByType(PrimaryButton)
-      .filter((button) => button.props.text === "Tính lại")).toHaveLength(0);
+      .filter((button) => button.props.text === "Hủy tính toán")).toHaveLength(0);
+    const action = findPrimaryButton(renderer, "Tính lại");
+    expect(action.props.disabled).toBe(true);
+    expect(action.props.iconProps.className).toEqual(expect.any(String));
   });
 
   it("keeps cached KPI visible without a skeleton while calculating", () => {

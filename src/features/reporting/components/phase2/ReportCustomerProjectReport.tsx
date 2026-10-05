@@ -91,7 +91,7 @@ export const ReportCustomerProjectReport: React.FC<{
       compact
       iconName="CityNext"
       title="Không có dữ liệu khách hàng & dự án"
-      description="Không có thông tin phiếu theo khách hàng hoặc dự án trong bộ lọc hiện tại."
+      description="Không có khách hàng hoặc dự án phát sinh phiếu trong kỳ báo cáo đã chọn."
     />
   );
 

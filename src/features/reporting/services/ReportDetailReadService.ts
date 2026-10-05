@@ -37,6 +37,7 @@ import type { IReportDetailRepositoryResult } from "../repositories/interfaces/I
 import type { ReportSourceDataBroker } from "./ReportSourceDataBroker";
 import ReportHistoricalFilterPolicy from "../domain/policies/ReportHistoricalFilterPolicy";
 import type { IReportRootCauseRepository } from "../repositories/interfaces/IReportRootCauseRepository";
+import type { IReportRootCauseResponse } from "../domain/models/ReportRootCause";
 
 type ISourceRepository = Pick<IReportRepository, "loadSourceData">;
 
@@ -223,7 +224,7 @@ export class ReportDetailReadService implements Pick<IReportDetailReadService, "
       request.dataScope,
     );
     const cutoff = this.reconstruct(normalizedQuery, source, buildStartedAt);
-    const riskIds = source.tickets
+    const riskIds = this.selectPeriodTickets(normalizedQuery, source)
       .map((ticket) => ticket.id)
       .filter((id) => {
         const status = cutoff.slaStatusByTicketId.get(id);
@@ -280,7 +281,7 @@ export class ReportDetailReadService implements Pick<IReportDetailReadService, "
       request.dataScope,
     );
     const cutoff = this.reconstruct(normalizedQuery, source, buildStartedAt);
-    const scopedTickets = this.selectReportScopeTickets(normalizedQuery, source, cutoff);
+    const scopedTickets = this.selectPeriodTickets(normalizedQuery, source);
     const ticketIds = scopedTickets.map((ticket) => ticket.id).sort((left, right) => left - right);
     if (ticketIds.length === 0) {
       const quality = this.finalizeQuality(source, []);
@@ -289,7 +290,7 @@ export class ReportDetailReadService implements Pick<IReportDetailReadService, "
     const [ticketResult, slaResult, rootCauseResponses] = await Promise.all([
       this.dataRepository.loadTicketRows(ticketIds, budget, request.signal),
       this.dataRepository.loadSlaRows(ticketIds, budget, request.signal),
-      this.rootCauseRepository?.loadByTicketIds(ticketIds, budget, request.signal) ?? Promise.resolve([]),
+      this.loadRootCauseResponses(ticketIds, budget, request.signal),
     ]);
     const quality = this.finalizeQuality(source, [
       ticketResult.quarantineEvidence,
@@ -339,6 +340,24 @@ export class ReportDetailReadService implements Pick<IReportDetailReadService, "
     };
   }
 
+  private async loadRootCauseResponses(
+    ticketIds: readonly number[],
+    budget: ReportWorkBudget,
+    signal?: AbortSignal,
+  ): Promise<readonly IReportRootCauseResponse[]> {
+    if (!this.rootCauseRepository) return [];
+    try {
+      return await this.rootCauseRepository.loadByTicketIds(ticketIds, budget, signal);
+    } catch (error) {
+      if (error instanceof Error && error.name === "AbortError") throw error;
+      // Root-cause answers enrich the report but must not hide valid
+      // customer/project totals when historical form data is malformed.
+      // eslint-disable-next-line no-console
+      console.warn("[TSS_REPORT_ROOT_CAUSE_ENRICHMENT_UNAVAILABLE]");
+      return [];
+    }
+  }
+
   public async loadSlaTimeline(request: IReportDetailContext): Promise<IReportRowsResult<IReportSlaTimelineMetrics>> {
     const normalizedQuery = this.queryService.normalize(request.query);
     const budget = new ReportWorkBudget(undefined, request.signal);
@@ -350,7 +369,9 @@ export class ReportDetailReadService implements Pick<IReportDetailReadService, "
       request.signal,
       request.dataScope,
     );
-    const ticketIds = source.tickets.map((ticket) => ticket.id).sort((left, right) => left - right);
+    const ticketIds = this.selectPeriodTickets(normalizedQuery, source)
+      .map((ticket) => ticket.id)
+      .sort((left, right) => left - right);
     if (ticketIds.length === 0) {
       const quality = this.finalizeQuality(source, []);
       return { rows: [], dataQuality: quality.dataQuality };
@@ -509,13 +530,13 @@ export class ReportDetailReadService implements Pick<IReportDetailReadService, "
       });
     }
     if (population.kind === "WorkloadEngineer") {
-      return this.selectReportScopeTickets(query, source, cutoff)
+      return this.selectPeriodTickets(query, source)
         .filter((ticket) => ticket.primaryAssigneeEmail?.trim().toLowerCase() === population.assigneeEmail)
         .map((ticket) => ticket.id)
         .sort((left, right) => left - right);
     }
     if (population.kind === "CustomerProject") {
-      return this.selectReportScopeTickets(query, source, cutoff)
+      return this.selectPeriodTickets(query, source)
         .filter((ticket) =>
           (population.isOutOfScope === true
             ? ticket.scopeResolutionState === "OutOfScope" && ticket.customerCode === population.customerCode
@@ -527,29 +548,15 @@ export class ReportDetailReadService implements Pick<IReportDetailReadService, "
     return source.tickets.map((ticket) => ticket.id).sort((left, right) => left - right);
   }
 
-  private selectReportScopeTickets(
+  private selectPeriodTickets(
     query: IReportQuery,
     source: IReportSourceData,
-    cutoff: ReturnType<ReportStateReconstructor["reconstructCutoffState"]>,
   ): readonly IReportSourceData["tickets"][number][] {
     const fromInclusive = Date.parse(query.dateRange.fromInclusive);
     const toExclusive = Date.parse(query.dateRange.toExclusive);
-    const closedInPeriod = new Set(source.tickets
-      .filter((ticket) => {
-        const closedAt = ticket.closedAt ? Date.parse(ticket.closedAt) : Number.NaN;
-        return closedAt >= fromInclusive && closedAt < toExclusive;
-      })
-      .map((ticket) => ticket.id));
-    source.statusActivities.forEach((activity) => {
-      const occurredAt = Date.parse(activity.occurredAt);
-      if (activity.newStatus === "Closed" && occurredAt >= fromInclusive && occurredAt < toExclusive) {
-        closedInPeriod.add(activity.ticketId);
-      }
-    });
     return source.tickets.filter((ticket) => {
-      const status = cutoff.ticketStatusByTicketId.get(ticket.id);
-      if (!status) throw new Error("REPORT_CUTOFF_STATE_MISSING");
-      return ["Closed", "Cancelled", "Soft Deleted"].indexOf(status) === -1 || closedInPeriod.has(ticket.id);
+      const createdAt = Date.parse(ticket.createdAt);
+      return createdAt >= fromInclusive && createdAt < toExclusive;
     });
   }
 

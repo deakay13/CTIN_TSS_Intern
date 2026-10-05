@@ -18,7 +18,7 @@ export const ReportKpiGrid: React.FC<IReportKpiGridProps> = ({ metrics, onMetric
     ? "Chưa đủ dữ liệu cập nhật để đánh giá SLA trong phạm vi báo cáo."
     : isSlaSafe
     ? "Không ghi nhận nguy cơ hoặc vi phạm SLA trong phạm vi báo cáo."
-    : `Có ${metrics.atRisk} phiếu có nguy cơ trễ tại thời điểm chốt; ${metrics.breached} phiếu ghi nhận vi phạm SLA trong kỳ.`;
+    : `Tại thời điểm chốt có ${metrics.atRisk} phiếu có nguy cơ trễ và ${metrics.breached} phiếu vi phạm SLA.`;
 
   const renderCard = (key: ReportMetricKey, label: string, subtext?: string) => {
     const content = (
@@ -95,10 +95,10 @@ export const ReportKpiGrid: React.FC<IReportKpiGridProps> = ({ metrics, onMetric
 
           </div>
           <ul className={`${styles.kpiGridGroup} ${styles.kpiAlertGridGroup}`} role="list" aria-label="Cảnh báo vận hành và SLA">
-            {renderCard("critical", "Nghiêm trọng", "Ưu tiên cao")}
-            {renderCard("unassigned", "Chưa phân công", "Cần tiếp nhận")}
+            {renderCard("critical", "Nghiêm trọng", "Tại thời điểm chốt")}
+            {renderCard("unassigned", "Chưa phân công", "Tại thời điểm chốt")}
             {renderCard("atRisk", "Nguy cơ SLA", "Tại thời điểm chốt")}
-            {renderCard("breached", "Vi phạm SLA", "Ghi nhận trong kỳ")}
+            {renderCard("breached", "Vi phạm SLA", "Tại thời điểm chốt")}
           </ul>
             <div className={`${styles.slaGroundedNotice} ${isSlaSafe ? styles.slaSafeNotice : styles.slaDangerNotice}`}>
               <Icon iconName={isSlaSafe ? "CheckMark" : "Warning"} className={styles.slaNoticeIcon} aria-hidden="true" />

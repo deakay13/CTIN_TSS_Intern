@@ -241,9 +241,6 @@ export const ReportDashboardView: React.FC<IReportDashboardViewProps> = ({
         <div className={styles.headerRow}>
           <div>
             <h1 id="report-dashboard-title">Tổng quan & Báo cáo</h1>
-            <p className={styles.description}>
-              Tổng hợp và phân tích toàn bộ số liệu thống kê chi tiết theo kỳ báo cáo và các điều kiện bộ lọc đã áp dụng.
-            </p>
           </div>
           <div className={styles.headerActions}>
             <div className={styles.headerPresetsBar} role="group" aria-label="Chọn kỳ báo cáo nhanh">
@@ -295,25 +292,34 @@ export const ReportDashboardView: React.FC<IReportDashboardViewProps> = ({
               </section>
             )}
             <ReportRebuildAction
-              canCancel={vm.canCancel}
               canRebuild={vm.canRebuild}
+              isLoading={isBuilding}
               onRebuild={() => { void vm.rebuild(); }}
-              onCancel={vm.cancel}
             />
           </div>
         </div>
 
         <div className={styles.toolbarRow} data-layout="responsive-toolbar">
           <div className={styles.period}>
-            <span>Kỳ báo cáo · {activePresetKey === "custom"
-              ? getCustomPeriodLabel(vm.displayedQuery.dateRange)
-              : quickPresets.find((preset) => preset.key === activePresetKey)?.label}</span>
-            <strong>{formatAppliedPeriod(vm.displayedQuery.dateRange)}</strong>
-            <span>Mốc chốt (không bao gồm): {formatGeneratedAt(vm.displayedQuery.dateRange.toExclusive)}</span>
+            <span className={styles.periodBadge}>
+              <span className={styles.periodBadgeLabel}>Kỳ báo cáo:</span>
+              <strong className={styles.periodBadgeValue}>{activePresetKey === "custom"
+                ? getCustomPeriodLabel(vm.displayedQuery.dateRange)
+                : quickPresets.find((preset) => preset.key === activePresetKey)?.label}</strong>
+            </span>
+            <span className={styles.periodBadge}>
+              <span className={styles.periodBadgeLabel}>Khoảng thời gian:</span>
+              <strong className={styles.periodBadgeValue}>{formatAppliedPeriod(vm.displayedQuery.dateRange)}</strong>
+            </span>
+            <span className={styles.periodBadge}>
+              <span className={styles.periodBadgeLabel}>Mốc chốt:</span>
+              <strong className={styles.periodBadgeValue}>{formatGeneratedAt(vm.displayedQuery.dateRange.toExclusive)}</strong>
+            </span>
             {vm.generatedAt && (
-              <span className={styles.timestampBadge} data-report-timestamp="true">
+              <span className={`${styles.periodBadge} ${styles.timestampBadge}`} data-report-timestamp="true">
                 <Icon iconName="Clock" className={styles.timestampIcon} aria-hidden="true" />
-                Tính kết quả lúc: {formatGeneratedAt(vm.generatedAt)}
+                <span className={styles.periodBadgeLabel}>Tính kết quả lúc:</span>
+                <strong className={styles.periodBadgeValue}>{formatGeneratedAt(vm.generatedAt)}</strong>
               </span>
             )}
           </div>
@@ -325,9 +331,7 @@ export const ReportDashboardView: React.FC<IReportDashboardViewProps> = ({
       {isBuilding && (
         <ProgressIndicator
           label={vm.progressLabel || "Đang tính báo cáo..."}
-          description={vm.canCancel
-            ? "Bạn có thể hủy nếu không muốn tiếp tục chờ."
-            : "Vui lòng chờ lượt tính hiện tại hoàn tất."}
+          description="Vui lòng chờ lượt tính hiện tại hoàn tất."
         />
       )}
 
