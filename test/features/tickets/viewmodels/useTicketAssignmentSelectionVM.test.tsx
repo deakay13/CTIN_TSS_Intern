@@ -65,7 +65,7 @@ describe('assignment selection entry modes', () => {
     expect(selection.routingTaxonomy.error).toBeTruthy();
   });
 
-  it('waits for initial recommendation and the assigned team member read', async () => {
+  it('releases the form before the optional recommendation finishes', async () => {
     const options = makeOptions(false);
     options.routingContext.domainKey = 'INFRA';
     options.ticket.assignedTeamId = 7;
@@ -75,9 +75,9 @@ describe('assignment selection entry modes', () => {
     (options.routingAdapter!.suggestTeam as jest.Mock).mockReturnValue(new Promise((resolve) => { finishRecommendation = resolve; }));
     await mount(options);
     expect(selection.isInitialLoading).toBe(true);
-    await act(async () => { finishRecommendation({ rankedTeams: [], requiresManualDispatch: true }); });
-    expect(selection.isInitialLoading).toBe(true);
     await act(async () => { finishMembers([]); });
+    expect(selection.isInitialLoading).toBe(false);
+    await act(async () => { finishRecommendation({ rankedTeams: [], requiresManualDispatch: true }); });
     expect(selection.isInitialLoading).toBe(false);
   });
 

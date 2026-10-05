@@ -1,5 +1,6 @@
 import {
   REPORT_FILTER_CUSTOMER_FIELDS,
+  REPORT_FILTER_EMPLOYEE_FIELDS,
   REPORT_FILTER_PROJECT_FIELDS,
   REPORT_FILTER_SEVERITY_FIELDS,
   REPORT_FILTER_TEAM_FIELDS,
@@ -11,6 +12,7 @@ import type {
 } from "../domain/models/ReportFilterOptions";
 import { mapSharePointTicketStatus } from "./ReportTicketStatusChoiceMapper";
 import { formatTicketTypeDisplay } from "@features/supportCore";
+import { getEmployeeDisplayName } from "@core/helper/employeeHelper";
 
 export type ReportFilterSharePointRow = Record<string, unknown>;
 
@@ -19,6 +21,7 @@ export interface IReportFilterOptionSource {
   readonly projectRows: readonly ReportFilterSharePointRow[];
   readonly teamRows: readonly ReportFilterSharePointRow[];
   readonly teamMemberRows: readonly ReportFilterSharePointRow[];
+  readonly employeeRows?: readonly ReportFilterSharePointRow[];
   readonly severityRows: readonly ReportFilterSharePointRow[];
   readonly ticketTypeChoices: unknown;
   readonly statusChoices: unknown;
@@ -49,7 +52,7 @@ export class ReportFilterOptionMapper {
       source.customerRows,
       source.projectRows,
     );
-    const teamHierarchy = this.mapTeamHierarchy(source.teamRows, source.teamMemberRows);
+    const teamHierarchy = this.mapTeamHierarchy(source.teamRows, source.teamMemberRows, source.employeeRows);
     return {
       ...customerHierarchy,
       ...teamHierarchy,
@@ -75,9 +78,10 @@ export class ReportFilterOptionMapper {
   public mapTeamHierarchy(
     teamRows: readonly ReportFilterSharePointRow[],
     teamMemberRows: readonly ReportFilterSharePointRow[],
+    employeeRows: readonly ReportFilterSharePointRow[] = [],
   ): Pick<IReportFilterOptionSnapshot, "teams" | "assignees"> {
     const teams = this.mapTeams(teamRows);
-    return { teams, assignees: this.mapAssignees(teamMemberRows, teams) };
+    return { teams, assignees: this.mapAssignees(teamMemberRows, teams, employeeRows) };
   }
 
   public mapTicketTypes(
@@ -173,10 +177,18 @@ export class ReportFilterOptionMapper {
   private mapAssignees(
     rows: readonly ReportFilterSharePointRow[],
     teams: readonly TeamOption[],
+    employeeRows: readonly ReportFilterSharePointRow[],
   ): IReportFilterOptionSnapshot["assignees"][number][] {
     const activeTeamIds = new Set(teams.map((team) => team.id));
     const assigneesByEmail = new Map<string, IAssigneeAccumulator>();
     const emailsById = new Map<number, string>();
+    const employeeNameByEmail = new Map(employeeRows.map((employee) => [
+      this.requiredText(employee[REPORT_FILTER_EMPLOYEE_FIELDS.email]).toLowerCase(),
+      getEmployeeDisplayName({
+        Title: employee[REPORT_FILTER_EMPLOYEE_FIELDS.title],
+        FullName: employee[REPORT_FILTER_EMPLOYEE_FIELDS.fullName],
+      }),
+    ]));
 
     rows.forEach((row) => {
       this.requiredId(row, REPORT_FILTER_TEAM_MEMBER_FIELDS.id);
@@ -188,8 +200,9 @@ export class ReportFilterOptionMapper {
       const email = this.requiredText(employee.EMail).toLowerCase();
       const listTitle = this.optionalText(row[REPORT_FILTER_TEAM_MEMBER_FIELDS.title]);
       const personTitle = this.optionalText(employee.Title);
-      const label = listTitle ?? personTitle ?? email;
-      const hasListTitle = listTitle !== undefined;
+      const employeeName = employeeNameByEmail.get(email);
+      const label = employeeName ?? listTitle ?? personTitle ?? email;
+      const hasListTitle = employeeName !== undefined || listTitle !== undefined;
 
       if (!activeTeamIds.has(teamId)) return;
       const existingEmail = emailsById.get(employeeId);

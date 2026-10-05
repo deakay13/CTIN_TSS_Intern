@@ -414,17 +414,18 @@ export const useSharePointTssRuntime = (
         },
         getMany: async (actor: ITicketActor, tickets: readonly ITicketReadModel[]) => {
           const capabilities = await base.getMany(actor, tickets);
-          const slaSnapshots = await Promise.all(tickets.map((ticket) =>
-            ticket.status === "InProgress" ? ticketSlaGateway.get(ticket.id) : Promise.resolve(undefined)));
           const frmReady = frm.status === "ready" && !!closureFormGateway;
-          return capabilities.map((item, index) => ({
+          return capabilities.map((item) => ({
             ...item,
             canResolve: Boolean(item.canResolve) && frmReady,
             canClose: Boolean(item.canClose) && frmReady,
             canApprove: Boolean(item.canApprove) && frmReady,
             canEscalate: Boolean(item.canEscalate) && frmReady,
-            canApprovePause: slaSnapshots[index]?.pauseRequest?.status === "PendingApproval" && Boolean(slaSnapshots[index]?.canApprovePause),
-            canRejectPause: slaSnapshots[index]?.pauseRequest?.status === "PendingApproval" && Boolean(slaSnapshots[index]?.canRejectPause),
+            // Pause approval depends on the full SLA snapshot. Keep it out of
+            // the list projection; the action-panel detail load resolves it
+            // for the one ticket the user is working on.
+            canApprovePause: false,
+            canRejectPause: false,
           }));
         },
       };

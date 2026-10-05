@@ -20,6 +20,8 @@ const routes: readonly ITestRoute[] = [
   { key: "ticketDetail", path: "/tickets/:ticketId", label: "Chi tiết yêu cầu", icon: "IncidentTriangle" },
   { key: "ticketIntake", path: "/tickets/new", label: "Tạo yêu cầu", icon: "Add" },
   { key: "slaPolicies", path: "/sla-policies", label: "Quản lý SLA", icon: "Timer" },
+  { key: "ticketChannels", path: "/ticket-channels", label: "Kênh tiếp nhận", icon: "ContactInfo" },
+  { key: "adm", path: "/adm", label: "Quản trị hệ thống", icon: "Shield" },
 ];
 
 const renderBreadcrumbs = (
@@ -106,5 +108,26 @@ describe("Breadcrumbs", () => {
     expect(getVisibleLabels(renderer)[3]).toBe("Danh sách ngày nghỉ");
     expect(renderer.root.findAllByType("a")[1].props.href).toBe("/sla-policies?section=definitions");
     expect(renderer.root.findAllByType("a")[2].props.href).toBe("/sla-policies?section=calendars");
+  });
+
+  it("shows email exclusions as a top-level breadcrumb", () => {
+    const renderer = renderBreadcrumbs("/adm?tab=intake-email-exclusions");
+
+    expect(getVisibleLabels(renderer)).toEqual([
+      "Trang chủ",
+      "Quy tắc loại trừ email",
+    ]);
+    expect(getIconNames(renderer)).toEqual([
+      "Home",
+      "ChevronRight",
+      "Blocked2",
+    ]);
+  });
+
+  it("shows intake channels as a top-level breadcrumb", () => {
+    const renderer = renderBreadcrumbs("/ticket-channels");
+
+    expect(getVisibleLabels(renderer)).toEqual(["Trang chủ", "Kênh tiếp nhận"]);
+    expect(getIconNames(renderer)).toEqual(["Home", "ChevronRight", "ContactInfo"]);
   });
 });

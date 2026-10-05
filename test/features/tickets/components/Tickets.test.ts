@@ -378,6 +378,37 @@ describe("Tickets", () => {
     expect(renderer.root.findByProps({ "data-component": "ticket-action-panel" }).props.ticket.version).toBe('\"4\"');
   });
 
+  it("opens the action panel before background action-context hydration completes", async () => {
+    let release!: (ticket: ITicketQueueItem | undefined) => void;
+    const firstVersion = [{ ...tickets[0], version: '\"3\"', status: "InProgress" as const }];
+    const latestVersion = [{ ...tickets[0], version: '\"4\"', status: "InProgress" as const }];
+    const loadTicketForAction = jest.fn((_ticketId: number) => new Promise<ITicketQueueItem | undefined>((resolve) => {
+      release = resolve;
+    }));
+    const renderer = create(React.createElement(Tickets, {
+      queue: "active",
+      isLoading: false,
+      items: firstVersion,
+      loadTicketForAction,
+      onQueueChange: jest.fn(),
+      onOpenTicket: jest.fn(),
+      onCreateTicket: jest.fn(),
+    }));
+    const queue = renderer.root.findByProps({ "data-component": "ticket-queue" });
+
+    await act(async () => { queue.props.onActionTicket(firstVersion[0], "resolve"); });
+    const panel = renderer.root.findByProps({ "data-component": "ticket-action-panel" });
+    expect(panel.props.isOpen).toBe(true);
+    expect(panel.props.isActionContextLoading).toBe(true);
+    expect(panel.props.ticket.version).toBe('\"3\"');
+    expect(loadTicketForAction).toHaveBeenCalledWith(1);
+
+    await act(async () => { release(latestVersion[0]); });
+    expect(panel.props.isActionContextLoading).toBe(false);
+    expect(panel.props.ticket.version).toBe('\"4\"');
+    renderer.unmount();
+  });
+
   it("runs Start directly from the queue and suppresses duplicate submissions", async () => {
     let release: (() => void) | undefined;
     const onChangeStatus = jest.fn(() => new Promise<void>((resolve) => { release = resolve; }));

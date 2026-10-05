@@ -23,7 +23,8 @@ import { TicketMetrics } from "./TicketMetrics";
 import { TicketQueueTabs, type ITicketQueueCountsHeader } from "./TicketQueueTabs";
 import { TicketFilterChips, type ITicketFilterChipItem } from "./TicketFilterChips";
 import styles from "../../styles/Tickets.module.scss";
-import { useIsMobile } from "@core/hooks";
+import { USER_SEARCH_DEBOUNCE_MS } from "@core/config/AppConfig";
+import { useDebounce, useIsMobile } from "@core/hooks";
 import { formatRegionDisplay, formatTicketTypeDisplay } from "@features/supportCore";
 
 export interface ITicketsProps {
@@ -55,6 +56,13 @@ export interface ITicketsProps {
   isMoreFiltersOpen?: boolean;
   onMoreFiltersOpen?(): void;
   onMoreFiltersClose?(): void;
+}
+
+interface IActiveTicketActionState {
+  ticket: ITicketQueueItem;
+  action?: TicketActionType;
+  isActionContextLoading: boolean;
+  actionContextError?: string;
 }
 
 const includesAny = (value: string | undefined | null, candidates: readonly string[]): boolean => {
@@ -109,6 +117,7 @@ export const Tickets: React.FC<ITicketsProps> = ({
   const [createdFromFilter, setCreatedFromFilter] = React.useState("");
   const [createdToFilter, setCreatedToFilter] = React.useState("");
   const [internalMoreFiltersOpen, setInternalMoreFiltersOpen] = React.useState(false);
+  const skipNextDebouncedSearchRef = React.useRef<string | undefined>(searchTerm);
   const isMoreFiltersOpen = controlledMoreFiltersOpen ?? internalMoreFiltersOpen;
   const openMoreFilters = React.useCallback(() => {
     if (onMoreFiltersOpen) onMoreFiltersOpen();
@@ -118,10 +127,11 @@ export const Tickets: React.FC<ITicketsProps> = ({
     if (onMoreFiltersClose) onMoreFiltersClose();
     else setInternalMoreFiltersOpen(false);
   }, [onMoreFiltersClose]);
-  const [activeActionState, setActiveActionState] = React.useState<{ ticket: ITicketQueueItem; action?: TicketActionType } | undefined>();
+  const [activeActionState, setActiveActionState] = React.useState<IActiveTicketActionState | undefined>();
   const [executingTicketId, setExecutingTicketId] = React.useState<number | undefined>();
   const [quickActionError, setQuickActionError] = React.useState<string | undefined>();
   const quickStatusInFlightRef = React.useRef(new Set<number>());
+  const actionContextRequestRef = React.useRef(0);
   const [hasLoadedOnce, setHasLoadedOnce] = React.useState(false);
 
   React.useEffect(() => {
@@ -175,6 +185,9 @@ export const Tickets: React.FC<ITicketsProps> = ({
     const nextCreatedFrom = overrides?.createdFrom ?? createdFromFilter;
     const nextCreatedTo = overrides?.createdTo ?? createdToFilter;
     const nextSla = overrides?.sla ?? slaFilter;
+    if (overrides?.search === undefined) {
+      skipNextDebouncedSearchRef.current = searchTerm;
+    }
     onServerFiltersChange?.({
       search: nextSearch.trim() || undefined,
       status: toServerStatus(nextStatus),
@@ -188,6 +201,41 @@ export const Tickets: React.FC<ITicketsProps> = ({
       slaState: nextSla === "all" ? undefined : nextSla === "at_risk" ? "AtRisk" : nextSla === "breached" ? "Breached" : "OnTrack",
     });
   }, [assigneeFilter, createdFromFilter, createdToFilter, onServerFiltersChange, priorityFilter, regionFilter, requesterFilter, searchTerm, slaFilter, statusFilter, ticketTypeFilter, toServerStatus]);
+
+  const debouncedSearchTerm = useDebounce(searchTerm, USER_SEARCH_DEBOUNCE_MS);
+  const publishServerFiltersRef = React.useRef(publishServerFilters);
+
+  React.useEffect(() => {
+    publishServerFiltersRef.current = publishServerFilters;
+  }, [publishServerFilters]);
+
+  React.useEffect(() => {
+    if (skipNextDebouncedSearchRef.current === debouncedSearchTerm) {
+      skipNextDebouncedSearchRef.current = undefined;
+      return;
+    }
+    skipNextDebouncedSearchRef.current = undefined;
+    publishServerFiltersRef.current({ search: debouncedSearchTerm });
+  }, [debouncedSearchTerm]);
+
+  const metrics = React.useMemo(() => {
+    if (counts) {
+      return {
+        total: counts.total,
+        newItems: counts.newItems,
+        inProgress: counts.inProgress,
+        atRisk: counts.atRisk,
+        breached: counts.breached,
+      };
+    }
+    return {
+      total: items.length,
+      newItems: items.filter((ticket) => includesAny(ticket.status, ["new", "open", "mới"])).length,
+      inProgress: items.filter((ticket) => includesAny(ticket.status, ["progress", "assign", "xử lý"])).length,
+      atRisk: items.filter((ticket) => ticket.slaState === "AtRisk").length,
+      breached: items.filter((ticket) => ticket.slaState === "Breached").length,
+    };
+  }, [counts, items]);
 
   const queueCounts = React.useMemo<ITicketQueueCountsHeader>(() => {
     if (counts) {
@@ -288,7 +336,7 @@ export const Tickets: React.FC<ITicketsProps> = ({
   const chips = React.useMemo<ITicketFilterChipItem[]>(() => {
     const list: ITicketFilterChipItem[] = [];
     if (searchTerm.trim()) {
-      list.push({ id: "search", label: `Từ khóa: "${searchTerm}"`, onRemove: () => { setSearchTerm(""); publishServerFilters({ search: "" }); } });
+      list.push({ id: "search", label: `Từ khóa: "${searchTerm}"`, onRemove: () => { skipNextDebouncedSearchRef.current = ""; setSearchTerm(""); publishServerFilters({ search: "" }); } });
     }
     if (statusFilter !== "all") {
       const opt = statusOptions.find((o) => o.value === statusFilter);
@@ -323,6 +371,7 @@ export const Tickets: React.FC<ITicketsProps> = ({
   }, [assigneeFilter, createdFromFilter, createdToFilter, priorityFilter, publishServerFilters, regionFilter, requesterFilter, searchTerm, slaFilter, slaOptions, statusFilter, statusOptions, ticketTypeFilter]);
 
   const clearAllFilters = () => {
+    skipNextDebouncedSearchRef.current = "";
     setSearchTerm("");
     setStatusFilter("all");
     setSlaFilter("all");
@@ -336,9 +385,77 @@ export const Tickets: React.FC<ITicketsProps> = ({
     onServerFiltersChange?.({});
   };
 
+  const loadActionContext = React.useCallback((ticketId: number): void => {
+    if (!loadTicketForAction) return;
+    const requestId = actionContextRequestRef.current + 1;
+    actionContextRequestRef.current = requestId;
+    setActiveActionState((current) => current && current.ticket.id === ticketId
+      ? { ...current, isActionContextLoading: true, actionContextError: undefined }
+      : current);
+    void loadTicketForAction(ticketId).then((loadedTicket) => {
+      if (actionContextRequestRef.current !== requestId) return;
+      setActiveActionState((current) => {
+        if (!current || current.ticket.id !== ticketId) return current;
+        if (!loadedTicket) {
+          return {
+            ...current,
+            isActionContextLoading: false,
+            actionContextError: "Không thể tải dữ liệu mới nhất của phiếu yêu cầu.",
+          };
+        }
+        return {
+          ...current,
+          ticket: loadedTicket,
+          isActionContextLoading: false,
+          actionContextError: undefined,
+        };
+      });
+    }).catch((error: unknown) => {
+      if (actionContextRequestRef.current !== requestId) return;
+      setActiveActionState((current) => current && current.ticket.id === ticketId
+        ? {
+          ...current,
+          isActionContextLoading: false,
+          actionContextError: toTicketUserMessage(error, "Không thể tải dữ liệu mới nhất của phiếu yêu cầu."),
+        }
+        : current);
+    });
+  }, [loadTicketForAction]);
+
+  const openActionImmediately = React.useCallback((ticket: ITicketQueueItem, action?: TicketActionType): void => {
+    actionContextRequestRef.current += 1;
+    setActiveActionState({
+      ticket,
+      action,
+      isActionContextLoading: Boolean(loadTicketForAction),
+    });
+    setExecutingTicketId(undefined);
+    if (loadTicketForAction) loadActionContext(ticket.id);
+  }, [loadActionContext, loadTicketForAction]);
+
+  const retryActionContext = React.useCallback((): void => {
+    if (activeActionState && loadTicketForAction) loadActionContext(activeActionState.ticket.id);
+  }, [activeActionState, loadActionContext, loadTicketForAction]);
+
+  const closeActionPanel = React.useCallback((): void => {
+    actionContextRequestRef.current += 1;
+    setActiveActionState(undefined);
+  }, []);
+
   const handleTicketAction = async (ticket: ITicketQueueItem, action?: TicketActionType): Promise<void> => {
     setExecutingTicketId(ticket.id);
     setQuickActionError(undefined);
+
+    const statusActionFromQueue = action === "status"
+      ? getTicketStatusAction(ticket, ticket.workflowCapabilities, Boolean(actionPanelProps?.onChangeStatus || actionPanelProps?.onStatusChange))
+      : undefined;
+    const shouldOpenPanelImmediately = action !== "status"
+      || (statusActionFromQueue !== "start" && statusActionFromQueue !== "resume");
+    if (shouldOpenPanelImmediately) {
+      openActionImmediately(ticket, action);
+      return;
+    }
+
     let actionableTicket = ticket;
     try {
       actionableTicket = await loadTicketForAction?.(ticket.id) || ticket;
@@ -351,7 +468,7 @@ export const Tickets: React.FC<ITicketsProps> = ({
       ? getTicketStatusAction(actionableTicket, actionableTicket.workflowCapabilities, Boolean(actionPanelProps?.onChangeStatus || actionPanelProps?.onStatusChange))
       : undefined;
     if (statusAction !== "start" && statusAction !== "resume") {
-      setActiveActionState({ ticket: actionableTicket, action });
+      setActiveActionState({ ticket: actionableTicket, action, isActionContextLoading: false });
       setExecutingTicketId(undefined);
       return;
     }
@@ -368,6 +485,34 @@ export const Tickets: React.FC<ITicketsProps> = ({
     } finally {
       quickStatusInFlightRef.current.delete(ticket.id);
       setExecutingTicketId((current) => current === ticket.id ? undefined : current);
+    }
+  };
+
+  const handleMetricSelect = (metric: "all" | "new" | "in_progress" | "at_risk" | "breached") => {
+    switch (metric) {
+      case "all":
+        onQueueChange("all");
+        break;
+      case "new":
+        onQueueChange("in_progress");
+        setStatusFilter("new");
+        publishServerFilters({ status: "new" });
+        break;
+      case "in_progress":
+        onQueueChange("in_progress");
+        setStatusFilter("in_progress");
+        publishServerFilters({ status: "in_progress" });
+        break;
+      case "at_risk":
+        onQueueChange("all");
+        setSlaFilter("at_risk");
+        publishServerFilters({ sla: "at_risk" });
+        break;
+      case "breached":
+        onQueueChange("all");
+        setSlaFilter("breached");
+        publishServerFilters({ sla: "breached" });
+        break;
     }
   };
 
@@ -416,7 +561,7 @@ export const Tickets: React.FC<ITicketsProps> = ({
           />
         ) : (
           <>
-            <TicketMetrics metrics={queueCounts} onSelectMetric={onQueueChange} />
+            <TicketMetrics metrics={metrics} onSelectMetric={handleMetricSelect} />
       {isCountLoading && <div className={styles.lastRefreshed} aria-live="polite">Đang cập nhật số liệu tổng hợp...</div>}
       {countError && (
         <div>
@@ -435,7 +580,6 @@ export const Tickets: React.FC<ITicketsProps> = ({
               onChange={(value) => {
                 setSearchTerm(value);
                 onSearchChange?.(value);
-                publishServerFilters({ search: value });
               }}
               placeholder="Mã phiếu, tiêu đề, người yêu cầu, dự án, serial..."
             />
@@ -541,15 +685,18 @@ export const Tickets: React.FC<ITicketsProps> = ({
 
       <TicketActionPanel
         isOpen={Boolean(activeActionState)}
-        onClose={() => setActiveActionState(undefined)}
+        onClose={closeActionPanel}
         ticket={activeActionState?.ticket ?? null}
         initialAction={activeActionState?.action}
         onNavigateToDetail={(ticketId: number | string) => {
           const target = activeActionState?.ticket;
-          setActiveActionState(undefined);
+          closeActionPanel();
           if (target) onOpenTicket(target);
         }}
         {...actionPanelProps}
+        isActionContextLoading={Boolean(activeActionState?.isActionContextLoading)}
+        actionContextError={activeActionState?.actionContextError}
+        onRetryActionContext={activeActionState && loadTicketForAction ? retryActionContext : undefined}
       />
 
       <SidePanel

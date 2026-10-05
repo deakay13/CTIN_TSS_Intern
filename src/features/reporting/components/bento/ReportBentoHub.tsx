@@ -235,7 +235,7 @@ export const ReportBentoHub: React.FC<IReportBentoHubProps> = ({
                         </div>
 
                         <div className={styles.bentoItemSub}>
-                          <span>Đang xử lý: {engineer.inProgress} · Chờ: {engineer.waiting}</span>
+                          <span>Đang xử lý: {engineer.inProgress} · Đã đóng: {engineer.closed} · Chờ: {engineer.waiting} · Đã giải quyết: {engineer.resolved ?? 0}</span>
                           {(overdueCount === undefined || overdueCount > 0) && (
                             <span className={styles.bentoOverdueNotice}>
                               · Quá hạn: {overdueCount === undefined ? "Chưa có dữ liệu" : overdueCount}

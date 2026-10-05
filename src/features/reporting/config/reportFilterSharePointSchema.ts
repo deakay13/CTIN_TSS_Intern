@@ -1,5 +1,6 @@
 import {
   ENV_TSS_CUSTOMERS_LIST_TITLE,
+  ENV_TSS_EMPLOYEES_LIST_TITLE,
   ENV_TSS_PROJECTS_LIST_TITLE,
   ENV_TSS_SEVERITY_LIST_TITLE,
   ENV_TSS_SUPPORT_TEAMS_LIST_TITLE,
@@ -13,6 +14,7 @@ export const REPORT_FILTER_LISTS = {
   projects: ENV_TSS_PROJECTS_LIST_TITLE,
   supportTeams: ENV_TSS_SUPPORT_TEAMS_LIST_TITLE,
   teamMembers: ENV_TSS_TEAM_MEMBERS_LIST_TITLE,
+  employees: ENV_TSS_EMPLOYEES_LIST_TITLE,
   severity: ENV_TSS_SEVERITY_LIST_TITLE,
   tickets: ENV_TSS_TICKETS_LIST_TITLE,
   ticketSla: ENV_TSS_TICKET_SLA_LIST_TITLE,
@@ -47,6 +49,14 @@ export const REPORT_FILTER_TEAM_MEMBER_FIELDS = {
   title: "Title",
   team: "TeamId",
   employee: "EmployeeId",
+} as const;
+
+export const REPORT_FILTER_EMPLOYEE_FIELDS = {
+  id: "Id",
+  title: "Title",
+  fullName: "FullName",
+  email: "Email",
+  isActive: "IsTssActive",
 } as const;
 
 export const REPORT_FILTER_SEVERITY_FIELDS = {

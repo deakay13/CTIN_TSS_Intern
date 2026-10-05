@@ -70,6 +70,9 @@ export interface ITicketActionPanelProps {
   ticket: ITicket | null;
   capabilities?: Readonly<Record<string, boolean>>;
   initialAction?: TicketActionType;
+  isActionContextLoading?: boolean;
+  actionContextError?: string;
+  onRetryActionContext?(): void;
   catalogAdapter?: TicketCatalogAdapter;
   routingAdapter?: TicketRoutingAdapter;
   severities?: readonly { id: number; code: string; label?: string }[];
@@ -124,6 +127,9 @@ export const TicketActionPanel: React.FC<ITicketActionPanelProps> = ({
   ticket,
   capabilities,
   initialAction = "menu",
+  isActionContextLoading = false,
+  actionContextError,
+  onRetryActionContext,
   catalogAdapter,
   routingAdapter,
   severities = [],
@@ -511,18 +517,34 @@ export const TicketActionPanel: React.FC<ITicketActionPanelProps> = ({
   const isPanelLoading = isWizard && !catalog.error && (
     catalog.isLoading || (activeAction === "assign" && assignmentLoadedKey !== assignmentLoadKey)
   );
+  const isActionContextBlocked = isActionContextLoading || Boolean(actionContextError);
 
   const statusPresentation = getTicketStatusPresentation(currentStatusStr);
   const statusToneClass = STATUS_TONE_CLASS[statusPresentation.tone] || styles.statusToneNeutral;
 
   return (
     <SidePanel isOpen={isOpen} title={panelTitle} onClose={onClose} width="wide" allowFullscreen={true}>
-      <div className={styles.panelContent} aria-busy={Boolean(isPanelLoading)}>
+      <div className={styles.panelContent} aria-busy={Boolean(isPanelLoading || isActionContextLoading)}>
         {isPanelLoading && (
           <div className={styles.panelLoading} role="status" aria-live="polite">
             <Spinner size="large" label="Đang tải thông tin phiếu..." />
           </div>
         )}
+        {isActionContextLoading && (
+          <InlineAlert type="info" message="Đang cập nhật dữ liệu mới nhất của phiếu. Các thao tác lưu sẽ được mở sau khi hoàn tất." />
+        )}
+        {actionContextError && (
+          <div>
+            <InlineAlert type="error" message={actionContextError} />
+            {onRetryActionContext && (
+              <ActionButton iconName="Refresh" label="Thử lại tải dữ liệu phiếu" onClick={onRetryActionContext} variant="ghost" />
+            )}
+          </div>
+        )}
+        <fieldset
+          disabled={isActionContextBlocked}
+          style={{ border: 0, margin: 0, minWidth: 0, padding: 0 }}
+        >
         <div hidden={Boolean(isPanelLoading)}>
           {/* Thông tin tóm tắt Ticket */}
           <div className={styles.ticketSummaryCard}>
@@ -890,6 +912,7 @@ export const TicketActionPanel: React.FC<ITicketActionPanelProps> = ({
         />
       )}
         </div>
+        </fieldset>
       </div>
     </SidePanel>
   );

@@ -2,16 +2,14 @@ import * as React from "react";
 import { Icon } from "@fluentui/react";
 import styles from "../../styles/Tickets.module.scss";
 
-type TicketMetricKind = "all" | "my_tickets" | "in_progress" | "resolved" | "waiting" | "cancelled" | "closed";
+type TicketMetricKind = "all" | "new" | "in_progress" | "at_risk" | "breached";
 
 export interface ITicketMetricsValues {
-  all: number;
-  myTickets: number;
-  processing: number;
-  resolved: number;
-  waiting: number;
-  cancelled: number;
-  closed: number;
+  total: number;
+  newItems: number;
+  inProgress: number;
+  atRisk: number;
+  breached: number;
 }
 
 export interface ITicketMetricsProps {
@@ -27,16 +25,17 @@ const metricConfig: ReadonlyArray<{
   accent: string;
   iconClass: string;
 }> = [
-  { id: "all", countKey: "all", label: "Tất cả", icon: "Ticket", accent: styles.accentBlue, iconClass: styles.iconBlue },
-  { id: "my_tickets", countKey: "myTickets", label: "Phiếu của tôi", icon: "Contact", accent: styles.accentYellow, iconClass: styles.iconYellow },
-  { id: "in_progress", countKey: "processing", label: "Đang xử lý", icon: "Sync", accent: styles.accentIndigo, iconClass: styles.iconIndigo },
-  { id: "resolved", countKey: "resolved", label: "Đã xử lý", icon: "Completed", accent: styles.accentBlue, iconClass: styles.iconBlue },
-  { id: "waiting", countKey: "waiting", label: "Đang chờ", icon: "Clock", accent: styles.accentOrange, iconClass: styles.iconOrange },
-  { id: "cancelled", countKey: "cancelled", label: "Đã huỷ", icon: "Cancel", accent: styles.accentRed, iconClass: styles.iconRed },
-  { id: "closed", countKey: "closed", label: "Đã đóng", icon: "Lock", accent: styles.accentIndigo, iconClass: styles.iconIndigo },
+  { id: "all", countKey: "total", label: "Tổng phiếu", icon: "Ticket", accent: styles.accentBlue, iconClass: styles.iconBlue },
+  { id: "new", countKey: "newItems", label: "Mới", icon: "Clock", accent: styles.accentYellow, iconClass: styles.iconYellow },
+  { id: "in_progress", countKey: "inProgress", label: "Đang xử lý", icon: "Sync", accent: styles.accentIndigo, iconClass: styles.iconIndigo },
+  { id: "at_risk", countKey: "atRisk", label: "Sắp quá hạn SLA", icon: "Warning", accent: styles.accentOrange, iconClass: styles.iconOrange },
+  { id: "breached", countKey: "breached", label: "Đã quá hạn SLA", icon: "ErrorBadge", accent: styles.accentRed, iconClass: styles.iconRed },
 ];
 
-export const TicketMetrics: React.FC<ITicketMetricsProps> = ({ metrics, onSelectMetric }) => (
+export const TicketMetrics: React.FC<ITicketMetricsProps> = ({
+  metrics,
+  onSelectMetric,
+}) => (
   <section className={styles.metrics} aria-label="Tổng quan phiếu yêu cầu">
     {metricConfig.map(({ id, countKey, ...metric }) => (
       <MetricCard

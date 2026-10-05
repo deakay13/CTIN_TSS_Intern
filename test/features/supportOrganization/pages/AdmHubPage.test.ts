@@ -258,15 +258,16 @@ describe('AdmHubPage Support Team assignment integration', () => {
     mockSearchParamsUpdates.length = 0;
   });
 
-  it('shows the email exclusion tab only with its dedicated ADM action', async () => {
+  it('keeps email exclusions outside the system administration tabs', async () => {
     const panel = React.createElement('email-exclusion-panel');
-    const coordinatorRenderer = await renderPage('coordinator@ctin.vn', panel);
-    const coordinatorTabs = coordinatorRenderer.root.findByType('responsive-pivot-header' as any).props.items;
-    expect(coordinatorTabs.map((item: any) => item.key)).toContain('intake-email-exclusions');
+    mockInitialSearchParams = 'tab=intake-email-exclusions';
 
-    const teamLeadRenderer = await renderPage('teamlead@ctin.vn', panel);
-    const teamLeadTabs = teamLeadRenderer.root.findByType('responsive-pivot-header' as any).props.items;
-    expect(teamLeadTabs.map((item: any) => item.key)).not.toContain('intake-email-exclusions');
+    const renderer = await renderPage('coordinator@ctin.vn', panel);
+    const pageLayout = renderer.root.findByType('page-layout' as any);
+
+    expect(pageLayout.props.title).toBe('Quy tắc loại trừ email');
+    expect(renderer.root.findAllByType('responsive-pivot-header' as any)).toHaveLength(0);
+    expect(renderer.root.findByType('email-exclusion-panel' as any)).toBeTruthy();
   });
 
   it('uses one protected team and capability tab and composes both inner views', async () => {

@@ -88,7 +88,6 @@ const ADM_TAB_ITEMS = [
   { key: "rbac", headerText: "Ma trận Phân quyền", itemIcon: "Permissions" },
   { key: "datascope", headerText: "Phạm vi dữ liệu", itemIcon: "Filter" },
   { key: "routing", headerText: "Mô phỏng Định tuyến", itemIcon: "BranchMerge" },
-  { key: "intake-email-exclusions", headerText: "Quy tắc loại trừ email", itemIcon: "Blocked2" },
 ];
 
 export interface IAdmHubPageProps {
@@ -261,6 +260,11 @@ export const AdmHubPage: React.FC<IAdmHubPageProps> = ({ runtime, context, intak
   const [teamSuggestionState, setTeamSuggestionState] =
     React.useState<TeamSuggestionState>("loading");
 
+  const isEmailExclusionsPage = selectedTab === "intake-email-exclusions";
+  const canAccessIntakeEmailExclusions = Boolean(
+    isEmailExclusionsPage && intakeEmailExclusionsPanel && access.canManageEmailExclusions,
+  );
+
   const admTabItems = React.useMemo(() => ADM_TAB_ITEMS.filter((item) => {
     switch (item.key) {
       case 'employees': return access.canReadEmployees || access.canSynchronizeEmployees;
@@ -269,10 +273,9 @@ export const AdmHubPage: React.FC<IAdmHubPageProps> = ({ runtime, context, intak
       case 'rbac': return access.canManageRoles || access.canPreviewPermissions;
       case 'datascope': return access.canPreviewPermissions;
       case 'routing': return access.canEvaluateRouting;
-      case 'intake-email-exclusions': return Boolean(intakeEmailExclusionsPanel && access.canManageEmailExclusions);
       default: return false;
     }
-  }), [access, intakeEmailExclusionsPanel]);
+  }), [access]);
 
   const selectAdmTab = React.useCallback((tab: string): void => {
     const next = new URLSearchParams(searchParams);
@@ -282,14 +285,18 @@ export const AdmHubPage: React.FC<IAdmHubPageProps> = ({ runtime, context, intak
   }, [searchParams, setSearchParams]);
 
   React.useEffect(() => {
-    if (admTabItems.length > 0 && !admTabItems.some((item) => item.key === selectedTab)) {
+    if (
+      admTabItems.length > 0
+      && !admTabItems.some((item) => item.key === selectedTab)
+      && !canAccessIntakeEmailExclusions
+    ) {
       const currentTab = searchParams.get("tab");
       if (currentTab !== admTabItems[0].key) {
         // The sidebar owns tab navigation; invalid or unavailable tabs fall back to the first allowed tab.
         setSearchParams({ tab: admTabItems[0].key }, { replace: true });
       }
     }
-  }, [admTabItems, searchParams, setSearchParams]);
+  }, [admTabItems, canAccessIntakeEmailExclusions, searchParams, selectedTab, setSearchParams]);
 
 
   const handleOpenDataScopePreview = React.useCallback((assignment?: PermissionAssignment): void => {
@@ -539,8 +546,10 @@ export const AdmHubPage: React.FC<IAdmHubPageProps> = ({ runtime, context, intak
 
   return (
     <PageLayout
-      title="Quản trị hệ thống"
-      description="Quản lý nhân sự, nhóm HTKT, cấu hình định tuyến ticket, tập quyền RBAC và phễu lọc phạm vi dữ liệu."
+      title={isEmailExclusionsPage ? "Quy tắc loại trừ email" : "Quản trị hệ thống"}
+      description={isEmailExclusionsPage
+        ? "Quản lý các địa chỉ email và tên miền không được tiếp nhận vào hệ thống."
+        : "Quản lý nhân sự, nhóm HTKT, cấu hình định tuyến ticket, tập quyền RBAC và phễu lọc phạm vi dữ liệu."}
     >
       {selectedTab !== "taxonomy"
         && selectedTab !== "intake-email-exclusions"
@@ -557,11 +566,13 @@ export const AdmHubPage: React.FC<IAdmHubPageProps> = ({ runtime, context, intak
           overflow: "hidden",
         }}
       >
-        <ResponsivePivotHeader
-          selectedKey={selectedTab}
-          items={admTabItems}
-          onSelectTab={selectAdmTab}
-        />
+        {!isEmailExclusionsPage && (
+          <ResponsivePivotHeader
+            selectedKey={selectedTab}
+            items={admTabItems}
+            onSelectTab={selectAdmTab}
+          />
+        )}
         <div style={{ padding: isMobile ? "12px 10px" : "16px 20px" }}>
           {selectedTab === "employees" && (
             <TssEmployeeListPanel 

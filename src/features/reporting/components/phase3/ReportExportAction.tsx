@@ -9,6 +9,7 @@ import type { ReportType } from "../../domain/models/ReportSavedView";
 import type { IReportExportVM } from "../../viewmodels/useReportExportVM";
 import ReportExportConfirmDialog, {
   getReportPhase3LayoutMode,
+  REPORT_EXPORT_FORMAT_OPTIONS,
   useReportPhase3ViewportWidth,
 } from "./ReportExportConfirmDialog";
 import styles from "../../styles/ReportPhase3.module.scss";
@@ -21,13 +22,9 @@ export interface IReportExportActionProps {
   readonly options: IReportFilterOptionSnapshot;
   readonly viewportWidth?: number;
   readonly compact?: boolean;
+  readonly confirmationOnly?: boolean;
   onFormatChange(format: ReportExportFormat): void;
 }
-
-const EXPORT_FORMAT_OPTIONS = [
-  { value: "xlsx", label: "Excel (.xlsx)" },
-  { value: "print", label: "PDF (In/Lưu PDF)" },
-];
 
 const getStatusMessage = (vm: IReportExportVM): string | undefined => {
   switch (vm.state) {
@@ -48,6 +45,7 @@ export const ReportExportAction: React.FC<IReportExportActionProps> = ({
   options,
   viewportWidth,
   compact = false,
+  confirmationOnly = false,
   onFormatChange,
 }) => {
   const layoutMode = getReportPhase3LayoutMode(useReportPhase3ViewportWidth(viewportWidth));
@@ -55,44 +53,48 @@ export const ReportExportAction: React.FC<IReportExportActionProps> = ({
   const statusMessage = getStatusMessage(vm);
   return (
     <section
-      aria-label={compact ? "Tùy chọn xuất báo cáo" : undefined}
-      aria-labelledby={compact ? undefined : "report-export-title"}
+      aria-label={confirmationOnly ? "Xác nhận xuất báo cáo" : compact ? "Tùy chọn xuất báo cáo" : undefined}
+      aria-labelledby={confirmationOnly || compact ? undefined : "report-export-title"}
       className={`${styles.exportSection} ${compact ? styles.compactSection : ""}`}
       data-layout-mode={layoutMode}
     >
-      <Stack
-        data-responsive-actions="header"
-        horizontal={layoutMode !== "mobile"}
-        horizontalAlign="space-between"
-        tokens={{ childrenGap: 8 }}
-        verticalAlign="center"
-        wrap={layoutMode === "tablet"}
-      >
-        {!compact && <h2 id="report-export-title" className={styles.heading}>Xuất báo cáo</h2>}
-        <PrimaryButton
-          className={styles.primaryActionButton}
-          disabled={isBusy}
-          onRenderIcon={() => (
-            isBusy ? (
-              <Spinner size={SpinnerSize.xSmall} className={styles.buttonSpinner} />
-            ) : (
-              <Icon iconName="Download" />
-            )
-          )}
-          onClick={() => { void vm.prepare(); }}
-          text={vm.state === "counting" ? "Đang kiểm tra..." : vm.state === "exporting" ? "Đang xuất..." : "Xuất báo cáo"}
-        />
-      </Stack>
-      <DropdownField
-        className={styles.exportDropdown}
-        disabled={isBusy}
-        label="Định dạng xuất"
-        onChange={(val) => {
-          if (val === "xlsx" || val === "print") onFormatChange(val);
-        }}
-        options={EXPORT_FORMAT_OPTIONS}
-        value={format}
-      />
+      {!confirmationOnly && (
+        <>
+          <Stack
+            data-responsive-actions="header"
+            horizontal={layoutMode !== "mobile"}
+            horizontalAlign="space-between"
+            tokens={{ childrenGap: 8 }}
+            verticalAlign="center"
+            wrap={layoutMode === "tablet"}
+          >
+            {!compact && <h2 id="report-export-title" className={styles.heading}>Xuất báo cáo</h2>}
+            <PrimaryButton
+              className={styles.primaryActionButton}
+              disabled={isBusy}
+              onRenderIcon={() => (
+                isBusy ? (
+                  <Spinner size={SpinnerSize.xSmall} className={styles.buttonSpinner} />
+                ) : (
+                  <Icon iconName="Download" />
+                )
+              )}
+              onClick={() => { void vm.prepare(); }}
+              text={vm.state === "counting" ? "Đang kiểm tra..." : vm.state === "exporting" ? "Đang xuất..." : "Xuất báo cáo"}
+            />
+          </Stack>
+          <DropdownField
+            className={styles.exportDropdown}
+            disabled={isBusy}
+            label="Định dạng xuất"
+            onChange={(val) => {
+              if (val === "xlsx" || val === "print") onFormatChange(val);
+            }}
+            options={REPORT_EXPORT_FORMAT_OPTIONS}
+            value={format}
+          />
+        </>
+      )}
       {statusMessage && (
         <MessageBar
           messageBarType={vm.state === "error" ? MessageBarType.error : MessageBarType.info}
@@ -107,6 +109,7 @@ export const ReportExportAction: React.FC<IReportExportActionProps> = ({
         format={format}
         onCancel={vm.cancel}
         onConfirm={() => { void vm.confirm(); }}
+        onFormatChange={onFormatChange}
         rowCount={vm.rowCount || 0}
         reportType={reportType}
         viewportWidth={viewportWidth}

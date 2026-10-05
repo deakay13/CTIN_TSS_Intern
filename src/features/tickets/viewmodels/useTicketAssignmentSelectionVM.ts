@@ -664,10 +664,10 @@ export const useTicketAssignmentSelectionVM = ({
   const showNoMatchingTeams = hasValidRoutingSelection && !candidatesVM.isLoading && !candidatesVM.error
     && !routing.isLoading && !routing.error && teamOptions.length === 0;
   // Missing user criteria is an idle form, not an initial network request.
+  // The form can render while the optional routing recommendation is still loading.
+  // isAssignmentReady continues to block submission until the recommendation/error state settles.
   const isInitialLoading = !routingTaxonomy.error && !candidatesVM.error && !routing.error && !memberError && (
     routingTaxonomy.isLoading || candidatesVM.isLoading || isLoadingMembers
-    || Boolean(assignmentRoutingAdapter && isEffectiveRoutingContextReady && canUseRoutingRecommendation
-      && (routing.isLoading || !routing.recommendation))
   );
   const assignmentValues: IAssignmentFormValues = {
     ...vm.values,

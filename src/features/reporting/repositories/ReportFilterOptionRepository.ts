@@ -6,6 +6,7 @@ import ListRepository from "@core/repositories/ListRepository";
 
 import {
   REPORT_FILTER_CUSTOMER_FIELDS,
+  REPORT_FILTER_EMPLOYEE_FIELDS,
   REPORT_FILTER_LISTS,
   REPORT_FILTER_PAGE_SIZE,
   REPORT_FILTER_PROJECT_FIELDS,
@@ -105,7 +106,7 @@ export class ReportFilterOptionRepository
         break;
       }
       case "teamHierarchy": {
-        const [teamRows, teamMemberRows] = await Promise.all([
+        const [teamRows, teamMemberRows, employeeRows] = await Promise.all([
           this.readPages(REPORT_FILTER_LISTS.supportTeams, {
             select: [
               REPORT_FILTER_TEAM_FIELDS.id,
@@ -131,8 +132,19 @@ export class ReportFilterOptionRepository
             ],
             orderBy: [{ field: REPORT_FILTER_TEAM_MEMBER_FIELDS.id, ascending: true }],
           }, signal),
+          this.readPages(REPORT_FILTER_LISTS.employees, {
+            select: [
+              REPORT_FILTER_EMPLOYEE_FIELDS.id,
+              REPORT_FILTER_EMPLOYEE_FIELDS.title,
+              REPORT_FILTER_EMPLOYEE_FIELDS.fullName,
+              REPORT_FILTER_EMPLOYEE_FIELDS.email,
+              REPORT_FILTER_EMPLOYEE_FIELDS.isActive,
+            ],
+            filter: `${REPORT_FILTER_EMPLOYEE_FIELDS.isActive} eq 1`,
+            orderBy: [{ field: REPORT_FILTER_EMPLOYEE_FIELDS.id, ascending: true }],
+          }, signal),
         ]);
-        result = this.mapper.mapTeamHierarchy(teamRows, teamMemberRows);
+        result = this.mapper.mapTeamHierarchy(teamRows, teamMemberRows, employeeRows);
         break;
       }
       case "ticketTypes":
