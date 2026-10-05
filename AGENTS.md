@@ -47,6 +47,7 @@ Khi người dùng yêu cầu triển khai hoặc sửa code/UI trong CTIN-TSS, 
 
 - Reuse the existing `src/core/ui`, hooks, and design tokens before creating a TKT-local equivalent; `src/core` is strictly read-only.
 - Keep the established light operational visual language: restrained blue primary actions, white content surfaces, subtle borders, visible status text, and Fluent UI v8 icons. Do not introduce a new design system, dark theme, font, or UI library without explicit approval.
+- The light Fluent theme is pinned once at the web part root (`src/webparts/tss/Tss.tsx`, `lightTheme` passed to `ThemeProvider`) so a dark SharePoint site or Teams theme loaded by the host does not recolor Fluent components; unstyled Fluent text such as `<Text>` would otherwise render white on white content surfaces. Keep all feature UI rendered inside that provider; do not remove it or mount UI outside it.
 - Every data screen must provide loading, error with retry where a retry callback exists, and empty states. Forms require visible labels, local validation messages, a validation summary for multi-field failures, and disabled/loading submit feedback.
 - Keep workflow and RBAC decisions outside React components. UI renders only the actions and options provided by its ViewModel or injected contract; Pages, Components, and ViewModels must not construct repositories or use SharePoint internal field names.
 - Do not use color as the only status signal. Icon-only controls need an accessible name, keyboard focus must remain visible, and consequential actions must use confirmation.
