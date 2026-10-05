@@ -124,6 +124,7 @@ export interface IReportWorkloadRow {
   readonly assigned: number;
   readonly inProgress: number;
   readonly waiting: number;
+  readonly resolved?: number;
   readonly overdue: ReportCountValue;
   readonly closed: number;
   readonly worklogDuration: ReportDurationValue;

@@ -964,11 +964,7 @@
   }
 
   &[data-metric="new"]::before { background-color: #0ea5e9; }
-  &[data-metric="open"] {
-    background: #eff6ff;
-    .kpiValue { color: #006aad; }
-    &::before { background-color: #006aad; }
-  }
+  &[data-metric="open"]::before { background-color: #006aad; }
   &[data-metric="inProgress"]::before { background-color: #6366f1; }
   &[data-metric="waiting"]::before { background-color: #fbbf24; }
 
@@ -1401,6 +1397,19 @@
   flex-direction: column;
   gap: 16px;
   padding: 20px;
+}
+
+.page [data-report-phase2-skeleton] {
+  display: grid;
+  gap: 16px;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  margin-bottom: 24px;
+}
+
+@media (max-width: 768px) {
+  .page [data-report-phase2-skeleton] {
+    grid-template-columns: 1fr;
+  }
 }
 
 .phase2SkeletonRow {

@@ -210,6 +210,7 @@ export class ReportWorkloadPolicy {
       assigned: tickets.filter((ticket) => isOverdueActive(ticket.statusAtCutoff)).length,
       inProgress: tickets.filter((ticket) => ticket.statusAtCutoff === "In Progress").length,
       waiting: tickets.filter((ticket) => ticket.statusAtCutoff === "Waiting").length,
+      resolved: tickets.filter((ticket) => ticket.statusAtCutoff === "Resolved").length,
       overdue: {
         kind: "count",
         value: tickets.filter((ticket) =>

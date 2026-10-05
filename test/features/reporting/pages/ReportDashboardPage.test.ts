@@ -63,6 +63,7 @@ import type { IReportPhase3Services } from "../../../../src/features/reporting/s
 import ReportExportService from "../../../../src/features/reporting/services/ReportExportService";
 import ReportDrilldownList from "../../../../src/features/reporting/components/phase2/ReportDrilldownList";
 import ReportKpiGridSkeleton from "../../../../src/features/reporting/components/ReportKpiGridSkeleton";
+import ReportPhase2Skeleton from "../../../../src/features/reporting/components/phase2/ReportPhase2Skeleton";
 import * as datePresets from "../../../../src/features/reporting/helpers/reportDatePresets";
 import { options } from "../helpers/reportPhase2Fixtures";
 import { renderHook } from "../../../helpers/renderHook";
@@ -210,6 +211,23 @@ describe("ReportDashboardPage", () => {
     act(() => { renderer.update(React.createElement(ReportDashboardView, { vm: { ...vm, isApplying: true } })); });
     expect(buttons().find((button) => button.children.join("") === "Tháng trước")!.props["aria-pressed"]).toBe(true);
     expect(buttons().find((button) => button.children.join("") === "Tháng này")!.props["aria-pressed"]).toBe(false);
+    renderer.unmount();
+  });
+
+  it("replaces old KPI cards and report tables with skeletons while applying a filter", () => {
+    const vm = createVM({ isApplying: true });
+    const phase2 = React.createElement(PHASE2_HOST);
+    const renderer = create(React.createElement(ReportDashboardView, { vm, phase2 }));
+
+    expect(renderer.root.findAllByType(ReportKpiGridSkeleton)).toHaveLength(1);
+    expect(renderer.root.findAllByType(ReportPhase2Skeleton)).toHaveLength(1);
+    expect(renderer.root.findAll((node) => node.props["data-metric"] !== undefined)).toHaveLength(0);
+    expect(renderer.root.findAllByType(PHASE2_HOST)).toHaveLength(0);
+    expect(textContent(renderer)).not.toContain("Đang cập nhật dữ liệu báo cáo");
+
+    act(() => { renderer.update(React.createElement(ReportDashboardView, { vm: createVM(), phase2 })); });
+    expect(renderer.root.findAll((node) => node.props["data-metric"] !== undefined)).toHaveLength(9);
+    expect(renderer.root.findAllByType(PHASE2_HOST)).toHaveLength(1);
     renderer.unmount();
   });
 
