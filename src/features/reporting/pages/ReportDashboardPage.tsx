@@ -4,7 +4,6 @@ import {
   MessageBar,
   MessageBarType,
   PrimaryButton,
-  ProgressIndicator,
 } from "@fluentui/react";
 import { saveAs } from "file-saver";
 import * as React from "react";
@@ -162,6 +161,7 @@ export const ReportDashboardView: React.FC<IReportDashboardViewProps> = ({
   onMetricSelect,
 }) => {
   const isBuilding = vm.isApplying || vm.state === "loading" || vm.state === "calculating";
+  const isRefreshingResults = vm.isApplying;
   const isMobile = useIsMobile(768);
   const [isFilterPanelOpen, setIsFilterPanelOpen] = React.useState(false);
 
@@ -327,13 +327,6 @@ export const ReportDashboardView: React.FC<IReportDashboardViewProps> = ({
         </div>
       </header>
 
-      {isBuilding && (
-        <ProgressIndicator
-          label={vm.progressLabel || "Đang tính báo cáo..."}
-          description="Vui lòng chờ lượt tính hiện tại hoàn tất."
-        />
-      )}
-
       <div data-layout="report-filter-panel">
         <ReportFilterPanel
           appliedPresetKey={activePresetKey}
@@ -343,7 +336,7 @@ export const ReportDashboardView: React.FC<IReportDashboardViewProps> = ({
         />
       </div>
 
-      {isBuilding && !vm.metrics && canViewKpi && (
+      {isBuilding && !vm.metrics && !isRefreshingResults && canViewKpi && (
         <ReportKpiGridSkeleton />
       )}
 
@@ -377,26 +370,31 @@ export const ReportDashboardView: React.FC<IReportDashboardViewProps> = ({
         <ReportEmptyState onRetry={() => { void vm.reload(); }} />
       )}
 
-      {vm.state === "loading" && !vm.metrics && canViewKpi && (
-        <ReportKpiGridSkeleton />
-      )}
+      {isRefreshingResults ? (
+        <div data-report-results="loading">
+          {canViewKpi && <ReportKpiGridSkeleton cardCount={9} />}
+          {phase2 !== undefined && <ReportPhase2Skeleton />}
+        </div>
+      ) : (
+        <div data-report-results="ready">
+          {vm.metrics && <ReportDataQualityNotice dataQuality={vm.dataQuality} />}
 
-      {vm.metrics && <ReportDataQualityNotice dataQuality={vm.dataQuality} />}
+          {vm.metrics && canViewKpi && <ReportKpiGrid metrics={vm.metrics} onMetricSelect={onMetricSelect} slaAssessmentAvailable={vm.state === "ready" && vm.dataQuality?.status === "complete"} />}
 
-      {vm.metrics && canViewKpi && <ReportKpiGrid metrics={vm.metrics} onMetricSelect={onMetricSelect} slaAssessmentAvailable={vm.state === "ready" && vm.dataQuality?.status === "complete"} />}
-
-      {phase2 !== undefined && vm.state !== "empty" && (
-        <div className={styles.reportRegions}>
-          <section
-            aria-labelledby="report-phase2-title"
-            className={styles.reportRegion}
-            data-report-shell-region="phase2"
-          >
-            <h2 id="report-phase2-title" className={styles.visuallyHidden}>
-              Khu vực báo cáo chi tiết
-            </h2>
-            {phase2}
-          </section>
+          {phase2 !== undefined && vm.state !== "empty" && (
+            <div className={styles.reportRegions}>
+              <section
+                aria-labelledby="report-phase2-title"
+                className={styles.reportRegion}
+                data-report-shell-region="phase2"
+              >
+                <h2 id="report-phase2-title" className={styles.visuallyHidden}>
+                  Khu vực báo cáo chi tiết
+                </h2>
+                {phase2}
+              </section>
+            </div>
+          )}
         </div>
       )}
 

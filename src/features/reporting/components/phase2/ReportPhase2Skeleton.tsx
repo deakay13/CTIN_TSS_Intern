@@ -7,24 +7,20 @@ export const ReportPhase2Skeleton: React.FC = () => (
   <div
     aria-busy="true"
     aria-label="Đang tải dữ liệu chi tiết báo cáo..."
-    className={styles.phase2SkeletonContainer}
+    data-report-phase2-skeleton
     role="status"
   >
-    <div className={styles.phase2SkeletonRow}>
-      <Shimmer shimmerElements={[{ type: ShimmerElementType.line, height: 24, width: "20%" }]} />
-      <Shimmer shimmerElements={[{ type: ShimmerElementType.line, height: 24, width: "20%" }]} />
-      <Shimmer shimmerElements={[{ type: ShimmerElementType.line, height: 24, width: "20%" }]} />
-    </div>
-    <Shimmer shimmerElements={[{ type: ShimmerElementType.line, height: 1, width: "100%" }]} />
-    <div className={styles.phase2SkeletonRow}>
-      <Shimmer shimmerElements={[{ type: ShimmerElementType.line, height: 18, width: "100%" }]} />
-    </div>
-    <div className={styles.phase2SkeletonRow}>
-      <Shimmer shimmerElements={[{ type: ShimmerElementType.line, height: 18, width: "100%" }]} />
-    </div>
-    <div className={styles.phase2SkeletonRow}>
-      <Shimmer shimmerElements={[{ type: ShimmerElementType.line, height: 18, width: "100%" }]} />
-    </div>
+    {[0, 1].map((card) => (
+      <div className={styles.phase2SkeletonContainer} key={card}>
+        <Shimmer shimmerElements={[{ type: ShimmerElementType.line, height: 20, width: "45%" }]} />
+        <Shimmer shimmerElements={[{ type: ShimmerElementType.line, height: 1, width: "100%" }]} />
+        {[0, 1, 2, 3, 4].map((row) => (
+          <div className={styles.phase2SkeletonRow} key={row}>
+            <Shimmer shimmerElements={[{ type: ShimmerElementType.line, height: 16, width: "85%" }]} />
+          </div>
+        ))}
+      </div>
+    ))}
   </div>
 );
 

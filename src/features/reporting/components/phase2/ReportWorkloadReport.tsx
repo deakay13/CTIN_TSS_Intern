@@ -69,6 +69,10 @@ const WorkloadCard: React.FC<{ readonly row: IReportWorkloadRow; readonly onOpen
           <span className={`${styles.statValue} ${row.waiting > 0 ? styles.statValueWarning : styles.statValueMuted}`}>{row.waiting}</span>
         </li>
         <li className={styles.statItem}>
+          <span className={styles.statLabel}>Đã giải quyết</span>
+          <span className={`${styles.statValue} ${(row.resolved ?? 0) > 0 ? styles.statValueSuccess : styles.statValueMuted}`}>{row.resolved ?? 0}</span>
+        </li>
+        <li className={styles.statItem}>
           <span className={styles.statLabel}>Quá hạn</span>
           <span className={`${styles.statValue} ${!isOverdueUnavailable && overdueVal > 0 ? styles.statValueDanger : styles.statValueMuted}`}>{count(row.overdue)}</span>
         </li>
@@ -96,6 +100,7 @@ const WorkloadTable: React.FC<{ readonly rows: readonly IReportWorkloadRow[]; re
     { id: "assigned", title: "Đã phân công", width: "80px", render: (row) => row.assigned },
     { id: "inProgress", title: "Đang xử lý", width: "90px", render: (row) => row.inProgress },
     { id: "waiting", title: "Đang chờ", width: "80px", render: (row) => row.waiting },
+    { id: "resolved", title: "Đã giải quyết", width: "90px", render: (row) => row.resolved ?? 0 },
     { id: "overdue", title: "Quá hạn", width: "80px", render: (row) => count(row.overdue) },
     { id: "closed", title: "Đã đóng", width: "80px", render: (row) => row.closed },
     { id: "duration", title: "Thời lượng nhật ký công việc", width: "170px", render: duration },

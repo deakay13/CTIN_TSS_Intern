@@ -60,6 +60,27 @@ export const ReportBentoHub: React.FC<IReportBentoHubProps> = ({
   onRetryCustomerProject,
   unassignedCount,
 }) => {
+  const [isCompactPartner, setIsCompactPartner] = React.useState(false);
+  const partnerCardRef = React.useRef<HTMLElement | null>(null);
+
+  React.useLayoutEffect(() => {
+    const element = partnerCardRef.current;
+    if (!element) return undefined;
+
+    const updateLayout = (): void => {
+      setIsCompactPartner(element.getBoundingClientRect().width <= 480);
+    };
+
+    updateLayout();
+    if (typeof ResizeObserver !== "undefined") {
+      const observer = new ResizeObserver(updateLayout);
+      observer.observe(element);
+      return () => observer.disconnect();
+    }
+
+    window.addEventListener("resize", updateLayout);
+    return () => window.removeEventListener("resize", updateLayout);
+  }, []);
 
   // Process engineer workload data
   const engineerRows = React.useMemo(() => {
@@ -88,6 +109,35 @@ export const ReportBentoHub: React.FC<IReportBentoHubProps> = ({
 
   const totalPartners = customerRows.length;
   const topPartners = React.useMemo(() => customerRows.slice(0, 5), [customerRows]);
+  const partnerGroups = React.useMemo(() => {
+    const groups = new Map<string, {
+      key: string;
+      customerName: string;
+      projects: IReportCustomerProjectMetrics[];
+    }>();
+
+    topPartners.forEach((row) => {
+      const customerName = row.customerName || row.customerCode || "Khác";
+      const key = row.customerCode || row.customerName || "other";
+      const group = groups.get(key);
+      if (group) {
+        group.projects.push(row);
+      } else {
+        groups.set(key, { key, customerName, projects: [row] });
+      }
+    });
+
+    return Array.from(groups.values());
+  }, [topPartners]);
+  const [expandedPartnerKeys, setExpandedPartnerKeys] = React.useState<Set<string>>(() => new Set());
+  const togglePartnerGroup = React.useCallback((key: string) => {
+    setExpandedPartnerKeys((current) => {
+      const next = new Set(current);
+      if (next.has(key)) next.delete(key);
+      else next.add(key);
+      return next;
+    });
+  }, []);
 
   if (!canViewWorkload && !canViewCustomerProject) return null;
 
@@ -109,7 +159,6 @@ export const ReportBentoHub: React.FC<IReportBentoHubProps> = ({
                 <h3 className={styles.bentoTitle} id="bento-workload-title">
                   Khối lượng kỹ sư
                 </h3>
-                <p className={styles.bentoSubtitle}>Top kỹ sư phụ trách nhiều phiếu phát sinh trong kỳ báo cáo</p>
               </div>
             </div>
 
@@ -251,7 +300,7 @@ export const ReportBentoHub: React.FC<IReportBentoHubProps> = ({
 
       {/* Thẻ Bento 2: Khách hàng & Dự án */}
       {canViewCustomerProject && (
-        <article className={styles.bentoCard} aria-labelledby="bento-customer-title">
+        <article ref={partnerCardRef} className={styles.bentoCard} aria-labelledby="bento-customer-title">
           <header className={styles.bentoHeader}>
             <div className={styles.bentoTitleGroup}>
               <div className={`${styles.bentoIconBadge} ${styles.bentoIconCustomer}`}>
@@ -261,7 +310,6 @@ export const ReportBentoHub: React.FC<IReportBentoHubProps> = ({
                 <h3 className={styles.bentoTitle} id="bento-customer-title">
                   Khách hàng & Dự án
                 </h3>
-                <p className={styles.bentoSubtitle}>Phiếu phát sinh trong kỳ báo cáo theo khách hàng và dự án</p>
               </div>
             </div>
 
@@ -303,7 +351,7 @@ export const ReportBentoHub: React.FC<IReportBentoHubProps> = ({
 
             {customerProjectState?.kind === "ready" && topPartners.length > 0 && (
               <>
-              <ul className={styles.partnerCardList} aria-label="Tóm tắt khách hàng và dự án">
+              {isCompactPartner && <ul className={styles.partnerCardList} aria-label="Tóm tắt khách hàng và dự án">
                 {topPartners.map((customer, idx) => {
                   const totalEvaluated = customer.slaMetCount + customer.slaBreachedCount;
                   const customerName = customer.customerName || customer.customerCode || "Khác";
@@ -327,36 +375,67 @@ export const ReportBentoHub: React.FC<IReportBentoHubProps> = ({
                     </div>}
                   </li>;
                 })}
-              </ul>
-              <div className={styles.partnerTableScroll} tabIndex={0} role="region" aria-label="Bảng tóm tắt khách hàng và dự án, cuộn ngang khi cần">
-                <table className={styles.partnerTable}>
-                  <caption>Top 5 khách hàng/dự án theo số phiếu. Tỷ lệ SLA tính trên phiếu đã có kết quả đạt hoặc vi phạm.</caption>
+              </ul>}
+              {!isCompactPartner && <div className={styles.partnerTableScroll} tabIndex={0} role="region" aria-label="Bảng tóm tắt khách hàng và dự án, cuộn ngang khi cần">
+                <table className={styles.partnerTable} role="treegrid">
                   <thead><tr>
-                    <th scope="col">Khách hàng</th><th scope="col">Dự án</th><th scope="col">Phiếu</th>
+                    <th scope="col">Khách hàng / Dự án</th><th scope="col">Phiếu</th>
                     <th scope="col">Đạt SLA / Đã đánh giá</th><th scope="col">Vi phạm</th><th scope="col">Chưa cấu hình</th>
                     {canDrilldown && onOpenCustomer && <th scope="col">Xem</th>}
                   </tr></thead>
-                  <tbody>{topPartners.map((customer, idx) => {
-                    const totalEvaluated = customer.slaMetCount + customer.slaBreachedCount;
-                    const partnerName = `${customer.customerName || customer.customerCode || "Khác"} / ${customer.projectName || customer.projectCode || "Chưa có dự án"}`;
-                    return <tr key={`${customer.customerCode || idx}/${customer.projectCode || ""}`}>
-                      <th scope="row">{customer.customerName || customer.customerCode || "Khác"}</th>
-                      <td>{customer.projectName || customer.projectCode || "Chưa có dự án"}</td>
-                      <td className={styles.bentoItemValue}>{customer.ticketVolume.toLocaleString("vi-VN")}</td>
-                      <td className={styles.bentoSlaGrounded}>
-                        {totalEvaluated > 0
-                          ? `${customer.slaMetCount}/${totalEvaluated} phiếu đã có kết quả (${Math.round(customer.slaMetCount / totalEvaluated * 100)}%)`
-                          : "Chưa có dữ liệu đánh giá"}
-                      </td>
-                      <td>{customer.slaBreachedCount}</td><td aria-label={`Chưa cấu hình: ${customer.slaNotConfiguredCount}`}>{customer.slaNotConfiguredCount}</td>
-                      {canDrilldown && onOpenCustomer && <td><ViewButton
-                        aria-label={`Xem phiếu của đối tác ${partnerName}`}
-                        title={`Xem phiếu của đối tác ${partnerName}`} variant="icon"
-                        onClick={() => onOpenCustomer(customer)} /></td>}
-                    </tr>;
+                  <tbody>{partnerGroups.map((group) => {
+                    const isExpanded = expandedPartnerKeys.has(group.key);
+                    return <React.Fragment key={group.key}>
+                      <tr className={styles.partnerCustomerRow} aria-expanded={isExpanded}>
+                        <th scope="row">
+                          <button
+                            type="button"
+                            className={styles.partnerGroupButton}
+                            aria-expanded={isExpanded}
+                            aria-label={`${isExpanded ? "Thu gọn" : "Mở rộng"} khách hàng ${group.customerName}`}
+                            onClick={() => togglePartnerGroup(group.key)}
+                          >
+                            <span className={styles.partnerChevron} aria-hidden="true">
+                              <Icon iconName={isExpanded ? "ChevronDown" : "ChevronRight"} />
+                            </span>
+                            <Icon iconName="FolderHorizontal" className={styles.partnerFolderIcon} aria-hidden="true" />
+                            <span className={styles.partnerGroupLabel}>
+                              <strong>{group.customerName}</strong>
+                              <small>{group.projects.length} dự án</small>
+                            </span>
+                          </button>
+                        </th>
+                        <td colSpan={canDrilldown && onOpenCustomer ? 5 : 4} />
+                      </tr>
+                      {isExpanded && group.projects.map((customer, idx) => {
+                        const totalEvaluated = customer.slaMetCount + customer.slaBreachedCount;
+                        const projectName = customer.projectName || customer.projectCode || "Chưa có dự án";
+                        const partnerName = `${group.customerName} / ${projectName}`;
+                        return <tr className={styles.partnerProjectRow} key={`${group.key}/${customer.projectCode || idx}`}>
+                          <th scope="row">
+                            <div className={styles.partnerProjectCell}>
+                              <span className={styles.partnerTreeGuide} data-last-child={idx === group.projects.length - 1} aria-hidden="true" />
+                              <Icon iconName="Page" className={styles.partnerProjectIcon} aria-hidden="true" />
+                              {projectName}
+                            </div>
+                          </th>
+                          <td className={styles.bentoItemValue}>{customer.ticketVolume.toLocaleString("vi-VN")}</td>
+                          <td className={styles.bentoSlaGrounded}>
+                            {totalEvaluated > 0
+                              ? `${customer.slaMetCount}/${totalEvaluated} phiếu đã có kết quả (${Math.round(customer.slaMetCount / totalEvaluated * 100)}%)`
+                              : "Chưa có dữ liệu đánh giá"}
+                          </td>
+                          <td>{customer.slaBreachedCount}</td><td aria-label={`Chưa cấu hình: ${customer.slaNotConfiguredCount}`}>{customer.slaNotConfiguredCount}</td>
+                          {canDrilldown && onOpenCustomer && <td><ViewButton
+                            aria-label={`Xem phiếu của đối tác ${partnerName}`}
+                            title={`Xem phiếu của đối tác ${partnerName}`} variant="icon"
+                            onClick={() => onOpenCustomer(customer)} /></td>}
+                        </tr>;
+                      })}
+                    </React.Fragment>;
                   })}</tbody>
                 </table>
-              </div>
+              </div>}
               </>
             )}
           </div>
