@@ -78,6 +78,7 @@ interface IRmaReplacementFinalizer {
 }
 
 interface ISimpleOperation {
+  readonly current: IRmaCase;
   readonly command: IRmaWorkflowCommand;
   readonly source: RmaStatus;
   readonly target: RmaStatus;
@@ -185,6 +186,7 @@ export class RmaWorkflowService {
     }
     this.validateMilestones(current, { submittedToVendorAt: this.dateOnly(command.occurredAt) });
     return this.executeSimple({
+      current,
       command,
       source: "Draft",
       target: "SubmittedToVendor",
@@ -204,6 +206,7 @@ export class RmaWorkflowService {
     const current = await this.requiredCase(command.rmaCaseId);
     this.validateMilestones(current, { vendorProcessingAt: this.dateOnly(command.occurredAt) });
     return this.executeSimple({
+      current,
       command,
       source: "SubmittedToVendor",
       target: "VendorProcessing",
@@ -221,6 +224,7 @@ export class RmaWorkflowService {
     };
     this.validateMilestones(current, patch);
     return this.executeSimple({
+      current,
       command,
       source: "VendorProcessing",
       target: "GoodDeviceReceived",
@@ -235,6 +239,7 @@ export class RmaWorkflowService {
     const patch = { defectiveDeviceReceivedAt: this.dateOnly(command.occurredAt) };
     this.validateMilestones(current, patch);
     return this.executeSimple({
+      current,
       command,
       source: "InstalledAndVerified",
       target: "DefectiveDeviceReceived",
@@ -391,6 +396,7 @@ export class RmaWorkflowService {
     const current = await this.requiredCase(command.rmaCaseId);
     this.validateMilestones(current, { vendorRejectedAt: this.eventTime(command.occurredAt) });
     return this.executeSimple({
+      current,
       command,
       source: current.status,
       target: "VendorRejected",
@@ -410,6 +416,7 @@ export class RmaWorkflowService {
     const current = await this.requiredCase(command.rmaCaseId);
     this.validateMilestones(current, { cancelledAt: this.eventTime(command.occurredAt) });
     return this.executeSimple({
+      current,
       command,
       source: current.status,
       target: "Cancelled",
@@ -593,7 +600,7 @@ export class RmaWorkflowService {
   }
 
   private async executeSimple(input: ISimpleOperation): Promise<IRmaCase> {
-    const current = await this.requiredCase(input.command.rmaCaseId);
+    const current = input.current;
     const operationKey = buildEventOperationKey(input.command.operationKey, input.eventType);
     const existingEvent = await this.events.getByOperationKey(operationKey);
     if (current.status === input.target && existingEvent) {
@@ -619,7 +626,7 @@ export class RmaWorkflowService {
       throw new RmaDomainError("RMA_INVALID_TRANSITION", "Trạng thái nguồn của thao tác RMA không hợp lệ.");
     }
     const evidence = await this.resolveEvidence(current, input.command);
-    const event = await this.beginEvent(
+    const event = existingEvent || await this.beginEvent(
       current,
       input.command,
       input.eventType,

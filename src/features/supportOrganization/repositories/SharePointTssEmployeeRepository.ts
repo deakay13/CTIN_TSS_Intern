@@ -1,6 +1,7 @@
 import type { WebPartContext } from '@microsoft/sp-webpart-base';
 import { ENV_TSS_TARGET_SITE_URL } from '@config/EnvConfig';
 import ListRepository from '@core/repositories/ListRepository';
+import { getEmployeeDisplayName } from '@core/helper/employeeHelper';
 import { ITssEmployeeRepository } from './ITssEmployeeRepository';
 import { ITssEmployee } from '../domain/models';
 import { TssRole, TSS_ROLES } from '../constants';
@@ -186,7 +187,7 @@ export class SharePointTssEmployeeRepository extends ListRepository implements I
       id: String(item.Id || item.ID),
       employeeId: item.EmployeeKey || item.Title || '',
       upn: item.Email || item.EmployeeKey || '',
-      displayName: item.FullName || item.Title || '',
+      displayName: getEmployeeDisplayName(item),
       email: item.Email || '',
       phone: typeof item.Phone === 'string' && item.Phone.trim()
         ? item.Phone.trim()

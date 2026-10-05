@@ -1,5 +1,4 @@
 import * as React from "react";
-import { Icon } from "@fluentui/react";
 
 import type { ReportMetricKey } from "../domain/models/ReportDetailModels";
 import type { IReportMetrics } from "../domain/models/ReportMetrics";
@@ -12,22 +11,14 @@ export interface IReportKpiGridProps {
   onMetricSelect?(metric: ReportMetricKey): void;
 }
 
-export const ReportKpiGrid: React.FC<IReportKpiGridProps> = ({ metrics, onMetricSelect, slaAssessmentAvailable = true }) => {
-  const isSlaSafe = slaAssessmentAvailable && metrics.atRisk === 0 && metrics.breached === 0;
-  const slaNoticeText = !slaAssessmentAvailable
-    ? "Chưa đủ dữ liệu cập nhật để đánh giá SLA trong phạm vi báo cáo."
-    : isSlaSafe
-    ? "Không ghi nhận nguy cơ hoặc vi phạm SLA trong phạm vi báo cáo."
-    : `Tại thời điểm chốt có ${metrics.atRisk} phiếu có nguy cơ trễ và ${metrics.breached} phiếu vi phạm SLA.`;
-
-  const renderCard = (key: ReportMetricKey, label: string, subtext?: string) => {
+export const ReportKpiGrid: React.FC<IReportKpiGridProps> = ({ metrics, onMetricSelect }) => {
+  const renderCard = (key: ReportMetricKey, label: string) => {
     const content = (
       <>
         <div className={styles.kpiCardHeader}>
           <span className={styles.kpiLabel}>{label}</span>
         </div>
         <strong className={styles.kpiValue}>{metrics[key].toLocaleString("vi-VN")}</strong>
-        {subtext && <span className={styles.kpiSubtext}>{subtext}</span>}
       </>
     );
 
@@ -65,13 +56,12 @@ export const ReportKpiGrid: React.FC<IReportKpiGridProps> = ({ metrics, onMetric
         {/* Nhóm 1: Phát sinh & Kết quả trong kỳ */}
         <div className={styles.kpiGroupContainer}>
           <div className={styles.kpiGroupHeader}>
-            <span className={styles.kpiGroupBadge}>Phát sinh & Kết quả trong kỳ</span>
-            <span className={styles.kpiGroupHint}>Theo sự kiện</span>
+            <span className={styles.kpiGroupBadge}>Kết quả trong kỳ</span>
           </div>
-          <ul className={styles.kpiGridGroup} role="list" aria-label="Phát sinh và kết quả trong kỳ">
-            {renderCard("new", "Mới", "Phiếu tạo trong kỳ")}
-            {renderCard("resolved", "Đã giải quyết", "Giải quyết trong kỳ")}
-            {renderCard("closed", "Đã đóng", "Đã đóng trong kỳ")}
+          <ul className={styles.kpiGridGroup} role="list" aria-label="Kết quả trong kỳ">
+            {renderCard("new", "Mới")}
+            {renderCard("resolved", "Đã giải quyết")}
+            {renderCard("closed", "Đã đóng")}
           </ul>
         </div>
 
@@ -79,12 +69,11 @@ export const ReportKpiGrid: React.FC<IReportKpiGridProps> = ({ metrics, onMetric
         <div className={styles.kpiGroupContainer}>
           <div className={styles.kpiGroupHeader}>
             <span className={styles.kpiGroupBadge}>Tồn tại thời điểm chốt</span>
-            <span className={styles.kpiGroupHint}>Trạng thái mở</span>
           </div>
           <ul className={styles.kpiGridGroup} role="list" aria-label="Tồn tại tại thời điểm chốt">
-            {renderCard("open", "Đang mở", "Tổng chưa đóng")}
-            {renderCard("inProgress", "Đang xử lý", "Trong nhóm đang mở")}
-            {renderCard("waiting", "Đang chờ", "Trong nhóm đang mở")}
+            {renderCard("open", "Đang mở")}
+            {renderCard("inProgress", "Đang xử lý")}
+            {renderCard("waiting", "Đang chờ")}
           </ul>
         </div>
 
@@ -95,15 +84,10 @@ export const ReportKpiGrid: React.FC<IReportKpiGridProps> = ({ metrics, onMetric
 
           </div>
           <ul className={`${styles.kpiGridGroup} ${styles.kpiAlertGridGroup}`} role="list" aria-label="Cảnh báo vận hành và SLA">
-            {renderCard("critical", "Nghiêm trọng", "Tại thời điểm chốt")}
-            {renderCard("unassigned", "Chưa phân công", "Tại thời điểm chốt")}
-            {renderCard("atRisk", "Nguy cơ SLA", "Tại thời điểm chốt")}
-            {renderCard("breached", "Vi phạm SLA", "Tại thời điểm chốt")}
+            {renderCard("critical", "Nghiêm trọng")}
+            {renderCard("atRisk", "Nguy cơ SLA")}
+            {renderCard("breached", "Vi phạm SLA")}
           </ul>
-            <div className={`${styles.slaGroundedNotice} ${isSlaSafe ? styles.slaSafeNotice : styles.slaDangerNotice}`}>
-              <Icon iconName={isSlaSafe ? "CheckMark" : "Warning"} className={styles.slaNoticeIcon} aria-hidden="true" />
-              <span>{slaNoticeText}</span>
-            </div>
         </div>
       </div>
     </section>

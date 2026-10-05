@@ -5,6 +5,7 @@ import {
   ENV_TSS_TARGET_SITE_URL,
 } from "@config/EnvConfig";
 import ListRepository from "@core/repositories/ListRepository";
+import { getEmployeeDisplayName } from "@core/helper/employeeHelper";
 
 interface ITssEmployeeContactItem {
   readonly Title?: string | null;
@@ -79,7 +80,7 @@ export class SharePointIntakeEmailContactResolver
     if (!employee) return { name: fallbackName, found: false };
 
     return {
-      name: trim(employee.FullName) || trim(employee.Title),
+      name: getEmployeeDisplayName(employee),
       phone: trim(employee.Phone),
       found: true,
     };

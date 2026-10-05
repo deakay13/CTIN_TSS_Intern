@@ -2,6 +2,7 @@ import type { WebPartContext } from "@microsoft/sp-webpart-base";
 
 import { ENV_TSS_EMPLOYEES_LIST_TITLE, ENV_TSS_TARGET_SITE_URL } from "@config/EnvConfig";
 import ListRepository from "@core/repositories/ListRepository";
+import { getEmployeeDisplayName } from "@core/helper/employeeHelper";
 import type { ITicketReadModel } from "../../contracts/ITicketContracts";
 import { ticketDiagnosticWarn } from "../../services/ticketDiagnostics";
 
@@ -118,10 +119,7 @@ export class SharePointTicketAssigneeNameResolver extends ListRepository {
         const foundEmails = new Set<string>();
 
         for (const item of items) {
-          const title = typeof item.Title === "string" ? item.Title.trim() : "";
-          const fullName = typeof item.FullName === "string" ? item.FullName.trim() : "";
-          // Prioritize Title (Vietnamese accented name per HRM rule), fallback to FullName
-          const preferredName = title || fullName;
+          const preferredName = getEmployeeDisplayName(item);
           if (!preferredName) continue;
 
           const email = typeof item.Email === "string" ? item.Email.trim().toLowerCase() : "";

@@ -19,10 +19,12 @@ export interface IReportBentoHubProps {
   readonly canViewWorkload?: boolean;
   readonly canViewCustomerProject?: boolean;
   readonly canDrilldown?: boolean;
+  readonly unassignedCount?: number;
   onRetryWorkload?(): void;
   onRetryCustomerProject?(): void;
   onSelectTab(tabKey: "workload" | "customer-project"): void;
   onOpenEngineer?(row: IReportWorkloadRow): void;
+  onOpenUnassigned?(): void;
   onOpenCustomer?(row: IReportCustomerProjectMetrics): void;
 }
 
@@ -52,9 +54,11 @@ export const ReportBentoHub: React.FC<IReportBentoHubProps> = ({
   canDrilldown = true,
   onSelectTab,
   onOpenEngineer,
+  onOpenUnassigned,
   onOpenCustomer,
   onRetryWorkload,
   onRetryCustomerProject,
+  unassignedCount,
 }) => {
 
   // Process engineer workload data
@@ -67,9 +71,12 @@ export const ReportBentoHub: React.FC<IReportBentoHubProps> = ({
 
   const totalEngineers = engineerRows.length;
   const topEngineers = React.useMemo(() => engineerRows.slice(0, 5), [engineerRows]);
+  const unassigned = unassignedCount ?? 0;
+  const hasUnassignedMetric = unassignedCount !== undefined;
   const maxAssigned = React.useMemo(() => {
-    return Math.max(...topEngineers.map((r) => r.assigned), 1);
-  }, [topEngineers]);
+    return Math.max(...topEngineers.map((r) => r.assigned), unassigned, 1);
+  }, [topEngineers, unassigned]);
+  const hasEngineerWorkload = topEngineers.length > 0 || hasUnassignedMetric;
 
   // Process customer partner data
   const customerRows = React.useMemo(() => {
@@ -120,7 +127,7 @@ export const ReportBentoHub: React.FC<IReportBentoHubProps> = ({
               renderSkeletonList()
             )}
 
-            {workloadState?.kind === "empty" && (
+            {workloadState?.kind === "empty" && !hasUnassignedMetric && (
               <div className={styles.bentoEmptyState}>
                 <Icon iconName="Info" className={styles.bentoEmptyIcon} aria-hidden="true" />
                 <p>Không có phiếu hỗ trợ được phân công cho kỹ sư trong kỳ báo cáo.</p>
@@ -135,14 +142,14 @@ export const ReportBentoHub: React.FC<IReportBentoHubProps> = ({
               </div>
             )}
 
-            {workloadState?.kind === "ready" && topEngineers.length === 0 && (
+            {workloadState?.kind === "ready" && !hasEngineerWorkload && (
               <div className={styles.bentoEmptyState}>
                 <Icon iconName="Info" className={styles.bentoEmptyIcon} aria-hidden="true" />
                 <p>Không có phiếu hỗ trợ được phân công cho kỹ sư trong kỳ báo cáo.</p>
               </div>
             )}
 
-            {workloadState?.kind === "ready" && topEngineers.length > 0 && (
+            {(workloadState?.kind === "ready" || workloadState?.kind === "empty") && hasEngineerWorkload && (
               <ul className={styles.bentoList} role="list" aria-label="Danh sách kỹ sư nổi bật">
                 {topEngineers.map((engineer, idx) => {
                   const relativePercent = Math.min(
@@ -199,6 +206,41 @@ export const ReportBentoHub: React.FC<IReportBentoHubProps> = ({
                     </li>
                   );
                 })}
+                {hasUnassignedMetric && (
+                  <li className={styles.bentoListItem} key="unassigned">
+                    <EmployeeAvatar name="Chưa phân công" size={32} />
+                    <div className={styles.bentoRowMain}>
+                      <div className={styles.bentoRowHeader}>
+                        <span className={styles.bentoItemName}>Chưa phân công</span>
+                        <span className={styles.bentoItemValue}>
+                          {unassigned.toLocaleString("vi-VN")} phiếu
+                        </span>
+                      </div>
+                      <div
+                        aria-label="Tỷ lệ số phiếu chưa phân công tương đối"
+                        aria-valuemax={maxAssigned}
+                        aria-valuemin={0}
+                        aria-valuenow={unassigned}
+                        className={styles.bentoProgressBar}
+                        role="progressbar"
+                      >
+                        <div
+                          className={styles.bentoProgressFill}
+                          style={{ width: `${Math.min(Math.round((unassigned / maxAssigned) * 100), 100)}%` }}
+                        />
+                      </div>
+                      <div className={styles.bentoItemSub}>Chưa có kỹ sư phụ trách</div>
+                    </div>
+                    {canDrilldown && onOpenUnassigned && (
+                      <ViewButton
+                        aria-label="Xem phiếu chưa phân công"
+                        title="Xem phiếu chưa phân công"
+                        variant="icon"
+                        onClick={onOpenUnassigned}
+                      />
+                    )}
+                  </li>
+                )}
               </ul>
             )}
           </div>
@@ -260,6 +302,32 @@ export const ReportBentoHub: React.FC<IReportBentoHubProps> = ({
             )}
 
             {customerProjectState?.kind === "ready" && topPartners.length > 0 && (
+              <>
+              <ul className={styles.partnerCardList} aria-label="Tóm tắt khách hàng và dự án">
+                {topPartners.map((customer, idx) => {
+                  const totalEvaluated = customer.slaMetCount + customer.slaBreachedCount;
+                  const customerName = customer.customerName || customer.customerCode || "Khác";
+                  const projectName = customer.projectName || customer.projectCode || "Chưa có dự án";
+                  return <li className={styles.partnerCard} key={`${customer.customerCode || idx}/${customer.projectCode || ""}`}>
+                    <div className={styles.partnerCardHeader}>
+                      <strong className={styles.partnerCardCustomer}>{customerName}</strong>
+                      <strong className={styles.partnerCardCount}>{customer.ticketVolume.toLocaleString("vi-VN")} phiếu</strong>
+                    </div>
+                    <span className={styles.partnerCardProject}>{projectName}</span>
+                    <dl className={styles.partnerCardStats}>
+                      <div><dt>Đạt SLA / Đã đánh giá</dt><dd>{totalEvaluated > 0 ? `${customer.slaMetCount}/${totalEvaluated} (${Math.round(customer.slaMetCount / totalEvaluated * 100)}%)` : "Chưa có dữ liệu"}</dd></div>
+                      <div><dt>Vi phạm</dt><dd>{customer.slaBreachedCount}</dd></div>
+                      <div><dt>Chưa cấu hình</dt><dd>{customer.slaNotConfiguredCount}</dd></div>
+                    </dl>
+                    {canDrilldown && onOpenCustomer && <div className={styles.partnerCardActions}>
+                      <ViewButton
+                        label="Xem phiếu"
+                        variant="full"
+                        onClick={() => onOpenCustomer(customer)} />
+                    </div>}
+                  </li>;
+                })}
+              </ul>
               <div className={styles.partnerTableScroll} tabIndex={0} role="region" aria-label="Bảng tóm tắt khách hàng và dự án, cuộn ngang khi cần">
                 <table className={styles.partnerTable}>
                   <caption>Top 5 khách hàng/dự án theo số phiếu. Tỷ lệ SLA tính trên phiếu đã có kết quả đạt hoặc vi phạm.</caption>
@@ -289,6 +357,7 @@ export const ReportBentoHub: React.FC<IReportBentoHubProps> = ({
                   })}</tbody>
                 </table>
               </div>
+              </>
             )}
           </div>
 

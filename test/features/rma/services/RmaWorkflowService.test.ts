@@ -91,6 +91,20 @@ const fixture = async (overrides: Partial<IRmaCaseCreateRecord> = {}) => {
 };
 
 describe("RmaWorkflowService", () => {
+  test("reads the Case and operation Event only once on a normal transition", async () => {
+    const { service, cases, events, initial } = await fixture();
+    const getCase = jest.spyOn(cases, "getById");
+    const getEvent = jest.spyOn(events, "getByOperationKey");
+
+    await service.submitToVendor({
+      actor, rmaCaseId: initial.id, expectedVersion: initial.version,
+      operationKey: "single-read", occurredAt: "2026-08-21",
+    });
+
+    expect(getCase).toHaveBeenCalledTimes(1);
+    expect(getEvent).toHaveBeenCalledTimes(1);
+  });
+
   test("requires a meaningful vendor note or verified communication evidence before processing", async () => {
     const shortReasonFixture = await fixture({
       status: "SubmittedToVendor",

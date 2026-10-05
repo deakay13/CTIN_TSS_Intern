@@ -7,6 +7,7 @@ import {
   ENV_TSS_TEAM_MEMBERS_LIST_TITLE,
 } from "@config/EnvConfig";
 import ListRepository from "@core/repositories/ListRepository";
+import { getEmployeeDisplayName } from "@core/helper/employeeHelper";
 
 import type { ITicketTeamVisibilityGateway } from "../../contracts/ITicketDependencyGateways";
 
@@ -78,7 +79,7 @@ export class SharePointTicketTeamVisibilityGateway
       const employee = employeeByEmail.get(email);
       return [{
         email,
-        displayName: this.text(employee?.Title) || this.text(member.EmployeeId?.Title) || email,
+        displayName: getEmployeeDisplayName(employee, getEmployeeDisplayName(member.EmployeeId, email)),
         role,
       }];
     });

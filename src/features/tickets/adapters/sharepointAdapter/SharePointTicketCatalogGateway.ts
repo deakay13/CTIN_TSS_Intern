@@ -16,6 +16,7 @@ import {
   ENV_TSS_TICKETS_LIST_TITLE,
 } from "@config/EnvConfig";
 import ListRepository from "@core/repositories/ListRepository";
+import { getEmployeeDisplayName } from "@core/helper/employeeHelper";
 
 import { getProjectDeviceIds } from "./projectDeviceLookup";
 import {
@@ -793,7 +794,10 @@ export class SharePointTicketCatalogGateway
       );
       return [{
         userId: memberEmail,
-        userName: this.requiredText(employee.Title || employee.FullName || item.EmployeeId?.Title, "TSS_Employees.Title"),
+        userName: this.requiredText(
+          getEmployeeDisplayName(employee, getEmployeeDisplayName(item.EmployeeId)),
+          "TSS_Employees.Title",
+        ),
         userEmail: memberEmail,
         roleInTeam: this.optionalText(item.MemberRole),
         activeTicketCount: assignedTickets.length,

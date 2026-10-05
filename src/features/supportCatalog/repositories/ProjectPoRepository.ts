@@ -38,12 +38,8 @@ export class ProjectPoRepository {
     return rows.filter(row => row.IsActive !== false).map(row => ({ id: row.Id, projectPoId: Number(row.ProjectPOId?.Id), deviceId: Number(row.DeviceId?.Id) }));
   }
 
-  public async ensureAssignment(projectPoId: number, deviceId: number): Promise<void> {
+  public async ensureAssignment(projectId: number, projectPoId: number, deviceId: number): Promise<void> {
     const key = `${projectPoId}|${deviceId}`;
-    const poResponse = await this.client.get(`${this.items(this.poList)}(${projectPoId})?$select=Id,ProjectId/Id&$expand=ProjectId`, SPHttpClient.configurations.v1);
-    if (!poResponse.ok) throw new Error("Không thể xác minh dự án của PO.");
-    const projectId = Number((await poResponse.json()).ProjectId?.Id);
-    if (!projectId) throw new Error("PO chưa có dự án.");
     const response = await this.client.post(this.items(this.linkList), SPHttpClient.configurations.v1, { body: JSON.stringify({ ProjectIdId: projectId, ProjectPOIdId: projectPoId, DeviceIdId: deviceId, ProjectPODeviceKey: key, IsActive: true }) } as ISPHttpClientOptions);
     if (!response.ok) throw new Error("Không thể gắn thiết bị vào PO.");
   }

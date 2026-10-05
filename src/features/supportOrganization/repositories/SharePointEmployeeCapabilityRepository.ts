@@ -1,6 +1,7 @@
 import type { WebPartContext } from "@microsoft/sp-webpart-base";
 import { ENV_TSS_TARGET_SITE_URL } from "@config/EnvConfig";
 import ListRepository from "@core/repositories/ListRepository";
+import { getEmployeeDisplayName } from "@core/helper/employeeHelper";
 
 import type {
   EmployeeCapabilityLevel,
@@ -302,7 +303,7 @@ export class SharePointEmployeeCapabilityRepository extends ListRepository imple
     return {
       id: this.requiredId(item, "Nhân sự"),
       // Title from TSS_Employees preserves the Vietnamese HRM display name.
-      title: this.requiredText(item.Title || item.FullName || item.Email, "Tên Nhân sự"),
+      title: this.requiredText(getEmployeeDisplayName(item, this.optionalText(item.Email)), "Tên Nhân sự"),
       employeeCode: this.optionalText(item.EmployeeKey),
       isActive: this.normalizeActivity(item.IsTssActive),
     };
@@ -352,7 +353,7 @@ export class SharePointEmployeeCapabilityRepository extends ListRepository imple
       id: this.requiredId(item, "Năng lực"),
       capabilityKey: this.requiredText(item.CapabilityKey, "CapabilityKey"),
       employeeId,
-      employeeTitle: employee?.title || this.requiredText(item.EmployeeId?.Title, "Tên Nhân sự"),
+      employeeTitle: employee?.title || this.requiredText(getEmployeeDisplayName(item.EmployeeId), "Tên Nhân sự"),
       specializationId,
       specializationTitle: specialization?.title || "",
       specializationCode: specialization?.code || "",

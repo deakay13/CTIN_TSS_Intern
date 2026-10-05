@@ -31,6 +31,26 @@ describe("ProjectPoService", () => {
     await expect(service.assignDevices(10, 8, [99])).rejects.toThrow("không thuộc dự án");
     expect(repository.ensureAssignment).not.toHaveBeenCalled();
     await service.assignDevices(10, 7, [99]);
-    expect(repository.ensureAssignment).toHaveBeenCalledWith(7, 99);
+    expect(repository.ensureAssignment).toHaveBeenCalledWith(10, 7, 99);
+  });
+
+  it("creates missing device links with at most four concurrent requests", async () => {
+    let active = 0;
+    let maxActive = 0;
+    const repository = {
+      listForProject: jest.fn().mockResolvedValue([po()]),
+      getActiveAssignments: jest.fn().mockResolvedValue([]),
+      ensureAssignment: jest.fn(async () => {
+        active += 1;
+        maxActive = Math.max(maxActive, active);
+        await new Promise((resolve) => setTimeout(resolve, 5));
+        active -= 1;
+      }),
+    };
+
+    await new ProjectPoService(repository as any).assignDevices(10, 7, [1, 2, 3, 4, 5, 6, 7, 8, 9]);
+
+    expect(maxActive).toBe(4);
+    expect(repository.ensureAssignment).toHaveBeenCalledTimes(9);
   });
 });
