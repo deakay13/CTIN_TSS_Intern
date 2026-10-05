@@ -21,7 +21,6 @@ import ReportKpiGrid from "../components/ReportKpiGrid";
 import ReportKpiGridSkeleton from "../components/ReportKpiGridSkeleton";
 import ReportDataQualityNotice from "../components/ReportDataQualityNotice";
 import ReportRebuildAction from "../components/ReportRebuildAction";
-import ReportBackToTopButton from "../components/ReportBackToTopButton";
 import ReportPhase2Panel, {
   type IReportPhase2PanelHandle,
 } from "../components/phase2/ReportPhase2Panel";
@@ -263,7 +262,7 @@ export const ReportDashboardView: React.FC<IReportDashboardViewProps> = ({
               })}
             </div>
 
-            <DefaultButton
+            {!isMobile && <DefaultButton
               aria-controls="report-filter-panel"
               aria-expanded={isFilterPanelOpen}
               className={styles.filterTriggerButton}
@@ -278,7 +277,7 @@ export const ReportDashboardView: React.FC<IReportDashboardViewProps> = ({
                   )}
                 </>
               )}
-            />
+            />}
             {phase3 && (
               <section
                 aria-labelledby="report-phase3-title"
@@ -291,11 +290,11 @@ export const ReportDashboardView: React.FC<IReportDashboardViewProps> = ({
                 {phase3}
               </section>
             )}
-            <ReportRebuildAction
+            {!isMobile && <ReportRebuildAction
               canRebuild={vm.canRebuild}
               isLoading={isBuilding}
               onRebuild={() => { void vm.rebuild(); }}
-            />
+            />}
           </div>
         </div>
 
@@ -401,7 +400,6 @@ export const ReportDashboardView: React.FC<IReportDashboardViewProps> = ({
         </div>
       )}
 
-      <ReportBackToTopButton />
       </section>
     </>
   );
@@ -506,6 +504,7 @@ export const ReportDashboardPage: React.FC<IReportDashboardPageProps> = (props) 
       query={vm.displayedQuery}
       ref={phase2Ref}
       services={props.services.phase2}
+      unassignedCount={vm.metrics?.unassigned}
     />
   );
   const phase3 = (

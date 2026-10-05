@@ -65,3 +65,9 @@ export { createLogger } from "./debugLogger";
 export { budgetToWords } from "./currencyHelper";
 
 export { scrollToFirstError } from "./scrollToFirstError";
+
+export {
+  getEmployeeDisplayName,
+  getHrmEmployeeDisplayName,
+  type IEmployeeNameSource,
+} from "./employeeHelper";

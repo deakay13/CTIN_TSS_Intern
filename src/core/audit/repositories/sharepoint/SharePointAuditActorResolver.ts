@@ -2,6 +2,7 @@ import { SPHttpClient } from "@microsoft/sp-http";
 import { fetchWithRetryAndTimeout } from "../../../helper/httpHelper";
 import { ENV_TSS_EMPLOYEES_LIST_TITLE } from "@config/EnvConfig";
 import { IAuditVersion } from "../../models/IAuditVersion";
+import { getEmployeeDisplayName } from "../../../helper/employeeHelper";
 
 export class SharePointAuditActorResolver {
   public static async enrichActorNames(
@@ -97,9 +98,7 @@ export class SharePointAuditActorResolver {
       }
 
       if (employee) {
-        const title = (employee.Title || "").trim();
-        const fullName = (employee.FullName || "").trim();
-        const preferredName = title !== "" ? title : (fullName !== "" ? fullName : null);
+        const preferredName = getEmployeeDisplayName(employee);
 
         if (preferredName) {
           v.createdByName = preferredName;

@@ -1,4 +1,5 @@
 import { formatSharePointDateToISO } from "@core/helper/dateHelper";
+import { getEmployeeDisplayName } from "@core/helper/employeeHelper";
 
 import { RmaDomainError } from "../../domain/RmaErrors";
 import {
@@ -71,7 +72,7 @@ export const mapRmaCase = (row: Row): IRmaCase => ({
   oldDeviceName: text(row.OldDeviceId?.DeviceName),
   oldSerialSnapshot: requiredText(row, "OldSerialSnapshot"),
   ownerId: requiredId(row, "OwnerId"),
-  ownerName: text(row.OwnerId?.FullName) || text(row.OwnerId?.Title),
+  ownerName: getEmployeeDisplayName(row.OwnerId) || undefined,
   ownerEmail: text(row.OwnerId?.Email),
   vendorId: requiredId(row, "VendorId"),
   vendorCode: text(row.VendorId?.VendorID),

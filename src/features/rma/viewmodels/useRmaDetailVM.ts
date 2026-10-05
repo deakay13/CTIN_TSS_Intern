@@ -196,11 +196,16 @@ export const useRmaDetailVM = (options: IRmaDetailVMOptions) => {
       : current.concat(referenceKey));
   }, []);
 
-  const mutate = React.useCallback(async (key: string, action: () => Promise<unknown>): Promise<boolean> => {
+  const mutate = React.useCallback(async (key: string, action: () => Promise<IRmaCase>): Promise<boolean> => {
     if (mutationKey) return false;
     setMutationKey(key); setError(undefined);
     try {
-      await action(); await load(); return true;
+      const updated = await action();
+      setRmaCase(updated);
+      // The committed Case is authoritative enough to close the dialog. Refresh the
+      // timeline, permissions and related snapshots without extending the button wait.
+      void load();
+      return true;
     } catch (caught) {
       const message = toSupportDataAccessMessage(caught, "Không thể cập nhật hồ sơ RMA.", "RMA");
       // Reload the authoritative state so a failed external step exposes the
@@ -224,7 +229,7 @@ export const useRmaDetailVM = (options: IRmaDetailVMOptions) => {
       reason: submission.reason,
       communicationReferenceKeys: submission.communicationReferenceKeys,
     };
-    return mutate(submission.key, async (): Promise<unknown> => {
+    return mutate(submission.key, async (): Promise<IRmaCase> => {
       switch (submission.key) {
         case "submit": return options.workflow.submitToVendor(base);
         case "processing": return options.workflow.startVendorProcessing(base);

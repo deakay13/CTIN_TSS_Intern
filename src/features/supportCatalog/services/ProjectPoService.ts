@@ -1,6 +1,9 @@
 import type { IProjectPo, IProjectPoDraft } from "../models/IProjectPo";
 import { ProjectPoRepository } from "../repositories/ProjectPoRepository";
 
+// ponytail: fixed worker count; revisit only if SharePoint throttling telemetry requires adaptive concurrency.
+const PROJECT_PO_ASSIGNMENT_CONCURRENCY = 4;
+
 export class ProjectPoService {
   public constructor(private readonly repository: ProjectPoRepository) {}
   public listForProject(projectId: number): Promise<IProjectPo[]> { return this.repository.listForProject(projectId); }
@@ -23,6 +26,15 @@ export class ProjectPoService {
     if (!pos.some(item => item.id === projectPoId)) throw new Error("PO không thuộc dự án đã chọn.");
     const assignments = await this.repository.getActiveAssignments(projectId);
     const requested = Array.from(new Set(deviceIds.map(Number).filter(id => Number.isInteger(id) && id > 0)));
-    for (const deviceId of requested) if (!assignments.some(item => item.projectPoId === projectPoId && item.deviceId === deviceId)) await this.repository.ensureAssignment(projectPoId, deviceId);
+    const pending = requested.filter(deviceId => !assignments.some(item => item.projectPoId === projectPoId && item.deviceId === deviceId));
+    let nextIndex = 0;
+    const runNext = async (): Promise<void> => {
+      const deviceId = pending[nextIndex++];
+      if (deviceId === undefined) return;
+      await this.repository.ensureAssignment(projectId, projectPoId, deviceId);
+      await runNext();
+    };
+    const workerCount = Math.min(PROJECT_PO_ASSIGNMENT_CONCURRENCY, pending.length);
+    await Promise.all(Array.from({ length: workerCount }, () => runNext()));
   }
 }

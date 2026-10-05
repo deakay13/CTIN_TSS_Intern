@@ -8,6 +8,7 @@ import {
   ENV_TSS_EMPLOYEES_LIST_TITLE,
 } from "@config/EnvConfig";
 import ListRepository from "@core/repositories/ListRepository";
+import { getEmployeeDisplayName } from "@core/helper/employeeHelper";
 import { normalizeSupportCategoryActive } from "./SupportCategoryHelper";
 
 export default class CommonLookupRepository extends ListRepository {
@@ -85,7 +86,7 @@ export default class CommonLookupRepository extends ListRepository {
       const items = await this.getAllItems<any>(listTitle);
       if (items && items.length > 0) {
         return items.map((item) => {
-          const fullName = item.FullName || item.Title || String(item.Id);
+          const fullName = getEmployeeDisplayName(item, String(item.Id));
           return {
             value: String(item.Id),
             label: fullName,

@@ -2,7 +2,7 @@ import { RmaDomainError } from "@features/rma/domain/RmaErrors";
 import { RmaBulkSubmitService } from "@features/rma/services/RmaBulkSubmitService";
 
 describe("RmaBulkSubmitService", () => {
-  test("submits sequentially, keeps partial failures and reports progress", async () => {
+  test("submits concurrently, keeps stable results with partial failures and reports progress", async () => {
     const submitToVendor = jest.fn()
       .mockResolvedValueOnce({ status: "SubmittedToVendor" })
       .mockRejectedValueOnce(new RmaDomainError("RMA_CONCURRENT_UPDATE", "Hồ sơ đã thay đổi."));
@@ -28,6 +28,27 @@ describe("RmaBulkSubmitService", () => {
       { rmaCaseId: 2, code: "RMA-2", kind: "failed", errorCode: "RMA_CONCURRENT_UPDATE", message: "Hồ sơ đã thay đổi." },
     ]);
     expect(progress).toHaveBeenLastCalledWith({ completed: 2, total: 2 });
+  });
+
+  test("limits concurrent submissions to four", async () => {
+    let active = 0;
+    let maxActive = 0;
+    const submitToVendor = jest.fn(async () => {
+      active += 1;
+      maxActive = Math.max(maxActive, active);
+      await new Promise((resolve) => setTimeout(resolve, 5));
+      active -= 1;
+    });
+    const items = Array.from({ length: 9 }, (_, index) => ({ id: index + 1, code: `RMA-${index + 1}`, version: `v${index + 1}` })) as any;
+
+    await new RmaBulkSubmitService({ submitToVendor } as any).submitMany(
+      { email: "user@ctin.vn", displayName: "User" },
+      items,
+      Object.fromEntries(items.map((item: any) => [item.id, `bulk-${item.id}`])),
+      "2026-09-24T08:00:00.000Z",
+    );
+
+    expect(maxActive).toBe(4);
   });
 
   test("does not expose unexpected error details", async () => {

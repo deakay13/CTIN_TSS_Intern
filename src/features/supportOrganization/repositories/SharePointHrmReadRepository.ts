@@ -1,4 +1,5 @@
 import type { WebPartContext } from "@microsoft/sp-webpart-base";
+import { getHrmEmployeeDisplayName } from "@core/helper/employeeHelper";
 import DepartmentRepository, { IHrmEmployeeDetail } from "@core/repositories/DepartmentRepository";
 import {
   ENV_DEPAMENTS_TITLES_LIST_TITLE,
@@ -98,7 +99,7 @@ const getEmail = (item: IEmployeeSourceItem): string =>
   normalize(item.Account?.EMail || item.Account?.Email || item.AccountEmail);
 
 const getDisplayName = (item: IEmployeeSourceItem, fallback: string): string =>
-  item.Title?.trim() || item.Account?.Title?.trim() || fallback;
+  getHrmEmployeeDisplayName(item, fallback);
 
 const getJobTitle = (value: unknown): string => {
   if (typeof value === "string") return value.trim();

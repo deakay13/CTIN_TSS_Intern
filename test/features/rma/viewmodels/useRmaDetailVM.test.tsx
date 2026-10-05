@@ -113,6 +113,42 @@ describe("useRmaDetailVM", () => {
     hook.unmount();
   });
 
+  test("returns from a successful mutation before the background detail reload finishes", async () => {
+    const reloadGate = (() => {
+      let resolve!: (value: any) => void;
+      const promise = new Promise<any>((settle) => { resolve = settle; });
+      return { promise, resolve };
+    })();
+    const updated = { ...rma, status: "SubmittedToVendor", version: 'W/"2"' };
+    const caseService = { getById: jest.fn()
+      .mockResolvedValueOnce(rma)
+      .mockImplementationOnce(() => reloadGate.promise) } as any;
+    const events = { listPage: jest.fn().mockResolvedValue({ items: [], visibleCount: 0 }) } as any;
+    const attachments = { list: jest.fn().mockResolvedValue([]) } as any;
+    const authorization = { evaluateMany: jest.fn().mockResolvedValue({ "rma.transition": true, "rma.cancel": true, "rma.correct": true }) } as any;
+    const workflow = { submitToVendor: jest.fn().mockResolvedValue(updated) } as any;
+    const communication = { getLinkedThread: jest.fn().mockResolvedValue({ state: "Unavailable" }) } as any;
+    const hook = await renderHook(() => useRmaDetailVM({
+      rmaCaseId: 31,
+      actor: { email: "user@ctin.vn", displayName: "A" },
+      caseService, events, attachments, authorization, communication,
+      workflow, replacement: {} as any,
+    }), {});
+
+    let result: boolean | undefined;
+    await act(async () => {
+      result = await hook.getResult().submitAction({
+        key: "submit", operationKey: "submit-fast", occurredAt: "2026-08-29T08:00:00Z",
+      });
+    });
+
+    expect(result).toBe(true);
+    expect(hook.getResult().rmaCase).toMatchObject({ status: "SubmittedToVendor", version: 'W/"2"' });
+    reloadGate.resolve(updated);
+    await act(async () => { await flushPromises(); });
+    hook.unmount();
+  });
+
   test("offers a retry action for a failed Replacement installation with the same operation key", async () => {
     const failedReplacement = {
       ...rma,

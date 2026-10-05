@@ -616,7 +616,9 @@ export const useReportDashboardVM = ({
 
   rebuildRef.current = rebuild;
 
-  const retryInitialLoad = React.useCallback(async (): Promise<void> => {
+  const retryInitialLoad = React.useCallback(async (
+    rebuildOnlyWhenEmpty = false,
+  ): Promise<void> => {
     const initialQuery = appliedQueryRef.current;
     const expectedLoadGeneration = loadGenerationRef.current + 1;
 
@@ -626,7 +628,9 @@ export const useReportDashboardVM = ({
       mountedRef.current &&
       loadGenerationRef.current === expectedLoadGeneration &&
       appliedQueryRef.current === initialQuery &&
-      ["ready", "empty", "stale"].indexOf(stateRef.current.state) !== -1;
+      (rebuildOnlyWhenEmpty
+        ? stateRef.current.state === "empty"
+        : ["ready", "empty", "stale"].indexOf(stateRef.current.state) !== -1);
     if (!canAutoRebuild) {
       if (mountedRef.current && stateRef.current.state === "calculating") {
         initializedReportServices.add(servicesRef.current);
@@ -650,11 +654,7 @@ export const useReportDashboardVM = ({
       void reload();
     } else if (!autoInitializationStartedRef.current) {
       autoInitializationStartedRef.current = true;
-      if (initializedReportServices.has(servicesRef.current)) {
-        void reload();
-      } else {
-        void retryInitialLoad();
-      }
+      void retryInitialLoad(initializedReportServices.has(servicesRef.current));
     }
     void retryOptions();
     return () => {

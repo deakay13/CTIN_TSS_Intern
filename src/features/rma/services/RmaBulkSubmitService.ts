@@ -14,6 +14,9 @@ export interface IRmaBulkSubmitProgress {
 
 type SubmitWorkflow = Pick<RmaWorkflowService, "submitToVendor">;
 
+// ponytail: fixed worker count; revisit only if SharePoint throttling telemetry requires adaptive concurrency.
+const BULK_SUBMIT_CONCURRENCY = 4;
+
 export class RmaBulkSubmitService {
   public constructor(private readonly workflow: SubmitWorkflow) {}
 
@@ -24,8 +27,13 @@ export class RmaBulkSubmitService {
     occurredAt: string,
     onProgress?: (progress: IRmaBulkSubmitProgress) => void,
   ): Promise<readonly RmaBulkSubmitItemResult[]> {
-    const results: RmaBulkSubmitItemResult[] = [];
-    for (const item of items) {
+    const results: RmaBulkSubmitItemResult[] = new Array(items.length);
+    let completed = 0;
+    let nextIndex = 0;
+    const runNext = async (): Promise<void> => {
+      const index = nextIndex++;
+      if (index >= items.length) return;
+      const item = items[index];
       try {
         await this.workflow.submitToVendor({
           actor,
@@ -34,15 +42,20 @@ export class RmaBulkSubmitService {
           operationKey: operationKeys[item.id],
           occurredAt,
         });
-        results.push({ rmaCaseId: item.id, code: item.code, kind: "submitted" });
+        results[index] = { rmaCaseId: item.id, code: item.code, kind: "submitted" };
       } catch (error) {
         const safe = error instanceof RmaDomainError
           ? error
           : new RmaDomainError("RMA_OPERATION_FAILED", "Không thể gửi hồ sơ RMA này sang hãng.");
-        results.push({ rmaCaseId: item.id, code: item.code, kind: "failed", errorCode: safe.code, message: safe.message });
+        results[index] = { rmaCaseId: item.id, code: item.code, kind: "failed", errorCode: safe.code, message: safe.message };
       }
-      onProgress?.({ completed: results.length, total: items.length });
-    }
+      completed += 1;
+      onProgress?.({ completed, total: items.length });
+      await runNext();
+    };
+
+    const workerCount = Math.min(BULK_SUBMIT_CONCURRENCY, items.length);
+    await Promise.all(Array.from({ length: workerCount }, () => runNext()));
     return results;
   }
 }

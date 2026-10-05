@@ -37,6 +37,7 @@ export interface IReportPhase2PanelProps {
   readonly services: IReportPhase2Services;
   readonly capabilities?: Pick<IReportRuntimeAccess, "can">;
   readonly isExporting?: boolean;
+  readonly unassignedCount?: number;
   onOpenTicket(ticketId: number): void;
   onRequestExport?(reportType: ReportType, query: IReportQuery): void;
   readonly metricSelection?: ReportMetricKey;
@@ -104,6 +105,7 @@ export const ReportPhase2Panel = React.forwardRef<IReportPhase2PanelHandle, IRep
   services,
   capabilities,
   isExporting,
+  unassignedCount,
   onOpenTicket,
   onRequestExport,
   metricSelection,
@@ -304,7 +306,9 @@ export const ReportPhase2Panel = React.forwardRef<IReportPhase2PanelHandle, IRep
         customerProjectState={customerProject.state}
         onOpenCustomer={canDrilldown ? openCustomerProject : undefined}
         onOpenEngineer={canDrilldown ? workload.openEngineer : undefined}
+        onOpenUnassigned={canDrilldown ? () => { void openMetric("unassigned"); } : undefined}
         onSelectTab={handleSelectTabFromBento}
+        unassignedCount={unassignedCount}
         workloadState={workload.state}
         onRetryWorkload={() => { void workload.retry(); }}
         onRetryCustomerProject={() => { void customerProject.retry(); }}

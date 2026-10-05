@@ -1523,6 +1523,94 @@
   tbody tr:hover { background: #f8fafc; }
 }
 
+.partnerCardList {
+  display: none;
+}
+
+.partnerCard {
+  background: #ffffff;
+  border: 1px solid #dbe3ee;
+  border-radius: 12px;
+  box-shadow: 0 1px 3px rgba(15, 23, 42, 0.08);
+  display: grid;
+  gap: 10px;
+  padding: 14px;
+}
+
+.partnerCardHeader {
+  align-items: flex-start;
+  display: flex;
+  gap: 12px;
+  justify-content: space-between;
+}
+
+.partnerCardCustomer {
+  background: #eff6ff;
+  border-radius: 6px;
+  color: #1d4ed8;
+  font-size: 12px;
+  line-height: 18px;
+  max-width: 65%;
+  overflow-wrap: anywhere;
+  padding: 2px 7px;
+}
+
+.partnerCardCount {
+  background: #ecfdf5;
+  border: 1px solid #bbf7d0;
+  border-radius: 999px;
+  color: #15803d;
+  font-size: 11px;
+  line-height: 18px;
+  padding: 1px 8px;
+  white-space: nowrap;
+}
+
+.partnerCardProject {
+  color: #334155;
+  font-size: 12px;
+  overflow-wrap: anywhere;
+}
+
+.partnerCardStats {
+  border-top: 1px solid #e2e8f0;
+  display: grid;
+  gap: 10px 16px;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  margin: 0;
+  padding-top: 10px;
+
+  > div {
+    display: grid;
+    gap: 2px;
+  }
+
+  dt {
+    color: #64748b;
+    font-size: 11px;
+  }
+
+  dd {
+    color: #0f172a;
+    font-size: 12px;
+    font-weight: 600;
+    margin: 0;
+  }
+}
+
+.partnerCardActions {
+  border-top: 1px dashed #dbe3ee;
+  display: flex;
+  justify-content: flex-end;
+  padding-top: 10px;
+}
+
+@container (max-width: 1335px) {
+  .bentoHub {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
 @media (min-width: 769px) and (max-width: 1024px) {
   .bentoHub { grid-template-columns: minmax(0, 1fr); }
 }
@@ -1530,5 +1618,12 @@
 @media (max-width: 768px) {
   .bentoCard, .tabsSection { padding: 14px; }
   .bentoHeader { flex-wrap: wrap; }
-  .partnerTable { min-width: 620px; }
+  .partnerCardList {
+    display: grid;
+    gap: 10px;
+    list-style: none;
+    margin: 0;
+    padding: 0;
+  }
+  .partnerTableScroll { display: none; }
 }
