@@ -28,10 +28,6 @@ export class ReportMetricPopulationPolicy {
       input.statusActivities.forEach((activity) => {
         if (this.inRange(activity.occurredAt, fromInclusive, toExclusive) && activity.newStatus === (metric === "resolved" ? "Resolved" : "Closed")) ticketIds.add(activity.ticketId);
       });
-    } else if (metric === "breached") {
-      input.slaEvents.forEach((event) => {
-        if (event.eventType === "BREACH" && this.inRange(event.occurredAt, fromInclusive, toExclusive)) ticketIds.add(event.ticketId);
-      });
     } else {
       input.tickets.forEach((ticket) => {
         if (Date.parse(ticket.createdAt) >= toExclusive) return;
@@ -46,6 +42,10 @@ export class ReportMetricPopulationPolicy {
         if (metric === "atRisk") {
           const slaStatus = input.cutoffState.slaStatusByTicketId.get(ticket.id);
           if (slaStatus === "At Risk") ticketIds.add(ticket.id);
+        }
+        if (metric === "breached") {
+          const slaStatus = input.cutoffState.slaStatusByTicketId.get(ticket.id);
+          if (slaStatus === "Breached") ticketIds.add(ticket.id);
         }
       });
     }

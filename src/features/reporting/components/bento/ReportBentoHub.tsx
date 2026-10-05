@@ -102,7 +102,7 @@ export const ReportBentoHub: React.FC<IReportBentoHubProps> = ({
                 <h3 className={styles.bentoTitle} id="bento-workload-title">
                   Khối lượng kỹ sư
                 </h3>
-                <p className={styles.bentoSubtitle}>Top kỹ sư phụ trách nhiều phiếu trong phạm vi báo cáo</p>
+                <p className={styles.bentoSubtitle}>Top kỹ sư phụ trách nhiều phiếu phát sinh trong kỳ báo cáo</p>
               </div>
             </div>
 
@@ -123,7 +123,7 @@ export const ReportBentoHub: React.FC<IReportBentoHubProps> = ({
             {workloadState?.kind === "empty" && (
               <div className={styles.bentoEmptyState}>
                 <Icon iconName="Info" className={styles.bentoEmptyIcon} aria-hidden="true" />
-                <p>Không có dữ liệu kỹ sư trong phạm vi báo cáo.</p>
+                <p>Không có phiếu hỗ trợ được phân công cho kỹ sư trong kỳ báo cáo.</p>
               </div>
             )}
 
@@ -138,7 +138,7 @@ export const ReportBentoHub: React.FC<IReportBentoHubProps> = ({
             {workloadState?.kind === "ready" && topEngineers.length === 0 && (
               <div className={styles.bentoEmptyState}>
                 <Icon iconName="Info" className={styles.bentoEmptyIcon} aria-hidden="true" />
-                <p>Chưa có phiếu phân công cho kỹ sư.</p>
+                <p>Không có phiếu hỗ trợ được phân công cho kỹ sư trong kỳ báo cáo.</p>
               </div>
             )}
 
@@ -219,7 +219,7 @@ export const ReportBentoHub: React.FC<IReportBentoHubProps> = ({
                 <h3 className={styles.bentoTitle} id="bento-customer-title">
                   Khách hàng & Dự án
                 </h3>
-                <p className={styles.bentoSubtitle}>Phiếu trong phạm vi báo cáo, gồm cả phiếu còn tồn từ trước kỳ</p>
+                <p className={styles.bentoSubtitle}>Phiếu phát sinh trong kỳ báo cáo theo khách hàng và dự án</p>
               </div>
             </div>
 
@@ -240,7 +240,7 @@ export const ReportBentoHub: React.FC<IReportBentoHubProps> = ({
             {customerProjectState?.kind === "empty" && (
               <div className={styles.bentoEmptyState}>
                 <Icon iconName="Info" className={styles.bentoEmptyIcon} aria-hidden="true" />
-                <p>Không có dữ liệu đối tác trong phạm vi báo cáo.</p>
+                <p>Không có khách hàng hoặc dự án phát sinh phiếu trong kỳ báo cáo.</p>
               </div>
             )}
 

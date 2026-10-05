@@ -74,6 +74,20 @@ describe("ReportDrilldownList", () => {
     expect(rendered).not.toContain("SVRT-15");
   });
 
+  it("renders the ticket assignee column in the desktop table", () => {
+    const row = ticket({ assigneeEmail: "owner@ctin.vn" });
+    const renderer = create(React.createElement(ReportDrilldownList, {
+      state: { kind: "ready", population: { kind: "Metric", metric: "open" }, page: { rows: [row], dataQuality: completeDataQuality() } },
+      layoutMode: "desktop",
+      onOpenTicket: jest.fn(), onNext: jest.fn(), onPrevious: jest.fn(), onRetry: jest.fn(),
+    }));
+    const table = renderer.root.findByType(DataTable);
+    const assigneeColumn = table.props.columns.find((column: { id: string }) => column.id === "assignee");
+
+    expect(assigneeColumn).toMatchObject({ title: "Người xử lý", width: "170px" });
+    expect(assigneeColumn.render(row)).toBe("owner@ctin.vn");
+  });
+
   it("uses semantic cards instead of table columns in mobile mode", () => {
     const renderer = create(React.createElement(ReportDrilldownList, {
       state: { kind: "ready", population: { kind: "Metric", metric: "open" }, page: { rows: [ticket()], dataQuality: completeDataQuality() } },

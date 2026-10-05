@@ -186,6 +186,7 @@ export const ReportDrilldownList: React.FC<IReportDrilldownListProps> = ({
     { id: "serial", title: "Số sê-ri", width: "150px", render: (row) => row.serialNumber || REPORT_UNAVAILABLE_DISPLAY, sortAccessor: (row) => row.serialNumber || "" },
     { id: "customer", title: "Khách hàng", width: "100px", render: (row) => row.customerCode || REPORT_UNAVAILABLE_DISPLAY, sortAccessor: (row) => row.customerCode || "" },
     { id: "project", title: "Dự án", width: "110px", render: (row) => row.projectCode || REPORT_UNAVAILABLE_DISPLAY, sortAccessor: (row) => row.projectCode || "" },
+    { id: "assignee", title: "Người xử lý", width: "170px", render: (row) => row.assigneeEmail || "Chưa phân công", sortAccessor: (row) => row.assigneeEmail || "" },
     {
       id: "sla", title: "SLA", width: "140px",
       render: (row) => renderSlaBadge(row.slaStatus),
