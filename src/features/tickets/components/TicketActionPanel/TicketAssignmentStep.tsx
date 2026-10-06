@@ -128,8 +128,8 @@ export const TicketAssignmentStep: React.FC<ITicketAssignmentStepProps> = (props
   );
 
   const modeOptions: IChoiceGroupOption[] = [
-    { key: "specialization", text: "Theo lĩnh vực" },
     { key: "employee", text: "Theo nhân viên" },
+    { key: "specialization", text: "Theo lĩnh vực" },
   ];
 
   const isExistingAssignment = Boolean(ticket.assigneeEmail?.trim());

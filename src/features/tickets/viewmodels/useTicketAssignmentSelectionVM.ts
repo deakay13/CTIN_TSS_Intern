@@ -115,8 +115,8 @@ export const useTicketAssignmentSelectionVM = ({
     technologyKey: normalizeKey(routingContext.technologyKey),
   }));
   const memberRequestRef = React.useRef(0);
-  const [employeeFirst, setEmployeeFirst] = React.useState(false);
-  const [selectedEmployee, setSelectedEmployee] = React.useState("");
+  const [employeeFirst, setEmployeeFirst] = React.useState(true);
+  const [selectedEmployee, setSelectedEmployee] = React.useState(ticket.assigneeEmail || "");
   const [assigneeRoutingRegion, setAssigneeRoutingRegion] = React.useState<string>();
   const waitingForEmployee = employeeFirst && !selectedEmployee;
   const [selectionNotice, setSelectionNotice] = React.useState<string>();
@@ -128,8 +128,8 @@ export const useTicketAssignmentSelectionVM = ({
   const isEffectiveRoutingContextReady = isRoutingContextReady !== false || Boolean(employeeFirst && assigneeRoutingRegion);
   const candidatesVM = useTicketAssignmentCandidatesVM(routingAdapter, ticket.id, ticketRegion, routingContext.projectKey);
   React.useEffect(() => {
-    setSelectedEmployee(""); setEmployeeFirst(false); setAssigneeRoutingRegion(undefined); setSelectionNotice(undefined);
-  }, [ticket.id]);
+    setSelectedEmployee(ticket.assigneeEmail || ""); setEmployeeFirst(true); setAssigneeRoutingRegion(undefined); setSelectionNotice(undefined);
+  }, [ticket.id, ticket.assigneeEmail]);
 
   const routingTaxonomy = useTicketRoutingTaxonomyVM({ routingAdapter: assignmentRoutingAdapter });
 
