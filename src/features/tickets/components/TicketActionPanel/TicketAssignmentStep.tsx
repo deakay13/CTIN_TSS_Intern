@@ -133,7 +133,7 @@ export const TicketAssignmentStep: React.FC<ITicketAssignmentStepProps> = (props
   ];
 
   const isExistingAssignment = Boolean(ticket.assigneeEmail?.trim());
-  const assignmentActionLabel = isExistingAssignment ? "Cập nhật phân bổ" : "Phân công và thực hiện";
+  const assignmentActionLabel = isExistingAssignment ? "Cập nhật" : "Phân công và thực hiện";
   const assignmentSubmittingLabel = isExistingAssignment ? "Đang cập nhật..." : "Đang phân công và thực hiện...";
 
   return (

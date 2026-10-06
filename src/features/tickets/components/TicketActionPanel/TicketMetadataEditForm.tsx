@@ -203,7 +203,7 @@ export const TicketMetadataEditForm: React.FC<ITicketMetadataEditFormProps> = ({
       setError("Vui lòng nhập tiêu đề phiếu yêu cầu.");
       return;
     }
-    if (!description.trim()) {
+    if (isScopeEditable && !description.trim()) {
       setError("Vui lòng nhập mô tả phiếu yêu cầu.");
       return;
     }
@@ -267,7 +267,7 @@ export const TicketMetadataEditForm: React.FC<ITicketMetadataEditFormProps> = ({
         label="Tiêu đề phiếu"
         onChange={setSummary}
         placeholder="Nhập tiêu đề phiếu..."
-        required
+        required={isScopeEditable}
         value={summary}
       />
 
@@ -386,7 +386,7 @@ export const TicketMetadataEditForm: React.FC<ITicketMetadataEditFormProps> = ({
       <div className={styles.stickyFooter}>
         <ActionButton disabled={isSubmitting} iconName="Cancel" label="Quay lại" onClick={onBack} variant="ghost" />
         <ActionButton
-          disabled={isSubmitting || !summary.trim() || !description.trim() || !reason.trim() || emailInvalid}
+          disabled={isSubmitting || !summary.trim() || (isScopeEditable && !description.trim()) || !reason.trim() || emailInvalid}
           iconName="Save"
           label={isSubmitting ? "Đang lưu..." : "Lưu thay đổi"}
           loading={isSubmitting}

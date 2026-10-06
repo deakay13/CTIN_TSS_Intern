@@ -17,7 +17,7 @@ import {
 } from "../services/policies/TicketRoutingContextPolicy";
 import { toTicketUserMessage } from "../viewmodels/ticketUserMessage";
 import type { ITeamMemberWorkload } from "../components/TicketActionPanel/TicketMemberWorkloadCard";
-import { useTicketAssignmentVM, type IAssignmentFormValues } from "../viewmodels/useTicketAssignmentVM";
+import { isTicketAssignmentUnchanged, useTicketAssignmentVM, type IAssignmentFormValues } from "../viewmodels/useTicketAssignmentVM";
 import { useTicketScopeRecommendationVM } from "../viewmodels/useTicketScopeRecommendationVM";
 import { useTicketRoutingTaxonomyVM } from "../viewmodels/useTicketRoutingTaxonomyVM";
 
@@ -480,8 +480,15 @@ export const useTicketAssignmentSelectionVM = ({
     && sameKey(selectedEmployee, String(vm.values.primaryAssigneeId))
     && filteredCandidates.some((candidate) => candidateMatchesIdentity(candidate, selectedEmployee)
       && String(candidate.teamId) === String(vm.values.assignedTeamId)));
-  const isAssignmentReady = isEffectiveRoutingContextReady && vm.isValidToSubmit && !isRoutingScopeBlocking && !candidateReadBlocking
-    && !isLoadingMembers && selectedEmployeeMatches && !routing.isLoading && !routing.error;
+  const existingAssignmentUnchanged = isTicketAssignmentUnchanged(ticket, {
+    ...vm.values,
+    routingDomainKey: effectiveRoutingContext.domainKey,
+    routingSpecializationKey: effectiveRoutingContext.specializationKey || "",
+    routingTechnologyKey: effectiveRoutingContext.technologyKey || "",
+  });
+  const isAssignmentReady = existingAssignmentUnchanged || (isEffectiveRoutingContextReady && vm.isValidToSubmit
+    && !isRoutingScopeBlocking && !candidateReadBlocking && !isLoadingMembers && selectedEmployeeMatches
+    && !routing.isLoading && !routing.error);
   checkAssignmentReadyRef.current = () => isAssignmentReady;
   const effectiveRegionLabel = !isEffectiveRoutingContextReady || routingTaxonomy.isLoading
     ? "Đang tải khu vực..."

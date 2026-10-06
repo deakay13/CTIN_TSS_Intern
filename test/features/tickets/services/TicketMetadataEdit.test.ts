@@ -127,6 +127,28 @@ describe("TicketCommandService - updateMetadata", () => {
     expect(result.value?.description).toBe("Assigned desc updated");
   });
 
+  it("keeps the existing description when an update leaves it blank", async () => {
+    const { service, store } = createService();
+    const ticket = await store.create({
+      subject: "Old subject",
+      description: "Customer description",
+      status: "Assigned",
+      version: "1",
+    } as any);
+
+    const result = await service.updateMetadata({
+      ticketId: ticket.id,
+      summary: "Updated subject",
+      description: "   ",
+      reason: "Chỉ cập nhật tiêu đề",
+      actor,
+      occurredAt: new Date(),
+    });
+
+    expect(result.ok).toBe(true);
+    expect(result.value?.description).toBe("Customer description");
+  });
+
   it("fails if attempting to change scope in Triage or Assigned status", async () => {
     const { service, store } = createService();
     const ticket = await store.create({

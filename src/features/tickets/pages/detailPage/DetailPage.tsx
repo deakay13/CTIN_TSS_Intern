@@ -84,8 +84,7 @@ export const DetailPage: React.FC<ITicketDetailPageProps> = ({
                 })) : undefined}
                 onUpdateMetadata={hasUpdateMetadataHandler ? ((values: IUpdateTicketMetadataValues, expectedVersion?: string) => vm.runCommand(async () => {
                   if (workflowActions?.onUpdateMetadata) {
-                    await workflowActions.onUpdateMetadata(values, expectedVersion || vm.ticket?.version);
-                    return;
+                    return workflowActions.onUpdateMetadata(values, expectedVersion || vm.ticket?.version);
                   }
                 })) : undefined}
                 onResolve={workflowActions.onResolve && ((content: ITicketResolutionContent, expectedVersion, closureFormResponseId) => vm.runCommand(async () => { await workflowActions.onResolve!(content, expectedVersion || vm.ticket?.version, closureFormResponseId); }))}

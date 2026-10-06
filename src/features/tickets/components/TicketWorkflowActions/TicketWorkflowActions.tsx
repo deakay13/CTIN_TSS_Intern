@@ -217,7 +217,7 @@ export interface ITicketWorkflowActionsProps {
   onRetryWorklogAttachments?(activityId: number, attachments: readonly import("../../contracts/ITicketContracts").IWorklogAttachmentInput[]): Promise<string | void> | string | void;
   onMilestone?(milestone: TicketManualMilestone, expectedVersion?: string): Promise<void> | void;
   onCorrectScope?(values: ITicketScopeCorrectionValues, expectedVersion?: string): Promise<ITicketMutationResult | void> | ITicketMutationResult | void;
-  onUpdateMetadata?(values: IUpdateTicketMetadataValues, expectedVersion?: string): Promise<void> | void;
+  onUpdateMetadata?(values: IUpdateTicketMetadataValues, expectedVersion?: string): Promise<ITicketMutationResult | void> | ITicketMutationResult | void;
   onBack?(): void;
   closureFormGateway?: ITicketWorkflowFormGateway;
   extraActions?: React.ReactNode;
@@ -368,8 +368,8 @@ export const TicketWorkflowActions: React.FC<ITicketWorkflowActionsProps> = ({
       items.push({
         key: "assign",
         label: combinesScopeCorrection
-          ? "Cập nhật thông tin"
-          : ticket.assigneeEmail ? "Cập nhật phân bổ" : "Phân công và thực hiện",
+          ? "Cập nhật"
+          : ticket.assigneeEmail ? "Cập nhật" : "Phân công và thực hiện",
         iconName: combinesScopeCorrection ? "Edit" : "Contact",
         invoke: () => setActiveAction("assign"),
         disabled: Boolean(isExecuting),

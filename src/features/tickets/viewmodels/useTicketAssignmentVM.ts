@@ -36,6 +36,21 @@ const getActiveCollaboratorIds = (ticket: ITicket): readonly string[] => (ticket
 
 const normalizeMemberIdentity = (value: unknown): string => String(value ?? "").trim().toLocaleLowerCase();
 
+const normalizeIdentities = (values: readonly (number | string)[]): string => values
+  .map(normalizeMemberIdentity)
+  .filter(Boolean)
+  .sort()
+  .join("|");
+
+export const isTicketAssignmentUnchanged = (ticket: ITicket, values: IAssignmentFormValues): boolean =>
+  Boolean(ticket.assignedTeamId && ticket.assigneeEmail?.trim())
+  && String(values.assignedTeamId) === String(ticket.assignedTeamId)
+  && normalizeMemberIdentity(values.primaryAssigneeId) === normalizeMemberIdentity(ticket.assigneeEmail)
+  && normalizeIdentities(values.collaboratorIds) === normalizeIdentities(getActiveCollaboratorIds(ticket))
+  && normalizeMemberIdentity(values.routingDomainKey) === normalizeMemberIdentity(ticket.domainKey)
+  && normalizeMemberIdentity(values.routingSpecializationKey) === normalizeMemberIdentity(ticket.specializationKey)
+  && normalizeMemberIdentity(values.routingTechnologyKey) === normalizeMemberIdentity(ticket.technologyKey);
+
 const memberMatchesIdentity = (member: ITeamMemberWorkload, identity: unknown): boolean => {
   const normalizedIdentity = normalizeMemberIdentity(identity);
   if (!normalizedIdentity) return false;
@@ -250,6 +265,10 @@ export const useTicketAssignmentVM = ({
   };
 
   const validate = (): boolean => {
+    if (isTicketAssignmentUnchanged(ticket, values)) {
+      setErrors({});
+      return true;
+    }
     const nextErrors: Partial<Record<keyof IAssignmentFormValues, string>> = {};
     if (!values.assignedTeamId) {
       nextErrors.assignedTeamId = "Vui lòng chọn nhóm xử lý.";
@@ -272,12 +291,13 @@ export const useTicketAssignmentVM = ({
   };
 
   const isValidToSubmit = React.useMemo(() => {
+    if (isTicketAssignmentUnchanged(ticket, values)) return true;
     if (!values.assignedTeamId || !values.primaryAssigneeId) return false;
     if (!availableTeams.some((team) => String(team.value) === String(values.assignedTeamId))) return false;
     if (!filteredTeamMembers.some((member) => memberMatchesIdentity(member, values.primaryAssigneeId))) return false;
     if (isTeamChanged && (!values.teamChangeReason || !values.teamChangeReason.trim())) return false;
     return true;
-  }, [availableTeams, filteredTeamMembers, values.assignedTeamId, values.primaryAssigneeId, isTeamChanged, values.teamChangeReason]);
+  }, [availableTeams, filteredTeamMembers, ticket, values, isTeamChanged]);
 
   const submitAssignment = async (): Promise<boolean> => {
     if (!validate()) return false;

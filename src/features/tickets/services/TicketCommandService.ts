@@ -507,9 +507,9 @@ export class TicketCommandService implements ITicketCommandService {
     const current = await this.store.getById(command.ticketId);
     if (!current) return this.failure("NotFound", `Ticket #${command.ticketId} was not found.`);
 
-    const isAllowedStatus = current.status === "New" || current.status === "Triage" || current.status === "Assigned";
+    const isAllowedStatus = current.status === "New" || current.status === "Triage" || current.status === "Assigned" || current.status === "InProgress";
     if (!isAllowedStatus) {
-      return this.failure("ValidationFailed", "Chỉ được phép chỉnh sửa thông tin khi phiếu ở trạng thái Mới tạo, Đã phân loại hoặc Đã phân công.");
+      return this.failure("ValidationFailed", "Chỉ được phép chỉnh sửa thông tin khi phiếu ở trạng thái Mới tạo, Đã phân loại, Đã phân công hoặc Đang xử lý.");
     }
 
     const isScopeAttempted =
@@ -524,7 +524,7 @@ export class TicketCommandService implements ITicketCommandService {
     if (!command.summary || !command.summary.trim()) {
       return this.failure("ValidationFailed", "Tiêu đề yêu cầu không được để trống.");
     }
-    if (!command.description || !command.description.trim()) {
+    if (current.status === "New" && (!command.description || !command.description.trim())) {
       return this.failure("ValidationFailed", "Mô tả yêu cầu không được để trống.");
     }
     if (!command.reason || !command.reason.trim()) {
@@ -547,7 +547,7 @@ export class TicketCommandService implements ITicketCommandService {
 
     const updated = await this.store.update(command.ticketId, {
       subject: command.summary.trim(),
-      description: command.description.trim(),
+      description: command.description.trim() || current.description,
       requesterName: command.requesterName?.trim() || undefined,
       requesterEmail: command.requesterEmail?.trim() || undefined,
       source: command.source?.trim() || current.source,
