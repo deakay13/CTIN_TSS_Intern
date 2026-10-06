@@ -100,8 +100,8 @@ export interface IResolveTicketCommand {
 export interface ICloseTicketCommand {
   ticketId: number;
   actor: ILegacyTicketActor;
-  rootCause: string;
-  workaround: string;
+  rootCause?: string;
+  workaround?: string;
   resolution: string;
 }
 
@@ -198,16 +198,16 @@ export default class TicketWorkflowService {
 
   public async close(command: ICloseTicketCommand): Promise<ITicket> {
     if (this.delegate) return this.delegate.close(command);
-    if (!command.rootCause.trim() || !command.workaround.trim() || !command.resolution.trim()) {
-      throw new Error("Closure requires root cause, workaround and resolution.");
+    if (!command.resolution.trim()) {
+      throw new Error("Closure requires final resolution content.");
     }
     const ticket = await this.getAuthorizedTicket(command.ticketId, command.actor, "CloseTicket");
     this.ensureTransition(ticket.status, "Closed");
 
     return this.mutate(ticket, command.actor, "Closed", {
       status: "Closed",
-      rootCause: command.rootCause.trim(),
-      workaround: command.workaround.trim(),
+      rootCause: command.rootCause?.trim(),
+      workaround: command.workaround?.trim(),
       resolution: command.resolution.trim(),
     });
   }

@@ -154,7 +154,7 @@ describe("TicketCommandService closure form contract", () => {
     expect(unchanged).toMatchObject({ ok: false, code: "ValidationFailed" });
   });
 
-  it("requires Resolution for Resolve and all three fields for Close", async () => {
+  it("requires only Resolution for Resolve and Close", async () => {
     const { service, store } = createService(createClosureGateway());
     const ticketId = await createInProgressTicket(service, store);
     const missingResolution = await service.resolve({
@@ -182,12 +182,12 @@ describe("TicketCommandService closure form contract", () => {
     const closed = await service.close({
       actor,
       occurredAt: new Date(),
-      correlationId: "close-incomplete-content",
+      correlationId: "close-resolution-only",
       ticketId,
       expectedVersion: resolved.value?.version,
       formResponseId: 51,
     });
-    expect(closed).toMatchObject({ ok: false, code: "TransitionConflict" });
+    expect(closed).toMatchObject({ ok: true, value: { status: "Closed", resolution: "Permanent fix" } });
   });
 
   it("blocks Resolve when no FRM response ID is supplied", async () => {
@@ -262,7 +262,7 @@ describe("TicketCommandService closure form contract", () => {
     expect(validate).toHaveBeenLastCalledWith(ticketId, 77, expect.objectContaining({ action: "Close", customerKey: "CUS-1", projectKey: "PRJ-2" }));
   });
 
-  it("closes an in-progress Ticket directly when closure content and the Close form are complete", async () => {
+  it("closes an in-progress Ticket directly with only the final resolution", async () => {
     const { service, store } = createService(createClosureGateway());
     const ticketId = await createInProgressTicket(service, store);
 
@@ -273,8 +273,6 @@ describe("TicketCommandService closure form contract", () => {
       ticketId,
       expectedVersion: "2",
       formResponseId: 77,
-      rootCause: "Configuration drift",
-      workaround: "Restarted the service",
       resolution: "Corrected the configuration",
     });
 
@@ -282,8 +280,6 @@ describe("TicketCommandService closure form contract", () => {
       ok: true,
       value: {
         status: "Closed",
-        rootCause: "Configuration drift",
-        workaround: "Restarted the service",
         resolution: "Corrected the configuration",
         resolvedAt: new Date("2026-10-06T09:00:00.000Z"),
       },

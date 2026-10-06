@@ -305,6 +305,8 @@ export const TicketWorkflowActions: React.FC<ITicketWorkflowActionsProps> = ({
   // must not gain a mutation action merely because it supplied a handler.
   const can = React.useCallback((name: string): boolean => Boolean(capabilities?.[name]), [capabilities]);
   const statusAction = getTicketStatusAction(ticket, capabilities, Boolean(onChangeStatus));
+  const pendingPause = ticket.status === "InProgress" &&
+    ticket.slaSnapshot?.pauseRequest?.status === "PendingApproval";
 
   const runStatusAction = React.useCallback(async (action: TicketStatusAction): Promise<void> => {
     if (action === "wait") {
@@ -341,7 +343,7 @@ export const TicketWorkflowActions: React.FC<ITicketWorkflowActionsProps> = ({
   const configurableActions = React.useMemo<IConfigurableAction[]>(() => {
     const items: IConfigurableAction[] = [];
 
-    if (statusAction) {
+    if (statusAction && !pendingPause) {
       items.push({
         key: "status",
         label: isRunningStatus ? "Đang xử lý..." : getTicketStatusActionLabel(statusAction),
@@ -352,11 +354,11 @@ export const TicketWorkflowActions: React.FC<ITicketWorkflowActionsProps> = ({
       });
     }
 
-    if (ticket.slaSnapshot?.pauseRequest?.status === "PendingApproval" &&
+    if (pendingPause &&
       (onApproveWaiting || onRejectWaiting) && (can("canApprovePause") || can("canRejectPause"))) {
       items.push({
         key: "waitApproval",
-        label: "Duyệt chuyển sang chờ",
+        label: "Tạm dừng phiếu",
         iconName: "Completed",
         invoke: () => setActiveAction("waitApproval"),
         disabled: Boolean(isExecuting),
@@ -482,6 +484,7 @@ export const TicketWorkflowActions: React.FC<ITicketWorkflowActionsProps> = ({
     hasScopeCorrectionAction,
     isOutOfScopeTicket,
     statusAction,
+    pendingPause,
     isRunningStatus,
     runStatusAction,
   ]);

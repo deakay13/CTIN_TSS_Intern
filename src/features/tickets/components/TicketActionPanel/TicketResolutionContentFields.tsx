@@ -38,7 +38,7 @@ export const TicketResolutionContentFields: React.FC<ITicketResolutionContentFie
   const required = (field: keyof ITicketResolutionContent): boolean =>
     requiredFields && Object.prototype.hasOwnProperty.call(requiredFields, field)
       ? Boolean(requiredFields[field])
-      : mode === "close" || (mode === "resolve" && field === "resolution");
+      : (mode === "close" || mode === "resolve") && field === "resolution";
   const errorMessage = (field: keyof ITicketResolutionContent): string | undefined => errors?.[field];
 
   return (

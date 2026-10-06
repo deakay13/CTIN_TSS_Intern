@@ -24,7 +24,7 @@ const mockMobileActionHost = {
       },
       {
         id: "tickets:detail:7:status",
-        label: "Chuyển sang chờ",
+        label: "Tạm dừng phiếu",
         iconName: "Sync",
         intent: "primary",
         onInvoke: jest.fn(),
@@ -93,7 +93,7 @@ describe("MobileActionLauncher", () => {
     expect(backButton.props.styles.root.borderRadius).toBe(24);
     expect(customizeButton.props.text).toBe("Tùy chỉnh thao tác");
     expect(customizeButton.props.onClick).toBeDefined();
-    expect(statusButton.props.text).toBe("Chuyển sang chờ");
+    expect(statusButton.props.text).toBe("Tạm dừng phiếu");
     expect(statusButton.props.iconProps).toEqual({ iconName: "Sync" });
     expect(statusButton.props.styles.root.borderRadius).toBe(24);
   });

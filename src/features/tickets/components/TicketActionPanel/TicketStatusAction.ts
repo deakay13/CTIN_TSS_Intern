@@ -21,6 +21,6 @@ export function getTicketStatusActionLabel(action: TicketStatusAction): string {
   switch (action) {
     case "start": return "Bắt đầu xử lý";
     case "resume": return "Tiếp tục xử lý";
-    case "wait": return "Chuyển sang chờ";
+    case "wait": return "Tạm dừng phiếu";
   }
 }

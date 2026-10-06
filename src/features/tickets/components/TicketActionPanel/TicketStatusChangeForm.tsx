@@ -58,18 +58,18 @@ export const TicketStatusChangeForm: React.FC<ITicketStatusChangeFormProps> = ({
       submissionRef.current = false;
       if (isMountedRef.current) setIsSubmitting(false);
     }
-    if (succeeded && isMountedRef.current) onSuccess("Đã gửi yêu cầu chuyển Ticket sang chờ để Primary Team Lead phê duyệt.");
+    if (succeeded && isMountedRef.current) onSuccess("Đã gửi yêu cầu tạm dừng phiếu để Primary Team Lead phê duyệt.");
   };
 
   return (
     <div className={styles.formBox}>
-      <h4>Chuyển sang chờ</h4>
+      <h4>Tạm dừng phiếu</h4>
       <DropdownField
         disabled={isSubmitting}
-        label="Lý do chờ"
+        label="Lý do tạm dừng"
         onChange={(value) => setWaitingReason(value || "")}
         options={TKT_WAITING_REASONS.map((reason) => ({ value: reason, label: getWaitingReasonLabel(reason) }))}
-        placeholder="Chọn lý do chờ..."
+        placeholder="Chọn lý do tạm dừng..."
         required
         value={waitingReason}
       />
@@ -86,15 +86,13 @@ export const TicketStatusChangeForm: React.FC<ITicketStatusChangeFormProps> = ({
       </div>
       <div className={styles.dynamicFormBox}>
         <strong>Yêu cầu phê duyệt</strong>
-        <div className={styles.helperText}>Ticket vẫn ở trạng thái Đang xử lý cho đến khi Primary Team Lead phê duyệt.</div>
-        <div className={styles.helperText}>Sau khi duyệt, SLA sẽ dừng và tiếp tục tính bù thời gian khi Ticket được xử lý lại.</div>
       </div>
       <div className={styles.stickyFooter}>
         <ActionButton iconName="Cancel" label="Quay lại" onClick={onBack} variant="ghost" />
         <ActionButton
           disabled={isSubmitting || !waitingReason || (ticket.status as string) !== "InProgress"}
           iconName="Sync"
-          label={isSubmitting ? "Đang xử lý..." : "Gửi yêu cầu chuyển sang chờ"}
+          label={isSubmitting ? "Đang xử lý..." : "Gửi yêu cầu tạm dừng phiếu"}
           loading={isSubmitting}
           onClick={() => void handleSubmit()}
           variant="full"

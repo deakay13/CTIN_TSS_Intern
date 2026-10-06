@@ -26,6 +26,7 @@ export default class FormResponseService {
 
   public async validateAndStore(
     submission: IRuntimeFormSubmission,
+    requiredOverrides?: Readonly<Record<string, boolean>>,
   ): Promise<IRuntimeFormSubmissionResult> {
     const template = await this.templates.get(
       submission.templateCode,
@@ -53,7 +54,9 @@ export default class FormResponseService {
         submission.templateCode,
         submission.version,
       ),
-    );
+    ).map((field) => Object.prototype.hasOwnProperty.call(requiredOverrides || {}, field.fieldCode)
+      ? { ...field, required: Boolean(requiredOverrides?.[field.fieldCode]) }
+      : field);
     const findings = validateFormAnswers(fields, submission.answers);
     if (findings.length) return { findings };
 

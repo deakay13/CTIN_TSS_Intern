@@ -390,7 +390,21 @@ export const useSharePointTssRuntime = (
         const [legacy, canonical] = await Promise.all([base.get(ticketId), ticketSlaGateway.get(ticketId)]);
         return canonical ? { ...legacy, ...canonical } : legacy;
       },
-      getMany: (ticketIds: readonly number[]) => base.getMany(ticketIds),
+      getMany: async (ticketIds: readonly number[]) => {
+        const batch = await base.getMany(ticketIds);
+        const snapshots = new Map(batch.snapshots);
+        const canonical = await Promise.all(ticketIds.map(async (ticketId) => {
+          try {
+            return [ticketId, await ticketSlaGateway.get(ticketId)] as const;
+          } catch {
+            return [ticketId, undefined] as const;
+          }
+        }));
+        canonical.forEach(([ticketId, snapshot]) => {
+          if (snapshot) snapshots.set(ticketId, { ...snapshots.get(ticketId), ...snapshot });
+        });
+        return { ...batch, snapshots };
+      },
     };
   }, [context, ticketSlaGateway]);
   const capabilitiesGateway = React.useMemo(
@@ -415,18 +429,20 @@ export const useSharePointTssRuntime = (
         getMany: async (actor: ITicketActor, tickets: readonly ITicketReadModel[]) => {
           const capabilities = await base.getMany(actor, tickets);
           const frmReady = frm.status === "ready" && !!closureFormGateway;
-          return capabilities.map((item) => ({
-            ...item,
-            canResolve: Boolean(item.canResolve) && frmReady,
-            canClose: Boolean(item.canClose) && frmReady,
-            canApprove: Boolean(item.canApprove) && frmReady,
-            canEscalate: Boolean(item.canEscalate) && frmReady,
-            // Pause approval depends on the full SLA snapshot. Keep it out of
-            // the list projection; the action-panel detail load resolves it
-            // for the one ticket the user is working on.
-            canApprovePause: false,
-            canRejectPause: false,
-          }));
+          return capabilities.map((item, index) => {
+            const ticket = tickets[index];
+            const pendingPause = ticket?.status === "InProgress" &&
+              ticket.slaSnapshot?.pauseRequest?.status === "PendingApproval";
+            return {
+              ...item,
+              canResolve: Boolean(item.canResolve) && frmReady,
+              canClose: Boolean(item.canClose) && frmReady,
+              canApprove: Boolean(item.canApprove) && frmReady,
+              canEscalate: Boolean(item.canEscalate) && frmReady,
+              canApprovePause: pendingPause && Boolean(ticket.slaSnapshot?.canApprovePause),
+              canRejectPause: pendingPause && Boolean(ticket.slaSnapshot?.canRejectPause),
+            };
+          });
         },
       };
     },

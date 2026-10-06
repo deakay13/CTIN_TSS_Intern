@@ -213,7 +213,7 @@ describe("TicketWorkflowActions", () => {
       .filter((button) => button.props.variant === "full")
       .map((button) => button.props.label);
     expect(directLabels).toEqual([
-      "Chuyển sang chờ",
+      "Tạm dừng phiếu",
       "Cập nhật phân bổ",
       "Hoàn tất xử lý",
     ]);
@@ -224,7 +224,7 @@ describe("TicketWorkflowActions", () => {
     expect(renderer.root.findAllByType("button")
       .filter((button) => button.props.variant === "full")
       .map((button) => button.props.label)).toEqual([
-      "Chuyển sang chờ",
+      "Tạm dừng phiếu",
       "Hoàn tất xử lý",
       ]);
   });
@@ -245,6 +245,39 @@ describe("TicketWorkflowActions", () => {
     expect(mockRegisteredMobileActions.map((action) => action.label)).toEqual(["Mở lại phiếu"]);
     expect(renderer.root.findAllByType("button").filter((button) => button.props.label === "Mở lại phiếu"))
       .toHaveLength(isMobile ? 0 : 1);
+    act(() => renderer.unmount());
+  });
+
+  it.each([
+    ["mobile", 375, true],
+    ["tablet", 900, false],
+    ["desktop", 1280, false],
+  ])("shows one pause action for a pending approval at %s width", (_viewport, width, isMobile) => {
+    setViewportWidth(width);
+    const renderer = create(React.createElement(TicketWorkflowActions, {
+      ticket: {
+        ...ticket,
+        slaSnapshot: {
+          state: "OnTrack",
+          pauseRequest: {
+            status: "PendingApproval",
+            waitingReason: "Customer",
+            reason: "Chờ khách hàng",
+            requestedBy: "agent@ctin.vn",
+            requestedAt: new Date("2026-10-06T09:00:00Z"),
+          },
+        },
+      },
+      availableStatuses: ["Waiting"],
+      capabilities: { canWait: true, canApprovePause: true },
+      onApproveWaiting: jest.fn(),
+      onChangeStatus: jest.fn(),
+    }));
+    const labels = isMobile
+      ? mockRegisteredMobileActions.map((action) => action.label)
+      : renderer.root.findAllByType("button").map((button) => button.props.label);
+    expect(labels.filter((label) => label === "Tạm dừng phiếu")).toHaveLength(1);
+    expect(labels).not.toContain("Duyệt chuyển sang chờ");
     act(() => renderer.unmount());
   });
 
@@ -290,11 +323,11 @@ describe("TicketWorkflowActions", () => {
       .map((button) => button.props.label);
     expect(directLabels).toEqual(isMobile
       ? []
-      : ["Chuyển sang chờ", "Cập nhật phân bổ", "Hoàn tất xử lý"]);
+      : ["Tạm dừng phiếu", "Cập nhật phân bổ", "Hoàn tất xử lý"]);
     expect(mockRegisteredMobileActions.map((action) => action.label)).toEqual([
       "Quay lại danh sách",
       "Tùy chỉnh thao tác",
-      "Chuyển sang chờ",
+      "Tạm dừng phiếu",
       "Cập nhật phân bổ",
       "Hoàn tất xử lý",
     ]);
@@ -411,10 +444,10 @@ describe("TicketWorkflowActions", () => {
 
     const statusDropdowns = renderer.root.findAll((node) => String(node.type) === "dropdown-field");
     expect(statusDropdowns.find((field) => field.props.label === "Trạng thái tiếp theo")).toBeUndefined();
-    const waitingReason = statusDropdowns.find((field) => field.props.label === "Lý do chờ");
+    const waitingReason = statusDropdowns.find((field) => field.props.label === "Lý do tạm dừng");
     expect(waitingReason?.props.options).toHaveLength(4);
     act(() => waitingReason?.props.onChange("Customer"));
-    const waitButtons = renderer.root.findAllByType("button").filter((button) => button.props.label === "Chuyển sang chờ");
+    const waitButtons = renderer.root.findAllByType("button").filter((button) => button.props.label === "Gửi yêu cầu tạm dừng phiếu");
     const waitButton = waitButtons[waitButtons.length - 1];
     await act(async () => {
       waitButton?.props.onClick();

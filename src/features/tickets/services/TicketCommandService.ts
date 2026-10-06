@@ -48,7 +48,7 @@ import { createTicketDynamicFormContext } from "./policies/TicketDynamicFormCont
 import { TicketPostCommitEffects } from "./TicketPostCommitEffects";
 import { TicketAssignmentCoordinator } from "./TicketAssignmentCoordinator";
 import { normalizeWorklogLinks, validWorklogAttachments } from "./policies/TicketWorklogInputPolicy";
-import { hasCompleteClosureContent, mergeResolutionContent, normalizeResolutionText, toPersistedResolutionChanges } from "./policies/TicketResolutionContentPolicy";
+import { hasFinalResolution, mergeResolutionContent, normalizeResolutionText, toPersistedResolutionChanges } from "./policies/TicketResolutionContentPolicy";
 import { isExpectedTicketVersion, nextTicketVersion } from "./policies/TicketVersionPolicy";
 import { getTicketCreateRequester, validateTicketCreateInput } from "./policies/TicketCreateInputPolicy";
 import { classifyTicketMasterDataError } from "./policies/TicketMasterDataErrorPolicy";
@@ -949,7 +949,7 @@ export class TicketCommandService implements ITicketCommandService {
     if (!(await this.isActionAllowed(command.actor, current, "ticket.close"))) return this.failure("Forbidden", "Actor cannot close this ticket.");
     if (!isExpectedTicketVersion(current, command.expectedVersion)) return this.failure("ConcurrencyConflict", "Ticket version has changed.");
     const content = mergeResolutionContent(current, command);
-    const decision = evaluateTktTransition({ current: current.status, target: "Closed", hasCompleteClosureContent: hasCompleteClosureContent(content) });
+    const decision = evaluateTktTransition({ current: current.status, target: "Closed", hasResolution: hasFinalResolution(content) });
     if (!decision.allowed) return this.failure("TransitionConflict", decision.reason || "Closure is not allowed.");
     if (!Number.isInteger(command.formResponseId) || (command.formResponseId || 0) <= 0) {
       return this.failure("ValidationFailed", "Cần lưu biểu mẫu Close hợp lệ trước khi đóng Ticket.");
@@ -1288,8 +1288,8 @@ export class TicketCommandService implements ITicketCommandService {
     if (!(await this.isActionAllowed(command.actor, current, actionCode))) return this.failure("Forbidden", approved ? "Actor cannot approve this ticket." : "Actor cannot reject this resolution.");
     if (!isExpectedTicketVersion(current, command.expectedVersion)) return this.failure("ConcurrencyConflict", "Ticket version has changed.");
     if (approved) {
-      if (!hasCompleteClosureContent(current)) {
-        return this.failure("ValidationFailed", "Root cause, workaround and resolution are required before approving closure.");
+      if (!hasFinalResolution(current)) {
+        return this.failure("ValidationFailed", "Resolution is required before approving closure.");
       }
       if (!Number.isInteger(command.formResponseId) || (command.formResponseId || 0) <= 0) {
         return this.failure("ValidationFailed", "Cần lưu biểu mẫu Approve hợp lệ trước khi phê duyệt Ticket.");

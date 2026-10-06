@@ -167,12 +167,23 @@ function getTicketActionItems(
   }
 
   const statusAction = getTicketStatusAction(ticket, ticket.workflowCapabilities, canRun("status") && canRunStatusAction);
-  if (statusAction) {
+  const pendingPause = status === "InProgress" && ticket.slaSnapshot?.pauseRequest?.status === "PendingApproval";
+  if (statusAction && !pendingPause) {
     items.push({
       key: "status",
       text: getTicketStatusActionLabel(statusAction),
       iconProps: { iconName: "Sync" },
       onClick: () => onActionTicket?.(ticket, "status"),
+    });
+  }
+
+  if (canRun("waitApproval") && pendingPause &&
+    (hasCapability("canApprovePause") || hasCapability("canRejectPause"))) {
+    items.push({
+      key: "waitApproval",
+      text: "Tạm dừng phiếu",
+      iconProps: { iconName: "Completed" },
+      onClick: () => onActionTicket?.(ticket, "waitApproval"),
     });
   }
 

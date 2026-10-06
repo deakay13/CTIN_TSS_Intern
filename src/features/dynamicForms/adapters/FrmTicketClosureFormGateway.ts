@@ -38,7 +38,7 @@ export class FrmTicketWorkflowFormGateway implements ITicketWorkflowFormGateway 
       version: resolved.template.version,
       name: resolved.template.name,
       action: context.action,
-      fields: resolved.fields.map(mapField),
+      fields: resolved.fields.map((field) => mapField(field, context.action)),
     };
   }
 
@@ -70,7 +70,7 @@ export class FrmTicketWorkflowFormGateway implements ITicketWorkflowFormGateway 
       templateCode: input.templateCode,
       version: input.version,
       answers: input.answers as unknown as FormAnswers,
-    });
+    }, resolutionRequiredOverrides(input.action));
 
     return {
       response: result.response ? mapResponse(result.response) : undefined,
@@ -136,16 +136,25 @@ function toFrmAction(action: TicketDynamicFormAction): FormTemplateAction {
   return action;
 }
 
-function mapField(field: IFormFieldDefinition): ITicketDynamicFormField {
+function mapField(field: IFormFieldDefinition, action?: TicketDynamicFormAction): ITicketDynamicFormField {
+  const requiredOverrides = action ? resolutionRequiredOverrides(action) : undefined;
   return {
     fieldCode: field.fieldCode,
     label: field.label,
     type: field.type,
-    required: field.required,
+    required: Object.prototype.hasOwnProperty.call(requiredOverrides || {}, field.fieldCode)
+      ? Boolean(requiredOverrides?.[field.fieldCode])
+      : field.required,
     defaultValue: toFormValue(field.defaultValue),
     choices: field.choices,
     helpText: field.helpText,
   };
+}
+
+function resolutionRequiredOverrides(action: TicketDynamicFormAction): Readonly<Record<string, boolean>> | undefined {
+  return action === "Resolve" || action === "Close" || action === "Approve"
+    ? { RootCause: false, Workaround: false, Resolution: true }
+    : undefined;
 }
 
 function toFormValue(value: unknown): FormAnswerValue | undefined {
@@ -176,7 +185,7 @@ function mapResponse(response: {
     version: response.version,
     templateCodeVersion: getTemplateCodeVersionKey(response.templateCode, response.version),
     responseSummary: response.responseSummary,
-    fields: response.templateSnapshot?.fields.map(mapField),
+    fields: response.templateSnapshot?.fields.map((field) => mapField(field)),
     answers: response.answers as unknown as import("@features/tickets/contracts/ITicketDependencyGateways").TicketDynamicFormAnswers | undefined,
     submittedAt: response.submittedAt,
   };

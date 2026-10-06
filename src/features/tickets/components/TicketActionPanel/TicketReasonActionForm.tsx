@@ -71,7 +71,7 @@ export const TicketReasonActionForm: React.FC<ITicketReasonActionFormProps> = ({
   const [formError, setFormError] = React.useState<string>();
   const [reloadKey, setReloadKey] = React.useState(0);
   const resolutionContentIncomplete = Boolean(resolutionContentMode)
-    && (!content.rootCause?.trim() || !content.workaround?.trim() || !content.resolution?.trim());
+    && !content.resolution?.trim();
 
   React.useEffect(() => {
     setContent({
@@ -175,6 +175,9 @@ export const TicketReasonActionForm: React.FC<ITicketReasonActionFormProps> = ({
   return (
     <div className={styles.formBox}>
       <h4>{title}</h4>
+      {resolutionContentIncomplete && (
+        <div role="alert" className={styles.formError}>Giải pháp cuối cùng là trường bắt buộc trước khi đóng phiếu.</div>
+      )}
       {resolutionContentMode && (
         <TicketResolutionContentFields
           value={content}
@@ -182,9 +185,6 @@ export const TicketReasonActionForm: React.FC<ITicketReasonActionFormProps> = ({
           disabled={isSubmitting || Boolean(storedResponse)}
           onChange={resolutionContentMode === "close" ? setContent : undefined}
         />
-      )}
-      {resolutionContentIncomplete && (
-        <div role="alert" className={styles.formError}>Cần nhập đủ Nguyên nhân gốc, Giải pháp tạm thời và Giải pháp cuối cùng trước khi đóng phiếu.</div>
       )}
       <div className={styles.fieldBlock}>
         <label className={styles.fieldLabel}>
