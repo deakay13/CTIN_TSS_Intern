@@ -32,7 +32,7 @@ export function useIntakeList(service: IntakeService, emailExclusionGateway?: II
   const debouncedKeyword = useDebounce(searchKeyword, 300);
 
   const [currentPage, setCurrentPage] = React.useState(1);
-  const [pageSize, setPageSize] = React.useState(9);
+  const [pageSize, setPageSize] = React.useState(12);
   const [emailExclusionError, setEmailExclusionError] = React.useState<string>();
   const loadSequence = React.useMemo(() => ({ current: 0 }), []);
 
@@ -48,7 +48,7 @@ export function useIntakeList(service: IntakeService, emailExclusionGateway?: II
   React.useEffect(() => {
     const handleResize = () => {
       const width = window.innerWidth;
-      if (width > 1440) setPageSize(9); // 3 columns x 3 rows
+      if (width > 1440) setPageSize(12); // 3 columns x 4 rows
       else if (width > 768) setPageSize(8); // 2 columns x 4 rows
       else setPageSize(5); // 1 column x 5 rows
     };
