@@ -42,11 +42,18 @@ type IProjectItem = Record<string, unknown> & {
 };
 
 const OPEN_ENDED_EFFECTIVE_TO = `${PROJECT_OPEN_ENDED_DATE_KEY}T23:59:59Z`;
+const PROJECT_OPTIONS_CACHE_TTL_MS = 60_000;
 
 /** Uses verified lookup internal names from TSS_ProjectSLAMappings. */
 export default class ProjectSlaMappingRepository
   extends ListRepository
   implements ISlaProjectMappingAdministrationRepository {
+  private projectOptionsCache?: {
+    expiresAt: number;
+    value: readonly ISlaProjectOption[];
+  };
+  private projectOptionsRequest?: Promise<readonly ISlaProjectOption[]>;
+
   public constructor(context: WebPartContext) { super(context, ENV_TSS_TARGET_SITE_URL); }
 
   public async getAll(): Promise<readonly ISlaProjectSlaMapping[]> {
@@ -259,6 +266,25 @@ export default class ProjectSlaMappingRepository
 
   /** Read-only project catalog used by the SLA mapping form. */
   public async getProjectOptions(): Promise<readonly ISlaProjectOption[]> {
+    const cached = this.projectOptionsCache;
+    if (cached && cached.expiresAt > Date.now()) return cached.value;
+    if (this.projectOptionsRequest) return this.projectOptionsRequest;
+
+    const request = this.loadProjectOptions();
+    this.projectOptionsRequest = request;
+    try {
+      const value = await request;
+      this.projectOptionsCache = {
+        expiresAt: Date.now() + PROJECT_OPTIONS_CACHE_TTL_MS,
+        value,
+      };
+      return value;
+    } finally {
+      if (this.projectOptionsRequest === request) this.projectOptionsRequest = undefined;
+    }
+  }
+
+  private async loadProjectOptions(): Promise<readonly ISlaProjectOption[]> {
     const items = await this.getAllItems<IProjectItem>(
       ENV_TSS_PROJECTS_LIST_TITLE,
       {

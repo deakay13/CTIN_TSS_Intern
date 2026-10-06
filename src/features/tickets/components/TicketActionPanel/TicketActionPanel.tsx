@@ -2,6 +2,7 @@ import * as React from "react";
 import { Icon } from "@fluentui/react/lib/Icon";
 
 import { ActionButton } from "@core/ui/buttons";
+import CustomTextField from "@core/ui/fields/CustomTextField";
 import { InlineAlert } from "@core/ui/InlineAlert";
 import { SidePanel } from "@core/ui/SidePanel";
 import { Spinner } from "@core/ui/Spinner";
@@ -21,7 +22,7 @@ import type {
 } from "../../models/ITicketTriage";
 import { useTicketFormCatalog } from "../../viewmodels/useTicketFormCatalog";
 import type { ITriageFormValues } from "../../viewmodels/useTicketTriageVM";
-import type { IAssignmentFormValues } from "../../viewmodels/useTicketAssignmentVM";
+import { isTicketAssignmentUnchanged, type IAssignmentFormValues } from "../../viewmodels/useTicketAssignmentVM";
 import type { ITeamMemberWorkload } from "./TicketMemberWorkloadCard";
 import { TicketStepperHeader } from "./TicketStepperHeader";
 import { TicketTriageStep } from "./TicketTriageStep";
@@ -70,6 +71,9 @@ export interface ITicketActionPanelProps {
   ticket: ITicket | null;
   capabilities?: Readonly<Record<string, boolean>>;
   initialAction?: TicketActionType;
+  isActionContextLoading?: boolean;
+  actionContextError?: string;
+  onRetryActionContext?(): void;
   catalogAdapter?: TicketCatalogAdapter;
   routingAdapter?: TicketRoutingAdapter;
   severities?: readonly { id: number; code: string; label?: string }[];
@@ -115,7 +119,7 @@ export interface ITicketActionPanelProps {
   onWorklog?(ticketId: number | string, input: ITicketWorklogInput, expectedVersion?: string): Promise<string | void> | string | void;
   onMilestone?(ticketId: number | string, milestone: TicketManualMilestone, expectedVersion?: string): Promise<void> | void;
   onCorrectScope?(ticketId: number | string, values: ITicketScopeCorrectionValues, expectedVersion?: string): Promise<ITicketMutationResult | void> | ITicketMutationResult | void;
-  onUpdateMetadata?(ticketId: number | string, values: IUpdateTicketMetadataValues, expectedVersion?: string): Promise<void> | void;
+  onUpdateMetadata?(ticketId: number | string, values: IUpdateTicketMetadataValues, expectedVersion?: string): Promise<ITicketMutationResult | void> | ITicketMutationResult | void;
   closureFormGateway?: ITicketWorkflowFormGateway;
 }
 
@@ -124,6 +128,9 @@ export const TicketActionPanel: React.FC<ITicketActionPanelProps> = ({
   ticket,
   capabilities,
   initialAction = "menu",
+  isActionContextLoading = false,
+  actionContextError,
+  onRetryActionContext,
   catalogAdapter,
   routingAdapter,
   severities = [],
@@ -177,8 +184,12 @@ export const TicketActionPanel: React.FC<ITicketActionPanelProps> = ({
   const [isCombinedSubmitting, setIsCombinedSubmitting] = React.useState(false);
   const [isCombinedScopeReady, setIsCombinedScopeReady] = React.useState(false);
   const [isCombinedAssignmentReady, setIsCombinedAssignmentReady] = React.useState(false);
+  const [combinedSummary, setCombinedSummary] = React.useState("");
+  const [combinedDescription, setCombinedDescription] = React.useState("");
   const combinedScopeValuesRef = React.useRef<ITicketScopeCorrectionValues>();
   const combinedAssignmentValuesRef = React.useRef<IAssignmentFormValues>();
+  const combinedMetadataVersionRef = React.useRef<string>();
+  const combinedMetadataSavedRef = React.useRef(false);
   const combinedScopeVersionRef = React.useRef<string>();
   const combinedScopeSavedRef = React.useRef(false);
   const combinedSubmittingRef = React.useRef(false);
@@ -196,6 +207,8 @@ export const TicketActionPanel: React.FC<ITicketActionPanelProps> = ({
     setIsCombinedAssignmentReady(false);
     combinedScopeValuesRef.current = undefined;
     combinedAssignmentValuesRef.current = undefined;
+    combinedMetadataVersionRef.current = undefined;
+    combinedMetadataSavedRef.current = false;
     combinedScopeVersionRef.current = undefined;
     combinedScopeSavedRef.current = false;
     combinedSubmittingRef.current = false;
@@ -292,8 +305,16 @@ export const TicketActionPanel: React.FC<ITicketActionPanelProps> = ({
     setIsStatusSubmitting(false);
     setTriageRoutingContext(undefined);
     statusSubmissionRef.current = false;
+    setCombinedSummary(ticket?.summary || "");
+    setCombinedDescription(ticket?.description || "");
     resetCombinedState();
   }, [initialAction, isOpen, resetCombinedState, ticket?.id]);
+
+  React.useEffect(() => {
+    if (!isOpen || isActionContextLoading) return;
+    setCombinedSummary(ticket?.summary || "");
+    setCombinedDescription(ticket?.description || "");
+  }, [isActionContextLoading, isOpen, ticket?.description, ticket?.id, ticket?.summary]);
 
   React.useEffect(() => {
     resetCombinedState();
@@ -352,6 +373,9 @@ export const TicketActionPanel: React.FC<ITicketActionPanelProps> = ({
     && hasCapability("correctScope"),
   );
   const isCombinedUpdateInformation = activeAction === "assign" && canCombineAssignmentAndScope;
+  const canEditAssignmentMetadata = Boolean(
+    onUpdateMetadata && ((ticket.status as string) === "Triage" || ticket.status === "Triaged" || ticket.status === "Assigned" || ticket.status === "InProgress"),
+  );
   const hasPrimaryAssignee = Boolean(ticket.assigneeEmail?.trim());
   const hasAssignedTeam = Boolean(ticket.assignedTeamId);
   const statusAction = getTicketStatusAction(
@@ -395,13 +419,42 @@ export const TicketActionPanel: React.FC<ITicketActionPanelProps> = ({
     setError(undefined);
     try {
       let warning: string | undefined;
-      if (onSubmitAssignment) {
-        const result = await onSubmitAssignment(ticket.id, values, ticket.version);
-        warning = typeof result === "string"
+      let assignmentVersion = ticket.version;
+      const summary = combinedSummary.trim();
+      const description = combinedDescription.trim();
+      if (canEditAssignmentMetadata && onUpdateMetadata) {
+        if (!summary) throw new Error("Vui lòng nhập tiêu đề phiếu yêu cầu.");
+        if (!combinedMetadataSavedRef.current) {
+          const metadataChanged = summary !== (ticket.summary || "").trim() || description !== (ticket.description || "").trim();
+          if (metadataChanged) {
+            const metadataResult = await onUpdateMetadata(ticket.id, {
+              summary,
+              description,
+              requesterName: ticket.requesterName,
+              requesterEmail: ticket.requesterEmail,
+              source: ticket.source,
+              reason: "Cập nhật thông tin trong quá trình phân bổ nhân sự.",
+            }, ticket.version);
+            if (!metadataResult || !metadataResult.version) throw new Error("Không nhận được phiên bản Ticket mới sau khi cập nhật thông tin.");
+            assignmentVersion = metadataResult.version;
+            combinedMetadataVersionRef.current = assignmentVersion;
+            warning = metadataResult.warning;
+          }
+          combinedMetadataSavedRef.current = true;
+        } else {
+          assignmentVersion = combinedMetadataVersionRef.current || ticket.version;
+        }
+      }
+      if (isTicketAssignmentUnchanged(ticket, values)) {
+        // Keep the persisted assignment when the user edits only Ticket metadata.
+      } else if (onSubmitAssignment) {
+        const result = await onSubmitAssignment(ticket.id, values, assignmentVersion);
+        const assignmentWarning = typeof result === "string"
           ? result
           : result && typeof result === "object"
             ? result.warning
             : undefined;
+        warning = [warning, assignmentWarning].filter(Boolean).join(" ") || undefined;
       } else if (onAssign) {
         await onAssign(ticket.id, String(values.primaryAssigneeId));
       }
@@ -420,8 +473,14 @@ export const TicketActionPanel: React.FC<ITicketActionPanelProps> = ({
     if (combinedSubmittingRef.current) return;
     const scopeValues = combinedScopeValuesRef.current;
     const assignmentValues = combinedAssignmentValuesRef.current;
+    const summary = combinedSummary.trim();
+    const description = combinedDescription.trim();
     if (!scopeValues || !isCombinedScopeReady || !assignmentValues || !isCombinedAssignmentReady) {
       setError("Vui lòng hoàn tất các trường bắt buộc trước khi cập nhật.");
+      return;
+    }
+    if (canEditAssignmentMetadata && !summary) {
+      setError("Vui lòng nhập tiêu đề phiếu yêu cầu.");
       return;
     }
     if (!onCorrectScope || (!onSubmitAssignment && !onAssign)) return;
@@ -431,30 +490,59 @@ export const TicketActionPanel: React.FC<ITicketActionPanelProps> = ({
     setError(undefined);
     setWarningMessage(undefined);
     try {
-      let assignmentVersion = combinedScopeVersionRef.current;
-      if (!combinedScopeSavedRef.current) {
-        const scopeResult = await onCorrectScope(ticket.id, scopeValues, ticket.version);
-        assignmentVersion = scopeResult && scopeResult.version;
-        if (!assignmentVersion) {
-          throw new Error("Không nhận được phiên bản Ticket mới sau khi cập nhật phạm vi.");
+      const warnings: string[] = [];
+      const metadataChanged = canEditAssignmentMetadata
+        && (summary !== (ticket.summary || "").trim() || description !== (ticket.description || "").trim());
+      if (canEditAssignmentMetadata && onUpdateMetadata && !combinedMetadataSavedRef.current) {
+        if (metadataChanged) {
+          const metadataResult = await onUpdateMetadata(ticket.id, {
+            summary,
+            description,
+            requesterName: ticket.requesterName,
+            requesterEmail: ticket.requesterEmail,
+            source: ticket.source,
+            reason: scopeValues.reason.trim(),
+          }, ticket.version);
+          if (!metadataResult || !metadataResult.version) {
+            throw new Error("Không nhận được phiên bản Ticket mới sau khi cập nhật thông tin.");
+          }
+          combinedMetadataVersionRef.current = metadataResult.version;
+          if (metadataResult.warning) warnings.push(metadataResult.warning);
+        } else {
+          combinedMetadataVersionRef.current = ticket.version;
         }
-        combinedScopeVersionRef.current = assignmentVersion;
-        combinedScopeSavedRef.current = true;
+        combinedMetadataSavedRef.current = true;
       }
 
-      let warning: string | undefined;
+      let assignmentVersion = combinedScopeVersionRef.current;
+      if (!combinedScopeSavedRef.current) {
+        const scopeResult = await onCorrectScope(
+          ticket.id,
+          scopeValues,
+          combinedMetadataVersionRef.current || ticket.version,
+        );
+        if (!scopeResult || !scopeResult.version) {
+          throw new Error("Không nhận được phiên bản Ticket mới sau khi cập nhật phạm vi.");
+        }
+        assignmentVersion = scopeResult.version;
+        combinedScopeVersionRef.current = assignmentVersion;
+        combinedScopeSavedRef.current = true;
+        if (scopeResult.warning) warnings.push(scopeResult.warning);
+      }
+
       if (onSubmitAssignment) {
         const result = await onSubmitAssignment(ticket.id, assignmentValues, assignmentVersion);
-        warning = typeof result === "string"
+        const warning = typeof result === "string"
           ? result
           : result && typeof result === "object"
             ? result.warning
             : undefined;
+        if (warning) warnings.push(warning);
       } else if (onAssign) {
         await onAssign(ticket.id, String(assignmentValues.primaryAssigneeId));
       }
       setSuccessMessage("Đã cập nhật thông tin Ticket thành công.");
-      setWarningMessage(warning);
+      setWarningMessage(warnings.length > 0 ? warnings.join(" ") : undefined);
       setCloseAfterSuccess(true);
     } catch (err) {
       setError(toTicketUserMessage(err, "Không thể cập nhật thông tin Ticket."));
@@ -511,19 +599,35 @@ export const TicketActionPanel: React.FC<ITicketActionPanelProps> = ({
   const isPanelLoading = isWizard && !catalog.error && (
     catalog.isLoading || (activeAction === "assign" && assignmentLoadedKey !== assignmentLoadKey)
   );
+  const isActionContextBlocked = isActionContextLoading || Boolean(actionContextError);
 
   const statusPresentation = getTicketStatusPresentation(currentStatusStr);
   const statusToneClass = STATUS_TONE_CLASS[statusPresentation.tone] || styles.statusToneNeutral;
 
   return (
     <SidePanel isOpen={isOpen} title={panelTitle} onClose={onClose} width="wide" allowFullscreen={true}>
-      <div className={styles.panelContent} aria-busy={Boolean(isPanelLoading)}>
+      <div className={styles.panelContent} aria-busy={Boolean(isPanelLoading || isActionContextLoading)}>
         {isPanelLoading && (
           <div className={styles.panelLoading} role="status" aria-live="polite">
             <Spinner size="large" label="Đang tải thông tin phiếu..." />
           </div>
         )}
-        <div hidden={Boolean(isPanelLoading)}>
+        {isActionContextLoading && (
+          <InlineAlert type="info" message="Đang cập nhật dữ liệu mới nhất của phiếu. Các thao tác lưu sẽ được mở sau khi hoàn tất." />
+        )}
+        {actionContextError && (
+          <div>
+            <InlineAlert type="error" message={actionContextError} />
+            {onRetryActionContext && (
+              <ActionButton iconName="Refresh" label="Thử lại tải dữ liệu phiếu" onClick={onRetryActionContext} variant="ghost" />
+            )}
+          </div>
+        )}
+        <fieldset
+          disabled={isActionContextBlocked}
+          style={{ border: 0, margin: 0, minWidth: 0, padding: 0 }}
+        >
+        <div hidden={Boolean(isPanelLoading || isActionContextLoading)}>
           {/* Thông tin tóm tắt Ticket */}
           <div className={styles.ticketSummaryCard}>
             <div className={`${styles.ticketSummaryHeader} ${styles.ticketMeta}`}>
@@ -612,6 +716,8 @@ export const TicketActionPanel: React.FC<ITicketActionPanelProps> = ({
           canEditMetadata={Boolean(onUpdateMetadata) && (ticket.status === "New" || (ticket.status as string) === "Triage" || ticket.status === "Triaged" || ticket.status === "Assigned")}
           onSelectAction={(action) => {
             resetCombinedState();
+            setCombinedSummary(ticket.summary || "");
+            setCombinedDescription(ticket.description || "");
             if (action === "triage") setCurrentWizardStep(1);
             if (action === "assign") setCurrentWizardStep(2);
             setActiveAction(action);
@@ -629,6 +735,8 @@ export const TicketActionPanel: React.FC<ITicketActionPanelProps> = ({
           onClose={onClose}
           onContinueToAssign={() => {
             resetCombinedState();
+            setCombinedSummary(ticket.summary || "");
+            setCombinedDescription(ticket.description || "");
             setCurrentWizardStep(2);
             setActiveAction("assign");
           }}
@@ -650,8 +758,35 @@ export const TicketActionPanel: React.FC<ITicketActionPanelProps> = ({
       )}
 
       {/* Bước 2: Phân bổ nhân sự */}
-      {isOpen && activeAction === "assign" && !catalog.isLoading && !catalog.error && (
+      {isOpen && activeAction === "assign" && !catalog.error && (
         <>
+          {canEditAssignmentMetadata && (
+            <div className={styles.formBox}>
+              <h4>Thông tin phiếu hỗ trợ kỹ thuật</h4>
+              <CustomTextField
+                disabled={isCombinedSubmitting || combinedMetadataSavedRef.current}
+                label="Tiêu đề phiếu"
+                onChange={setCombinedSummary}
+                placeholder="Nhập tiêu đề phiếu..."
+                required
+                value={combinedSummary}
+              />
+              <CustomTextField
+                disabled={isCombinedSubmitting || combinedMetadataSavedRef.current}
+                label="Mô tả chi tiết"
+                multiline
+                onChange={setCombinedDescription}
+                placeholder="Nhập mô tả chi tiết sự cố / yêu cầu..."
+                rows={3}
+                value={combinedDescription}
+              />
+              <span className={styles.helperText}>
+                {isCombinedUpdateInformation
+                  ? "Lý do hiệu chỉnh phạm vi bên dưới sẽ được ghi nhận làm căn cứ cập nhật thông tin phiếu."
+                  : "Tiêu đề và mô tả sẽ được lưu cùng lần cập nhật phân bổ nhân sự."}
+              </span>
+            </div>
+          )}
           {isCombinedUpdateInformation && onCorrectScope && (
             <TicketScopeCorrectionForm
               catalogAdapter={catalogAdapter}
@@ -690,9 +825,9 @@ export const TicketActionPanel: React.FC<ITicketActionPanelProps> = ({
               <div className={styles.assignmentFooterContent}>
                 <div className={styles.assignmentFooterActions}>
                   <ActionButton
-                    disabled={!isCombinedScopeReady || !isCombinedAssignmentReady || isCombinedSubmitting}
+                    disabled={!isCombinedScopeReady || !isCombinedAssignmentReady || (canEditAssignmentMetadata && !combinedSummary.trim()) || isCombinedSubmitting}
                     iconName="Save"
-                    label={isCombinedSubmitting ? "Đang cập nhật..." : "Cập nhật thông tin"}
+                    label={isCombinedSubmitting ? "Đang cập nhật..." : "Cập nhật"}
                     loading={isCombinedSubmitting}
                     onClick={() => void handleCombinedUpdate()}
                     variant="full"
@@ -768,7 +903,9 @@ export const TicketActionPanel: React.FC<ITicketActionPanelProps> = ({
           catalogAdapter={catalogAdapter}
           onBack={handleBack}
           onError={setError}
-          onSubmit={(values, expectedVersion) => onUpdateMetadata(ticket.id, values, expectedVersion)}
+          onSubmit={async (values, expectedVersion) => {
+            await onUpdateMetadata(ticket.id, values, expectedVersion);
+          }}
           onSuccess={(message) => { setSuccessMessage(message); onClose(); }}
           ticket={ticket}
         />
@@ -890,6 +1027,7 @@ export const TicketActionPanel: React.FC<ITicketActionPanelProps> = ({
         />
       )}
         </div>
+        </fieldset>
       </div>
     </SidePanel>
   );

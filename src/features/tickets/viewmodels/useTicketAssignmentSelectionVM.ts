@@ -17,7 +17,7 @@ import {
 } from "../services/policies/TicketRoutingContextPolicy";
 import { toTicketUserMessage } from "../viewmodels/ticketUserMessage";
 import type { ITeamMemberWorkload } from "../components/TicketActionPanel/TicketMemberWorkloadCard";
-import { useTicketAssignmentVM, type IAssignmentFormValues } from "../viewmodels/useTicketAssignmentVM";
+import { isTicketAssignmentUnchanged, useTicketAssignmentVM, type IAssignmentFormValues } from "../viewmodels/useTicketAssignmentVM";
 import { useTicketScopeRecommendationVM } from "../viewmodels/useTicketScopeRecommendationVM";
 import { useTicketRoutingTaxonomyVM } from "../viewmodels/useTicketRoutingTaxonomyVM";
 
@@ -480,8 +480,15 @@ export const useTicketAssignmentSelectionVM = ({
     && sameKey(selectedEmployee, String(vm.values.primaryAssigneeId))
     && filteredCandidates.some((candidate) => candidateMatchesIdentity(candidate, selectedEmployee)
       && String(candidate.teamId) === String(vm.values.assignedTeamId)));
-  const isAssignmentReady = isEffectiveRoutingContextReady && vm.isValidToSubmit && !isRoutingScopeBlocking && !candidateReadBlocking
-    && !isLoadingMembers && selectedEmployeeMatches && !routing.isLoading && !routing.error;
+  const existingAssignmentUnchanged = isTicketAssignmentUnchanged(ticket, {
+    ...vm.values,
+    routingDomainKey: effectiveRoutingContext.domainKey,
+    routingSpecializationKey: effectiveRoutingContext.specializationKey || "",
+    routingTechnologyKey: effectiveRoutingContext.technologyKey || "",
+  });
+  const isAssignmentReady = existingAssignmentUnchanged || (isEffectiveRoutingContextReady && vm.isValidToSubmit
+    && !isRoutingScopeBlocking && !candidateReadBlocking && !isLoadingMembers && selectedEmployeeMatches
+    && !routing.isLoading && !routing.error);
   checkAssignmentReadyRef.current = () => isAssignmentReady;
   const effectiveRegionLabel = !isEffectiveRoutingContextReady || routingTaxonomy.isLoading
     ? "Đang tải khu vực..."
@@ -664,10 +671,10 @@ export const useTicketAssignmentSelectionVM = ({
   const showNoMatchingTeams = hasValidRoutingSelection && !candidatesVM.isLoading && !candidatesVM.error
     && !routing.isLoading && !routing.error && teamOptions.length === 0;
   // Missing user criteria is an idle form, not an initial network request.
+  // The form can render while the optional routing recommendation is still loading.
+  // isAssignmentReady continues to block submission until the recommendation/error state settles.
   const isInitialLoading = !routingTaxonomy.error && !candidatesVM.error && !routing.error && !memberError && (
     routingTaxonomy.isLoading || candidatesVM.isLoading || isLoadingMembers
-    || Boolean(assignmentRoutingAdapter && isEffectiveRoutingContextReady && canUseRoutingRecommendation
-      && (routing.isLoading || !routing.recommendation))
   );
   const assignmentValues: IAssignmentFormValues = {
     ...vm.values,

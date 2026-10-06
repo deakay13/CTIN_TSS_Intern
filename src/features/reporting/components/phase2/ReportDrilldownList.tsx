@@ -53,7 +53,9 @@ const TICKET_STATUS_LABELS: Readonly<Record<ReportTicketStatus, string>> = {
   "Soft Deleted": "Đã xóa tạm",
 };
 
-const renderTicketStatus = (value: ReportTicketStatus): string => TICKET_STATUS_LABELS[value];
+const renderTicketStatus = (value: ReportTicketStatus): React.ReactNode => (
+  <span className={styles.badge}>{TICKET_STATUS_LABELS[value]}</span>
+);
 
 const renderSlaStatus = (value: string | undefined): string => formatSlaStateDisplay(value) || renderStatus(value);
 

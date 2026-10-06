@@ -30,6 +30,7 @@ interface ILookupValue {
 }
 
 type ISlaDefinitionItem = Record<string, unknown>;
+const SLA_POLICY_CACHE_TTL_MS = 60_000;
 
 const NAMED_HTML_ENTITIES: Readonly<Record<string, string>> = {
   amp: "&",
@@ -77,6 +78,10 @@ export default class SlaPolicyAdministrationRepository
   extends ListRepository
   implements ISlaPolicyAdministrationRepository {
   private inFlightGetAll?: Promise<readonly ISlaPolicyAdministrationRecord[]>;
+  private policyCache?: {
+    expiresAt: number;
+    value: readonly ISlaPolicyAdministrationRecord[];
+  };
   private effectiveSchemaReady?: boolean;
 
   public constructor(context: WebPartContext) {
@@ -85,8 +90,16 @@ export default class SlaPolicyAdministrationRepository
 
   public async getAll():
     Promise<readonly ISlaPolicyAdministrationRecord[]> {
+    const cached = this.policyCache;
+    if (cached && cached.expiresAt > Date.now()) return cached.value;
     if (this.inFlightGetAll) return this.inFlightGetAll;
-    const request = this.loadAll();
+    const request = this.loadAll().then((value) => {
+      this.policyCache = {
+        expiresAt: Date.now() + SLA_POLICY_CACHE_TTL_MS,
+        value,
+      };
+      return value;
+    });
     this.inFlightGetAll = request;
     request.then(
       () => { if (this.inFlightGetAll === request) this.inFlightGetAll = undefined; },
@@ -259,6 +272,7 @@ export default class SlaPolicyAdministrationRepository
     if (!created.Id) {
       throw new Error("SharePoint did not return the published SLA ID.");
     }
+    this.policyCache = undefined;
     const saved = await this.getById(created.Id);
     if (!saved) throw new Error("Published SLA could not be reloaded.");
     return saved;
@@ -274,6 +288,7 @@ export default class SlaPolicyAdministrationRepository
     );
     if (!item) throw new Error(`SLA policy #${id} was not found.`);
     await this.updateItemWithEtag(id, { Status: "Archived" }, this.etag(item));
+    this.policyCache = undefined;
   }
 
   public async updateDraft(
@@ -300,6 +315,7 @@ export default class SlaPolicyAdministrationRepository
       EffectiveTo: policy.effectiveTo || null,
       Status: policy.status,
     }, policy.etag);
+    this.policyCache = undefined;
     const updated = await this.getById(policy.id);
     if (!updated) throw new Error("Updated SLA draft could not be reloaded.");
     return updated;
@@ -314,6 +330,7 @@ export default class SlaPolicyAdministrationRepository
       { SeverityIdId: await this.resolveSeverityId(severity) },
       policy.etag,
     );
+    this.policyCache = undefined;
     const updated = await this.getById(policy.id);
     if (!updated) throw new Error("Không thể tải lại SLA sau khi cập nhật mức độ sự cố.");
     return updated;

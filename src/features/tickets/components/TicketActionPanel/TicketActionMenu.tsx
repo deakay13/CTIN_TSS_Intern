@@ -67,9 +67,7 @@ export const TicketActionMenu: React.FC<ITicketActionMenuProps> = ({
           aria-disabled={isNewStatus}
           disabled={isNewStatus}
           iconName="Contact"
-          label={canCombineAssignmentAndScope
-            ? "Cập nhật thông tin"
-            : isAssigned ? "Cập nhật phân bổ" : "Phân công và thực hiện"}
+          label={canCombineAssignmentAndScope || isAssigned ? "Cập nhật" : "Phân công và thực hiện"}
           onClick={() => {
             if (!isNewStatus) onSelectAction("assign");
           }}

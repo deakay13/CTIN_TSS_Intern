@@ -79,6 +79,9 @@ const getChildBreadcrumb = (pathname: string, search: string): IChildBreadcrumb 
   }
   if (pathname === "/adm") {
     const tab = new URLSearchParams(search).get("tab") || "employees";
+    if (tab === "intake-email-exclusions") {
+      return undefined;
+    }
     const children: Record<string, Pick<IChildBreadcrumb, "childLabel" | "childIcon">> = {
       employees: { childLabel: "Nhân sự TSS", childIcon: "People" },
       teams: { childLabel: "Nhóm hỗ trợ", childIcon: "Group" },
@@ -86,7 +89,6 @@ const getChildBreadcrumb = (pathname: string, search: string): IChildBreadcrumb 
       rbac: { childLabel: "Ma trận phân quyền", childIcon: "Permissions" },
       datascope: { childLabel: "Phạm vi dữ liệu", childIcon: "Filter" },
       routing: { childLabel: "Mô phỏng định tuyến", childIcon: "BranchMerge" },
-      "intake-email-exclusions": { childLabel: "Quy tắc loại trừ email", childIcon: "Blocked2" },
     };
     const child = children[tab] || children.employees;
     return { parentLabel: "Quản trị hệ thống", parentIcon: "Shield", ...child, parentPath: "/adm?tab=employees" };
@@ -160,13 +162,22 @@ export const Breadcrumbs: React.FC<IBreadcrumbsProps> = ({ routes }) => {
     routes,
     isRmaRoute ? "RMA" : breadcrumbLabel || undefined,
   );
+  const isStandaloneEmailExclusionsRoute = location.pathname === "/adm"
+    && searchParams.get("tab") === "intake-email-exclusions";
   const childBreadcrumb = getChildBreadcrumb(location.pathname, location.search);
   const hasGrandparent = Boolean(
     childBreadcrumb?.grandparentLabel
       && childBreadcrumb.grandparentIcon
       && childBreadcrumb.grandparentPath,
   );
-  const items = childBreadcrumb && baseItems.length > 0
+  const items = isStandaloneEmailExclusionsRoute
+    ? [{
+      key: "intake-email-exclusions",
+      path: location.pathname + location.search,
+      label: "Quy tắc loại trừ email",
+      icon: "Blocked2",
+    }]
+    : childBreadcrumb && baseItems.length > 0
     ? [
       ...(hasGrandparent ? [{
         ...baseItems[0],

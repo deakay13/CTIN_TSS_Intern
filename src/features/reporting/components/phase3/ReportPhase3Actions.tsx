@@ -1,8 +1,8 @@
-import { DefaultButton, PrimaryButton } from "@fluentui/react";
+import { DefaultButton, Icon, PrimaryButton } from "@fluentui/react";
 import * as React from "react";
 import { SidePanel } from "@core";
 
-import type { IReportExportArtifact } from "../../domain/models/ReportExport";
+import type { IReportExportArtifact, ReportExportFormat } from "../../domain/models/ReportExport";
 import type { IReportFilterOptionSnapshot } from "../../domain/models/ReportFilterOptions";
 import type { IReportQuery } from "../../domain/models/ReportQuery";
 import type { IReportSavedViewAccess, ReportType } from "../../domain/models/ReportSavedView";
@@ -55,6 +55,7 @@ const ReportExportRegion: React.FC<{
   readonly onDownload: (artifact: IReportExportArtifact) => void;
 }> = ({ exportQuery, reportType, services, options, autoPrepareToken, compact = false, viewportWidth, onExportBusyChange, onDownload }) => {
   const [format, setFormat] = React.useState<"xlsx" | "print">("xlsx");
+  const [formatChangeToken, setFormatChangeToken] = React.useState(0);
   const exportRequest = React.useMemo(
     () => ({ format, query: exportQuery, reportType }),
     [exportQuery, format, reportType],
@@ -68,7 +69,15 @@ const ReportExportRegion: React.FC<{
     const isBusy = exportVm.state === "counting" || exportVm.state === "exporting";
     onExportBusyChange?.(isBusy);
   }, [exportVm.state, onExportBusyChange]);
-  return <ReportExportAction compact={compact} format={format} onFormatChange={setFormat} options={options} reportType={reportType} viewportWidth={viewportWidth} vm={exportVm} />;
+  React.useEffect(() => {
+    if (formatChangeToken <= 0) return;
+    void exportVm.prepare();
+  }, [exportVm.prepare, formatChangeToken]);
+  const handleFormatChange = React.useCallback((nextFormat: ReportExportFormat): void => {
+    setFormat(nextFormat);
+    if (exportVm.state === "confirm") setFormatChangeToken((token) => token + 1);
+  }, [exportVm.state]);
+  return <ReportExportAction compact={compact} confirmationOnly format={format} onFormatChange={handleFormatChange} options={options} reportType={reportType} viewportWidth={viewportWidth} vm={exportVm} />;
 };
 
 const actionForReportType = (reportType: ReportType): "report.kpi.view" | "report.workload.view" | "report.customer_project.view" | "report.sla_timeline.view" | "report.sla_risk.view" => {
@@ -97,10 +106,9 @@ export const ReportPhase3Actions = React.forwardRef<IReportPhase3ActionsHandle, 
   onRestore,
   onDownload,
 }, ref) => {
-  const [activePanel, setActivePanel] = React.useState<"saved" | "export" | null>(null);
-  React.useEffect(() => {
-    if (autoPrepareToken !== undefined && autoPrepareToken > 0) setActivePanel("export");
-  }, [autoPrepareToken]);
+  const [activePanel, setActivePanel] = React.useState<"saved" | null>(null);
+  const [manualExportToken, setManualExportToken] = React.useState(0);
+  const [isExportBusy, setIsExportBusy] = React.useState(false);
   const handleRestore = React.useCallback((query: IReportQuery): void => {
     onRestore(query);
     setActivePanel(null);
@@ -121,8 +129,15 @@ export const ReportPhase3Actions = React.forwardRef<IReportPhase3ActionsHandle, 
   const canExportReport = canExport !== false && can(actionForReportType(reportType));
   const openSavedViews = React.useCallback(() => setActivePanel("saved"), []);
   const openExport = React.useCallback(() => {
-    if (canExportReport) setActivePanel("export");
+    if (!canExportReport) return;
+    setIsExportBusy(true);
+    setActivePanel(null);
+    setManualExportToken((token) => token + 1);
   }, [canExportReport]);
+  const handleExportBusyChange = React.useCallback((isBusy: boolean): void => {
+    setIsExportBusy(isBusy);
+    onExportBusyChange?.(isBusy);
+  }, [onExportBusyChange]);
   React.useImperativeHandle(ref, () => ({ openSavedViews, openExport }), [openExport, openSavedViews]);
 
   return (
@@ -148,7 +163,13 @@ export const ReportPhase3Actions = React.forwardRef<IReportPhase3ActionsHandle, 
           {canExportReport && (
             <PrimaryButton
               className={styles.exportActionButton}
-              iconProps={{ iconName: "Download" }}
+              disabled={isExportBusy}
+              onRenderIcon={() => (
+                <Icon
+                  className={isExportBusy ? styles.spinningIcon : undefined}
+                  iconName={isExportBusy ? "Sync" : "Download"}
+                />
+              )}
               onClick={openExport}
               text="Xuất"
             />
@@ -167,15 +188,17 @@ export const ReportPhase3Actions = React.forwardRef<IReportPhase3ActionsHandle, 
       </SidePanel>
 
       {canExportReport && (
-        <SidePanel
-          title="Xuất báo cáo"
-          headerIcon="Download"
-          isOpen={activePanel === "export"}
-          onClose={() => setActivePanel(null)}
-          width="medium"
-        >
-          <ReportExportRegion autoPrepareToken={autoPrepareToken} compact={compact} exportQuery={exportQuery} onDownload={onDownload} onExportBusyChange={onExportBusyChange} options={options} reportType={reportType} services={services} viewportWidth={viewportWidth} />
-        </SidePanel>
+        <ReportExportRegion
+          autoPrepareToken={(autoPrepareToken || 0) + manualExportToken}
+          compact={compact}
+          exportQuery={exportQuery}
+          onDownload={onDownload}
+          onExportBusyChange={handleExportBusyChange}
+          options={options}
+          reportType={reportType}
+          services={services}
+          viewportWidth={viewportWidth}
+        />
       )}
 
       <ReportSavedViewSummaryModal

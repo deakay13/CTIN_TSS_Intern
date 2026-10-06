@@ -83,6 +83,13 @@ export const ListPage: React.FC<ITicketListPageProps> = ({ access, dataSource, a
             return result;
           }
         : undefined,
+      onUpdateMetadata: actionPanelProps.onUpdateMetadata
+        ? async (ticketId: number | string, values: Parameters<NonNullable<ITicketActionPanelProps["onUpdateMetadata"]>>[1], expectedVersion?: string) => {
+            const result = await actionPanelProps.onUpdateMetadata!(ticketId, values, expectedVersion);
+            void vm.reload();
+            return result;
+          }
+        : undefined,
       onChangeStatus: actionPanelProps.onChangeStatus
         ? async (ticketId: number | string, status: TktStatus, note?: string, waitingReason?: string, expectedVersion?: string) => {
             await actionPanelProps.onChangeStatus!(ticketId, status, note, waitingReason, expectedVersion);

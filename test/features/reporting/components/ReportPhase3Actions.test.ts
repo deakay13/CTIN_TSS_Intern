@@ -1,4 +1,4 @@
-import { DefaultButton, Dropdown, PrimaryButton, ResponsiveMode, Stack, TextField, initializeIcons, setResponsiveMode } from "@fluentui/react";
+import { DefaultButton, PrimaryButton, initializeIcons } from "@fluentui/react";
 import * as React from "react";
 import { act, create, type ReactTestRenderer } from "react-test-renderer";
 
@@ -7,7 +7,7 @@ import ReportExportConfirmDialog from "../../../../src/features/reporting/compon
 import type { IReportPhase3Services } from "../../../../src/features/reporting/services/createReportPhase3Services";
 import type ReportExportService from "../../../../src/features/reporting/services/ReportExportService";
 import type ReportSavedViewService from "../../../../src/features/reporting/services/ReportSavedViewService";
-import { access, dataset, query, view } from "../helpers/reportPhase3Fixtures";
+import { access, query, view } from "../helpers/reportPhase3Fixtures";
 
 jest.mock("../../../../src/core", () => {
   const actual = jest.requireActual("../../../../src/core");
@@ -18,8 +18,19 @@ jest.mock("../../../../src/core", () => {
   };
 });
 
+jest.mock("../../../../src/core/ui", () => {
+  const ReactModule = require("react") as typeof React;
+  const actual = jest.requireActual("../../../../src/core/ui");
+  return {
+    ...actual,
+    Modal: (props: { children?: React.ReactNode; footer?: React.ReactNode; isOpen?: boolean; title?: string }) => props.isOpen
+      ? ReactModule.createElement("div", { "data-testid": "modal" },
+        ReactModule.createElement("h2", undefined, props.title), props.children, props.footer)
+      : null,
+  };
+});
+
 initializeIcons(undefined, { disableWarnings: true });
-setResponsiveMode(ResponsiveMode.large);
 
 class TestAbortController {
   public readonly signal = { aborted: false } as AbortSignal;
@@ -67,7 +78,7 @@ const textContent = (value: unknown): string => {
 
 const createServices = (): IReportPhase3Services => {
   const exportService: jest.Mocked<Pick<ReportExportService, "prepare" | "export">> = {
-    prepare: jest.fn().mockRejectedValue(new Error("transient export failure")),
+    prepare: jest.fn().mockResolvedValue({ kind: "confirm", rowCount: 12 }),
     export: jest.fn(),
   };
   const savedViews: jest.Mocked<Pick<ReportSavedViewService, "list" | "create" | "update" | "restore">> = {
@@ -107,7 +118,7 @@ const renderActions = (
   };
 };
 
-const openExportPanel = async (renderer: ReactTestRenderer): Promise<void> => {
+const openExport = async (renderer: ReactTestRenderer): Promise<void> => {
   const exportBtn = renderer.root.findAllByType(PrimaryButton)
     .find((b) => b.props.text === "Xuất");
   if (exportBtn) {
@@ -130,33 +141,25 @@ const openSavedPanel = async (renderer: ReactTestRenderer): Promise<void> => {
 import { CustomTextField, DropdownField } from "../../../../src/core";
 
 describe("ReportPhase3Actions", () => {
-  it("shows Saved Views and Excel, PDF export actions", async () => {
+  it("opens export confirmation without a side panel and keeps format choices", async () => {
     const { renderer } = renderActions();
-    await openExportPanel(renderer);
+    await openExport(renderer);
     const format = renderer.root.findByType(DropdownField);
 
     expect(textContent(renderer.toJSON())).toContain("Bộ lọc đã lưu");
     expect(format.props.options.map((option: { value: string }) => option.value)).toEqual(["xlsx", "print"]);
-    expect(renderer.root.findAllByType(PrimaryButton).map((button) => button.props.text)).toContain("Xuất báo cáo");
+    expect(renderer.root.findAllByProps({ "data-testid": "side-panel" })).toHaveLength(0);
+    expect(renderer.root.findByType(ReportExportConfirmDialog).props.isOpen).toBe(true);
   });
 
-  it("keeps the chosen file format while a local export error is shown", async () => {
+  it("shows a local export error without reopening a side panel", async () => {
     const { renderer, services } = renderActions();
-    await openExportPanel(renderer);
-    const format = renderer.root.findByType(DropdownField);
-    await act(async () => {
-      format.props.onChange("xlsx");
-    });
-    const exportButton = renderer.root.findAllByType(PrimaryButton)
-      .filter((button) => button.props.text === "Xuất báo cáo").pop()!;
-    await act(async () => { exportButton.props.onClick(); });
+    (services.export.prepare as jest.Mock).mockRejectedValue(new Error("transient export failure"));
+    await openExport(renderer);
 
     expect((services.export.prepare as jest.Mock).mock.calls[0][0].format).toBe("xlsx");
-    expect(renderer.root.findByType(DropdownField).props.value).toBe("xlsx");
-    expect(renderer.root.findByType(ReportExportConfirmDialog).props).toMatchObject({
-      format: "xlsx",
-      reportType: "Dashboard",
-    });
+    expect(textContent(renderer.toJSON())).toContain("Không thể xuất báo cáo");
+    expect(renderer.root.findAllByProps({ "data-testid": "side-panel" })).toHaveLength(0);
   });
 
   it("starts the shared export preparation when a report-detail shortcut is activated", async () => {
@@ -172,13 +175,18 @@ describe("ReportPhase3Actions", () => {
   });
 
   it("selects the print-friendly PDF option for the existing confirmation flow", async () => {
-    const { renderer } = renderActions();
-    await openExportPanel(renderer);
+    const { renderer, services } = renderActions();
+    await openExport(renderer);
     const format = renderer.root.findByType(DropdownField);
-    await act(async () => { format.props.onChange("print"); });
+    await act(async () => {
+      format.props.onChange("print");
+      await Promise.resolve();
+      await Promise.resolve();
+    });
 
-    expect(renderer.root.findByType(DropdownField).props.value).toBe("print");
     expect(renderer.root.findByType(ReportExportConfirmDialog).props.format).toBe("print");
+    const calls = (services.export.prepare as jest.Mock).mock.calls;
+    expect(calls[calls.length - 1][0].format).toBe("print");
   });
 
   it("exports the displayed report query then saves the independently applied query", async () => {
@@ -191,10 +199,7 @@ describe("ReportPhase3Actions", () => {
     (services.savedViews.list as jest.Mock).mockResolvedValue([]);
     (services.savedViews.create as jest.Mock).mockResolvedValue(undefined);
 
-    await openExportPanel(renderer);
-    const exportButton = renderer.root.findAllByType(PrimaryButton)
-      .filter((button) => button.props.text === "Xuất báo cáo").pop()!;
-    await act(async () => { exportButton.props.onClick(); });
+    await openExport(renderer);
     expect(services.export.prepare).toHaveBeenCalledWith(expect.objectContaining({
       query: displayedQuery,
     }), expect.anything());
@@ -220,42 +225,6 @@ describe("ReportPhase3Actions", () => {
       expect.objectContaining({ query: appliedQuery, viewName: "Bộ lọc đang áp dụng" }),
       expect.anything(),
     );
-  });
-
-  it("updates the export layout when the viewport is resized", async () => {
-    const windowSeam = globalThis.window as unknown as {
-      readonly addEventListener: jest.Mock;
-      innerWidth: number;
-    };
-    windowSeam.innerWidth = 1025;
-    const { renderer } = renderActions();
-    await openExportPanel(renderer);
-    const resizeHandler = windowSeam.addEventListener.mock.calls
-      .filter((call) => call[0] === "resize").pop()![1] as () => void;
-
-    act(() => {
-      windowSeam.innerWidth = 768;
-      resizeHandler();
-    });
-
-    expect(renderer.root.findAllByType(Stack).find((stack) =>
-      stack.props["data-responsive-actions"] === "header")!.props.horizontal).toBe(false);
-  });
-
-  it.each([
-    [768, "mobile", false, false],
-    [769, "tablet", true, true],
-    [1024, "tablet", true, true],
-    [1025, "desktop", true, false],
-  ])("uses the exact %ipx %s export-action breakpoint", async (width, expectedMode, horizontal, wrap) => {
-    const { renderer } = renderActions(width);
-    await openExportPanel(renderer);
-    const actions = renderer.root.findAllByType(Stack)
-      .find((stack) => stack.props["data-responsive-actions"] === "header")!;
-
-    expect(renderer.root.findAllByProps({ "data-layout-mode": expectedMode }).length).toBeGreaterThan(0);
-    expect(actions.props.horizontal).toBe(horizontal);
-    expect(actions.props.wrap).toBe(wrap);
   });
 
   it("renders ReportSavedViewSummaryModal outside side panel when a saved view is opened", async () => {

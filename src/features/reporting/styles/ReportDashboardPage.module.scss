@@ -98,7 +98,7 @@
   display: contents;
 
   :global(.ms-Button) {
-    min-height: 40px;
+    min-height: 38px;
   }
 
   :global(.ms-Button--primary) {
@@ -1372,6 +1372,11 @@
   grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
   margin-top: 16px;
   margin-bottom: 24px;
+}
+
+.kpiSkeletonGrid :global(.ms-Shimmer-shimmerGradient),
+.page [data-report-phase2-skeleton] :global(.ms-Shimmer-shimmerGradient) {
+  display: none;
 }
 
 .kpiSkeletonCard {

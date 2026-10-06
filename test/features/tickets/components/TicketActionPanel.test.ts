@@ -156,6 +156,23 @@ describe("TicketActionPanel workflow feedback", () => {
     expect(renderer.root.findAllByProps({ hidden: true })).toHaveLength(0);
     act(() => renderer.unmount());
   });
+
+  it("locks action controls while the latest ticket context is loading", () => {
+    const renderer = create(React.createElement(TicketActionPanel, {
+      isOpen: true,
+      ticket: { ...ticket, status: "Closed", workflowCapabilities: { canReopen: true } },
+      initialAction: "reopen",
+      isActionContextLoading: true,
+      onClose: jest.fn(),
+      onReopen: jest.fn(),
+    }));
+
+    expect(renderer.root.findByType("fieldset").props.disabled).toBe(true);
+    expect(renderer.root.findByProps({ "data-component": "inline-alert" }).props.message)
+      .toContain("Đang cập nhật dữ liệu mới nhất");
+    act(() => renderer.unmount());
+  });
+
   it("shows catalog ticket types before a new Ticket has classification", () => {
     const renderer = create(React.createElement(TicketActionPanel, {
       isOpen: true,

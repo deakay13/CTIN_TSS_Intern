@@ -165,8 +165,9 @@ export const useTktPageModule = (
       assertTicketCommand(result);
       return { version: result.value?.version };
     },
-    updateMetadata: async (input: Parameters<ITicketCommandService["updateMetadata"]>[0]): Promise<void> => {
-      assertTicketCommand(await rawTicketCommands.updateMetadata(input));
+    updateMetadata: async (input: Parameters<ITicketCommandService["updateMetadata"]>[0]): Promise<{ warning?: string; version?: string }> => {
+      const result = await rawTicketCommands.updateMetadata(input);
+      return { warning: assertTicketCommand(result), version: result.value?.version };
     },
     recordMilestone: async (input: Parameters<ITicketCommandService["recordMilestone"]>[0]): Promise<void> => {
       assertTicketCommand(await rawTicketCommands.recordMilestone(input));
@@ -374,7 +375,7 @@ export const useTktPageModule = (
                   });
                 },
                 onUpdateMetadata: async (ticketId, values, expectedVersion) => {
-                  await ticketCommands.updateMetadata({
+                  return ticketCommands.updateMetadata({
                     ticketId: Number(ticketId),
                     ...commandMeta(`tkt-metadata-update-${ticketId}-${Date.now()}`, expectedVersion),
                     ...values,

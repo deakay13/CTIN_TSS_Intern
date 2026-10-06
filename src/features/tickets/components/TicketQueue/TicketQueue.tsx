@@ -180,8 +180,8 @@ function getTicketActionItems(
     items.push({
       key: "assign",
       text: canCombineAssignmentAndScope
-        ? "Cập nhật thông tin"
-        : ticket.assigneeEmail ? "Cập nhật phân bổ" : "Phân công và thực hiện",
+        ? "Cập nhật"
+        : ticket.assigneeEmail ? "Cập nhật" : "Phân công và thực hiện",
       iconProps: { iconName: canCombineAssignmentAndScope ? "Edit" : "Contact" },
       onClick: () => onActionTicket?.(ticket, "assign"),
     });

@@ -13,8 +13,36 @@ import { FORM_RESPONSE_FIELDS } from "@features/dynamicForms/repositories/frmSha
 import { mapFormResponseItem } from "@features/dynamicForms/repositories/mappers/formResponseMapper";
 import { serializeFormResponse } from "@features/dynamicForms/repositories/serializers/formResponseSerializer";
 import { SharePointTicketMasterDataGateway } from "@features/tickets/adapters/sharepointAdapter/SharePointTicketMasterDataGateway";
+import { isTicketAssignmentUnchanged } from "@features/tickets/viewmodels/useTicketAssignmentVM";
 
 describe("Tickets - Adapters & Gateways Suite", () => {
+  it("keeps an existing assignment valid when only other Ticket fields are edited", () => {
+    const ticket = {
+      assignedTeamId: 7,
+      assigneeEmail: "agent@ctin.vn",
+      domainKey: "INFRA",
+      specializationKey: "NETWORK",
+      participants: [{ email: "helper@ctin.vn", role: "Collaborator", isActive: true }],
+    } as any;
+
+    expect(isTicketAssignmentUnchanged(ticket, {
+      assignedTeamId: "7",
+      primaryAssigneeId: "AGENT@ctin.vn",
+      collaboratorIds: ["HELPER@ctin.vn"],
+      routingDomainKey: "INFRA",
+      routingSpecializationKey: "NETWORK",
+      routingTechnologyKey: "",
+    })).toBe(true);
+    expect(isTicketAssignmentUnchanged(ticket, {
+      assignedTeamId: "7",
+      primaryAssigneeId: "other@ctin.vn",
+      collaboratorIds: ["helper@ctin.vn"],
+      routingDomainKey: "INFRA",
+      routingSpecializationKey: "NETWORK",
+      routingTechnologyKey: "",
+    })).toBe(false);
+  });
+
   describe("TicketListFilterBuilder", () => {
     it("uses canonical fields and escapes OData string values", () => {
       expect(buildTicketListFilter({ status: ["New", "InProgress"], customerId: 4, search: "O'Brien" } as any))

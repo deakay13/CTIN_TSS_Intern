@@ -1,6 +1,7 @@
 import { DefaultButton, PrimaryButton, Stack } from "@fluentui/react";
 import * as React from "react";
 
+import { DropdownField } from "@core";
 import { Modal } from "@core/ui";
 import type { ReportExportFormat } from "../../domain/models/ReportExport";
 import type { ReportType } from "../../domain/models/ReportSavedView";
@@ -15,6 +16,7 @@ export interface IReportExportConfirmDialogProps {
   readonly rowCount: number;
   readonly reportType: ReportType;
   readonly viewportWidth?: number;
+  onFormatChange?(format: ReportExportFormat): void;
   onConfirm(): void;
   onCancel(): void;
 }
@@ -47,6 +49,11 @@ const FORMAT_LABELS: Readonly<Record<ReportExportFormat, string>> = {
   print: "PDF (In/Lưu PDF)",
 };
 
+export const REPORT_EXPORT_FORMAT_OPTIONS = [
+  { value: "xlsx", label: "Excel (.xlsx)" },
+  { value: "print", label: "PDF (In/Lưu PDF)" },
+];
+
 const REPORT_TYPE_LABELS: Readonly<Record<ReportType, string>> = {
   Dashboard: "Tổng quan",
   Workload: "Khối lượng công việc",
@@ -62,6 +69,7 @@ export const ReportExportConfirmDialog: React.FC<IReportExportConfirmDialogProps
   rowCount,
   reportType,
   viewportWidth,
+  onFormatChange,
   onConfirm,
   onCancel,
 }) => {
@@ -103,8 +111,20 @@ export const ReportExportConfirmDialog: React.FC<IReportExportConfirmDialogProps
       <p className={styles.confirmationSummary}>
         Báo cáo có {formatRowCount(rowCount)} dòng.
       </p>
+      {onFormatChange && (
+        <DropdownField
+          className={styles.exportDropdown}
+          disabled={isExporting}
+          label="Định dạng xuất"
+          onChange={(value) => {
+            if (value === "xlsx" || value === "print") onFormatChange(value);
+          }}
+          options={REPORT_EXPORT_FORMAT_OPTIONS}
+          value={format}
+        />
+      )}
       <dl className={styles.confirmationDetails}>
-        <div><dt>Định dạng</dt><dd>{FORMAT_LABELS[format]}</dd></div>
+        {!onFormatChange && <div><dt>Định dạng</dt><dd>{FORMAT_LABELS[format]}</dd></div>}
         <div><dt>Loại báo cáo</dt><dd>{REPORT_TYPE_LABELS[reportType]}</dd></div>
       </dl>
     </Modal>
