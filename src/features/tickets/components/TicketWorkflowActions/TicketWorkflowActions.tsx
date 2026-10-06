@@ -380,6 +380,10 @@ export const TicketWorkflowActions: React.FC<ITicketWorkflowActionsProps> = ({
       items.push({ key: "resolve", label: "Hoàn tất xử lý", iconName: "Completed", invoke: () => setActiveAction("resolve"), disabled: Boolean(isExecuting) });
     }
 
+    if (onClose && can("canClose")) {
+      items.push({ key: "close", label: "Đóng phiếu yêu cầu", iconName: "Lock", invoke: () => setActiveAction("close"), disabled: Boolean(isExecuting) });
+    }
+
     if (onWorklog && can("canWorklog")) {
       items.push({ key: "worklog", label: "Ghi nhật ký xử lý", iconName: "AddNotes", invoke: () => setActiveAction("worklog"), disabled: Boolean(isExecuting) });
     }
@@ -425,10 +429,6 @@ export const TicketWorkflowActions: React.FC<ITicketWorkflowActionsProps> = ({
 
     if (onEscalate && can("canEscalate")) {
       items.push({ key: "escalate", label: "Chuyển cấp", iconName: "ChevronUp", invoke: () => setActiveAction("escalate"), disabled: Boolean(isExecuting) });
-    }
-
-    if (onClose && can("canClose")) {
-      items.push({ key: "close", label: "Đóng phiếu", iconName: "Lock", invoke: () => setActiveAction("close"), disabled: Boolean(isExecuting) });
     }
 
     if (onApprove && can("canApprove")) {

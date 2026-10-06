@@ -147,6 +147,23 @@ describe("TicketWorkflowActions", () => {
     expect(moreButton.props.menuProps.styles.container.maxWidth).toBe("calc(100vw - 32px)");
   });
 
+  it("offers direct closure after resolve while a Ticket is in progress", () => {
+    const renderer = create(React.createElement(TicketWorkflowActions, {
+      ticket,
+      availableStatuses: [],
+      capabilities: { canResolve: true, canClose: true, canWorklog: true },
+      onResolve: jest.fn(),
+      onClose: jest.fn(),
+      onWorklog: jest.fn(),
+    }));
+
+    expect(renderer.root.findAllByType("button").map((button) => button.props.label)).toEqual([
+      "Hoàn tất xử lý",
+      "Đóng phiếu yêu cầu",
+      "Ghi nhật ký xử lý",
+    ]);
+  });
+
   it.each([
     ["mobile", 375],
     ["tablet", 900],

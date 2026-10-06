@@ -70,7 +70,7 @@ export const getTicketActionAvailability = (input: ITicketActionAvailabilityInpu
     canTriage: input.hasTriageHandler && allows("canTriage") && (currentStatus === "New" || currentStatus === "Triage"),
     canAssign: input.hasAssignmentHandler && allows("canAssign") && (currentStatus === "Triage" || currentStatus === "Assigned" || currentStatus === "InProgress"),
     canResolve: input.hasResolveHandler && allows("canResolve") && currentStatus === "InProgress",
-    canClose: input.hasCloseHandler && allows("canClose") && currentStatus === "Resolved",
+    canClose: input.hasCloseHandler && allows("canClose") && (currentStatus === "InProgress" || currentStatus === "Resolved"),
     canWorklog: input.hasWorklogHandler && allows("canWorklog") && currentStatus === "InProgress",
     canUpdateResolutionContent: input.hasResolutionContentHandler && allows("canUpdateResolutionContent") && (currentStatus === "InProgress" || currentStatus === "Waiting"),
     canMilestone: input.hasMilestoneHandler && allows("canMilestone") && currentStatus === "InProgress",

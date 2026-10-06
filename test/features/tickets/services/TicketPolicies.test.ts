@@ -141,6 +141,7 @@ describe("Tickets - Policies Suite", () => {
     });
 
     it("supports approval and reopen paths", () => {
+      expect(canTransitionTktStatus("InProgress", "Closed")).toBe(true);
       expect(canTransitionTktStatus("Resolved", "PendingApproval")).toBe(true);
       expect(canTransitionTktStatus("PendingApproval", "Closed")).toBe(true);
       expect(canTransitionTktStatus("Closed", "InProgress")).toBe(true);
@@ -225,6 +226,21 @@ describe("Tickets - Policies Suite", () => {
         hasMilestoneHandler: true,
       });
       expect(availability).toMatchObject({ isAssigned: true, canResolve: true, canWorklog: true, canMilestone: true, canClose: false });
+    });
+
+    it("offers direct closure while a Ticket is in progress when the handler and capability are available", () => {
+      const availability = getTicketActionAvailability({
+        ticket: { status: "InProgress", assigneeEmail: "engineer@ctin.vn" } as any,
+        capabilities: { canClose: true },
+        hasTriageHandler: false,
+        hasAssignmentHandler: false,
+        hasResolveHandler: false,
+        hasCloseHandler: true,
+        hasWorklogHandler: false,
+        hasResolutionContentHandler: false,
+        hasMilestoneHandler: false,
+      });
+      expect(availability.canClose).toBe(true);
     });
   });
 

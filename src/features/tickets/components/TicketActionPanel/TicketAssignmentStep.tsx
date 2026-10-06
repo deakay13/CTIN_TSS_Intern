@@ -4,6 +4,7 @@ import { DropdownField } from "@core/ui/fields";
 import CustomTextField from "@core/ui/fields/CustomTextField";
 import { InlineAlert } from "@core/ui/InlineAlert";
 import { Modal } from "@core/ui/Modal";
+import { MultiSelectDropdown } from "@core/ui";
 import { ChoiceGroup, type IChoiceGroupOption } from "@fluentui/react";
 import { Icon } from "@fluentui/react/lib/Icon";
 import { useTicketAssignmentSelectionVM, type ITicketAssignmentStepProps } from "../../viewmodels/useTicketAssignmentSelectionVM";
@@ -20,7 +21,7 @@ export const TicketAssignmentStep: React.FC<ITicketAssignmentStepProps> = (props
     collaboratorPlaceholderHint,
     isAssignmentReady, selectedTeamLabel, selectedAssigneeLabel, selectedCollaboratorNames,
     employeeFirst, selectedEmployee, employeeOptions, handleEmployeeChange, handleTeamChange, handleModeChange,
-    handleAssigneeChange, isCollaboratorSelected, handleCollaboratorChange,
+    handleAssigneeChange,
     domainOptions, handleDomainChange, candidatesVM, selectionNotice, selectionError, eligibilityMessage,
     waitingForEmployee, showAssignmentDetails, showTeamDetails, assignmentValues, assignmentRecommendation,
     showNoMatchingTeams, blockingReason, domainError, specializationError, technologyError, isInitialLoading,
@@ -259,7 +260,6 @@ export const TicketAssignmentStep: React.FC<ITicketAssignmentStepProps> = (props
             </div>
           )}
           {showTeamDetails && <div className={styles.fieldBlock}>
-            <label className={styles.fieldLabel}>Người phối hợp</label>
             {!vm.values.assignedTeamId ? (
               <>
                 <div className={styles.staticRegionText} role="status">
@@ -268,28 +268,22 @@ export const TicketAssignmentStep: React.FC<ITicketAssignmentStepProps> = (props
                 {collaboratorPlaceholderHint && <span className={styles.helperText}>{collaboratorPlaceholderHint}</span>}
               </>
             ) : (
-              <div className={styles.collaboratorBox}>
-                {vm.availableCollaborators.length === 0 ? (
-                  <div className={styles.emptyCollaboratorText}>{collaboratorEmptyMessage}</div>
-                ) : (
-                  <div className={styles.collaboratorCheckGrid}>
-                    {vm.availableCollaborators.map((member) => {
-                      const checked = isCollaboratorSelected(member);
-                      return (
-                        <label key={member.userId} className={`${styles.collaboratorCheckItem} ${checked ? styles.collaboratorChecked : ""}`}>
-                          <input
-                            type="checkbox"
-                            checked={checked}
-                            disabled={vm.isSubmitting}
-                            onChange={(event) => handleCollaboratorChange(member, event.target.checked)}
-                          />
-                          <span>{member.userName}</span>
-                        </label>
-                      );
-                    })}
-                  </div>
+              <MultiSelectDropdown
+                label="Người phối hợp"
+                disabled={vm.isSubmitting || isLoadingMembers}
+                noOptionsText={collaboratorEmptyMessage}
+                onChange={(value) => vm.updateField(
+                  "collaboratorIds",
+                  Array.isArray(value) ? value : value ? [value] : [],
                 )}
-              </div>
+                options={vm.availableCollaborators.map((member) => ({
+                  value: member.userEmail || String(member.userId),
+                  label: member.userName,
+                }))}
+                placeholder={isLoadingMembers ? "Đang tải người phối hợp..." : "Chọn người phối hợp..."}
+                value={vm.values.collaboratorIds.map(String)}
+                multiple
+              />
             )}
           </div>}
         </div>

@@ -901,7 +901,7 @@ describe("SharePoint Gateways Unit Test Suite", () => {
       const result = await capabilities.get(mockActor, mockTicket);
 
       expect(result.canResolve).toBe(true);
-      expect(result.canClose).toBe(false); // InProgress cannot close until Resolved
+      expect(result.canClose).toBe(true);
       expect(result.canWork).toBe(true);
     });
 

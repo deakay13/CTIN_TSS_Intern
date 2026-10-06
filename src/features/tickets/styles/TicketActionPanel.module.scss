@@ -831,71 +831,6 @@
   dd { font-weight: 600; color: #0f172a; margin: 0; text-align: right; }
 }
 
-.collaboratorBox {
-  display: flex;
-  align-items: center;
-  box-sizing: border-box;
-  min-height: 44px;
-  background: var(--color-neutral-100, #f1f5f9);
-  border: 1px solid var(--color-neutral-300, #cbd5e1);
-  border-radius: 8px;
-  padding: 6px 10px;
-  max-height: 140px;
-  overflow-y: auto;
-}
-
-.collaboratorCheckGrid {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
-  width: 100%;
-}
-
-.collaboratorCheckItem {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  min-height: 32px;
-  padding: 5px 10px;
-  background: var(--color-surface-base, #fff);
-  border: 1px solid var(--color-neutral-200, #e2e8f0);
-  border-radius: 6px;
-  font-size: 12px;
-  font-weight: 500;
-  color: #334155;
-  cursor: pointer;
-  user-select: none;
-  transition: all 0.15s ease;
-
-  &:hover {
-    border-color: var(--color-primary-300, #7dd3fc);
-    background: var(--color-primary-100, #e0f2fe);
-  }
-
-  &:focus-within {
-    outline: 2px solid rgba(var(--color-primary-600-rgb, 0, 106, 173), 0.35);
-    outline-offset: 1px;
-  }
-
-  input[type="checkbox"] {
-    accent-color: #0078d4;
-    cursor: pointer;
-  }
-}
-
-.collaboratorChecked {
-  background: var(--color-primary-100, #e0f2fe) !important;
-  border-color: var(--color-primary-600, #006aad) !important;
-  color: var(--color-primary-800, #004a7a) !important;
-  font-weight: 600 !important;
-}
-
-.emptyCollaboratorText {
-  font-size: 12px;
-  color: var(--color-neutral-500, #64748b);
-  font-style: italic;
-}
-
 .workloadCardSelected {
   background: #eff6ff !important;
   border-color: #0078d4 !important;
@@ -950,20 +885,15 @@
 .dynamicFormToggle { display: grid; gap: 4px; }
 .formError { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; margin: 0; color: #b91c1c; background: #fef2f2; border: 1px solid #fecaca; border-radius: 8px; padding: 10px 12px; font-size: 12px; }
 
-/* Sticky Footer */
+/* Form Footer */
 .stickyFooter {
-  position: sticky;
-  bottom: 0;
-  left: 0;
-  right: 0;
+  margin-top: 16px;
   background: #fff;
   border-top: 1px solid #e2e8f0;
   padding: 12px 16px;
   display: flex;
   justify-content: flex-end;
   gap: 12px;
-  box-shadow: 0 -4px 6px -1px rgba(0, 0, 0, 0.04);
-  z-index: 10;
 }
 
 /* Assignment Sticky Footer */

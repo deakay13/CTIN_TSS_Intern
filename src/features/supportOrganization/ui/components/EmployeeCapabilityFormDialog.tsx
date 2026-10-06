@@ -56,6 +56,7 @@ export const EmployeeCapabilityFormDialog: React.FC<IEmployeeCapabilityFormDialo
   const [effectiveFrom, setEffectiveFrom] = React.useState("");
   const [effectiveTo, setEffectiveTo] = React.useState("");
   const [isActive, setIsActive] = React.useState(true);
+  const [isSubmitting, setIsSubmitting] = React.useState(false);
   const [errors, setErrors] = React.useState<IFieldErrors>(emptyErrors);
   const initialSpecializationKey = (initialValues?.specializationIds || []).join(',');
   const initialRows = React.useMemo<readonly ICapabilityFormRow[]>(() => {
@@ -83,13 +84,14 @@ export const EmployeeCapabilityFormDialog: React.FC<IEmployeeCapabilityFormDialo
   const activeDomains = snapshot.domains.filter((domain) => domain.isActive);
   const activeEmployees = snapshot.employees.filter((employee) => employee.isActive);
   const employeeOptions = isEdit ? snapshot.employees.filter((employee) => employee.isActive || employee.id === employeeIds[0]) : activeEmployees;
-  const canSave = isEdit || (activeEmployees.length > 0 && activeDomains.length > 0);
+  const canSave = (isEdit || activeEmployees.length > 0) && activeDomains.length > 0
+    && rows.length > 0 && rows.every((row) => activeDomains.some((domain) => domain.id === row.domainId));
   const updateRow = (id: number, patch: Partial<Omit<ICapabilityFormRow, 'id'>>): void => {
     setRows((current) => current.map((row) => row.id === id ? { ...row, ...patch } : row));
     setErrors((current) => ({ ...current, selection: undefined, rows: { ...current.rows, [id]: {} } }));
   };
   const handleSave = async (): Promise<void> => {
-    if (isSaving) return;
+    if (isSaving || isSubmitting) return;
     const next = emptyErrors();
     if (!employeeIds.length) next.employee = isEdit ? 'Vui lòng chọn Nhân sự.' : 'Vui lòng chọn ít nhất một nhân sự.';
     else if (employeeIds.some((id) => !employeeOptions.some((employee) => employee.id === id))) next.employee = 'Vui lòng chọn Nhân sự.';
@@ -122,15 +124,20 @@ export const EmployeeCapabilityFormDialog: React.FC<IEmployeeCapabilityFormDialo
       effectiveTo: effectiveTo.trim() ? displayDateToUtcIso(effectiveTo) : undefined, isActive,
       rows: rows.map((row) => ({ domainId: row.domainId!, specializationId: row.specializationId,
         technologyId: row.technologyId, maxSupportLevel: row.maxSupportLevel })) };
-    if (!isEdit && onSaveBatch) {
-      for (const employeeId of employeeIds) {
-        const draft: IEmployeeCapabilityBatchDraft = { employeeId, ...commonDraft };
-        if (!(await onSaveBatch(draft))) return;
+    setIsSubmitting(true);
+    try {
+      if (!isEdit && onSaveBatch) {
+        for (const employeeId of employeeIds) {
+          const draft: IEmployeeCapabilityBatchDraft = { employeeId, ...commonDraft };
+          if (!(await onSaveBatch(draft))) return;
+        }
+        onDismiss();
+      } else if (commonDraft.rows.length === 1) {
+        const { rows: singleRows, ...common } = commonDraft;
+        if (await onSave({ employeeId: employeeIds[0]!, ...common, ...singleRows[0] })) onDismiss();
       }
-      onDismiss();
-    } else if (commonDraft.rows.length === 1) {
-      const { rows: singleRows, ...common } = commonDraft;
-      if (await onSave({ employeeId: employeeIds[0]!, ...common, ...singleRows[0] })) onDismiss();
+    } finally {
+      setIsSubmitting(false);
     }
   };
   const summary = [errors.employee, errors.selection, errors.region, errors.effectiveFrom, errors.effectiveTo,
@@ -139,8 +146,8 @@ export const EmployeeCapabilityFormDialog: React.FC<IEmployeeCapabilityFormDialo
   return <SidePanel isOpen={isOpen} onClose={onDismiss} title={isEdit ? 'Chỉnh sửa năng lực' : 'Thêm năng lực'}
     headerIcon="PeopleAdd" width="extra-wide" allowFullscreen isBlocking={isSaving} closeOnOverlayClick={!isSaving}
     footer={<Stack horizontal horizontalAlign="end" tokens={{ childrenGap: 8 }} style={{ width: '100%' }}>
-      <ModalSecondaryButton disabled={isSaving} onClick={onDismiss}>Hủy bỏ</ModalSecondaryButton>
-      <ModalPrimaryButton disabled={isSaving || !canSave} loading={isSaving} onClick={() => void handleSave()}>
+      <ModalSecondaryButton disabled={isSaving || isSubmitting} onClick={onDismiss}>Hủy bỏ</ModalSecondaryButton>
+      <ModalPrimaryButton disabled={isSaving || isSubmitting || !canSave} loading={isSaving || isSubmitting} onClick={() => void handleSave()}>
         {isEdit ? 'Lưu thay đổi' : totalBatchCount > 1 ? `Thêm ${totalBatchCount} năng lực` : 'Thêm năng lực'}
       </ModalPrimaryButton>
     </Stack>}>

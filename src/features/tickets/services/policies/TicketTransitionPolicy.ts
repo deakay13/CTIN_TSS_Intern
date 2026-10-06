@@ -4,7 +4,7 @@ const TRANSITIONS: Record<TktStatus, readonly TktStatus[]> = {
   New: ["Triage", "Cancelled"],
   Triage: ["Assigned", "InProgress", "Cancelled"],
   Assigned: ["InProgress", "Cancelled"],
-  InProgress: ["Waiting", "Resolved", "Cancelled"],
+  InProgress: ["Waiting", "Resolved", "Closed", "Cancelled"],
   Waiting: ["InProgress", "Cancelled"],
   Resolved: ["PendingApproval", "Closed"],
   PendingApproval: ["Closed", "InProgress"],

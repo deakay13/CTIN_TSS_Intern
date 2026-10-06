@@ -1180,6 +1180,30 @@ describe("TicketUiAdapters", () => {
   });
 
   describe("TicketDetailAdapter Activity Query", () => {
+    it("restores routing context from the latest assignment activity", async () => {
+      const runtime: ITicketUiRuntime = {
+        commandService: {} as any,
+        queryService: { getDetail: jest.fn().mockResolvedValue(sampleReadModel) } as any,
+        catalogGateway: {} as any,
+        actor: mockActor,
+        activityQuery: {
+          listPage: jest.fn().mockResolvedValue({
+            items: [{
+              type: "Assign",
+              occurredAt: new Date("2026-09-01T08:00:00Z"),
+              newValueJson: JSON.stringify({ assignment: { routingContext: {
+                domainKey: "INFRA", specializationKey: "NETWORK", technologyKey: "CISCO",
+              } } }),
+            }],
+          }),
+        },
+      };
+
+      const ticket = await new TicketDetailAdapter(runtime).loadTicket(100);
+
+      expect(ticket).toMatchObject({ domainKey: "INFRA", specializationKey: "NETWORK", technologyKey: "CISCO" });
+    });
+
     it("forwards canonical correction input without a synthetic Corrected state", async () => {
       const correctScope = jest.fn().mockResolvedValue({ ok: true });
       const runtime: ITicketUiRuntime = {

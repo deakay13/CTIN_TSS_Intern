@@ -141,7 +141,7 @@ describe("TicketActionPanel workflow feedback", () => {
       }));
     });
     expect(renderer.root.findByProps({ "data-component": "assignment-step" }).props.canBackToTriage).toBe(false);
-    expect(renderer.root.findByProps({ "data-component": "ticket-stepper" }).props.canNavigateToStep1).toBe(false);
+    expect(renderer.root.findAllByProps({ "data-component": "ticket-stepper" })).toHaveLength(0);
     act(() => renderer.unmount());
   });
 
@@ -168,8 +168,8 @@ describe("TicketActionPanel workflow feedback", () => {
     }));
 
     expect(renderer.root.findByType("fieldset").props.disabled).toBe(true);
-    expect(renderer.root.findByProps({ "data-component": "inline-alert" }).props.message)
-      .toContain("Đang cập nhật dữ liệu mới nhất");
+    expect(renderer.root.findByProps({ role: "status" }).props["aria-live"]).toBe("polite");
+    expect(renderer.root.findAllByProps({ "data-component": "inline-alert" })).toHaveLength(0);
     act(() => renderer.unmount());
   });
 
@@ -227,7 +227,7 @@ describe("TicketActionPanel workflow feedback", () => {
     expect(renderer.root.findByProps({ "data-component": "ticket-stepper" }).props.currentStep).toBe(1);
     expect(renderer.root.findAllByProps({ "data-component": "assignment-step" })).toHaveLength(0);
     act(() => renderer.root.findByProps({ "data-component": "triage-step" }).props.onContinue());
-    expect(renderer.root.findByProps({ "data-component": "ticket-stepper" }).props.currentStep).toBe(2);
+    expect(renderer.root.findAllByProps({ "data-component": "ticket-stepper" })).toHaveLength(0);
     expect(renderer.root.findAllByProps({ "data-component": "assignment-step" })).toHaveLength(1);
     expect(renderer.root.findByProps({ "data-component": "assignment-step" }).props.routingContext)
       .toEqual(expect.objectContaining({ severity: "SV-03", slaKey: "SLA-NEW" }));
