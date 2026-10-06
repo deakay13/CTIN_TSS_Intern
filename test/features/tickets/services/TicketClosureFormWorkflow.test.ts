@@ -262,6 +262,34 @@ describe("TicketCommandService closure form contract", () => {
     expect(validate).toHaveBeenLastCalledWith(ticketId, 77, expect.objectContaining({ action: "Close", customerKey: "CUS-1", projectKey: "PRJ-2" }));
   });
 
+  it("closes an in-progress Ticket directly when closure content and the Close form are complete", async () => {
+    const { service, store } = createService(createClosureGateway());
+    const ticketId = await createInProgressTicket(service, store);
+
+    const closed = await service.close({
+      actor,
+      occurredAt: new Date("2026-10-06T09:00:00.000Z"),
+      correlationId: "close-directly-from-in-progress",
+      ticketId,
+      expectedVersion: "2",
+      formResponseId: 77,
+      rootCause: "Configuration drift",
+      workaround: "Restarted the service",
+      resolution: "Corrected the configuration",
+    });
+
+    expect(closed).toMatchObject({
+      ok: true,
+      value: {
+        status: "Closed",
+        rootCause: "Configuration drift",
+        workaround: "Restarted the service",
+        resolution: "Corrected the configuration",
+        resolvedAt: new Date("2026-10-06T09:00:00.000Z"),
+      },
+    });
+  });
+
   it("allows Resolve and Close for an OutOfScope Ticket without Customer or Project snapshots", async () => {
     const closureForm = createClosureGateway();
     const validate = jest.spyOn(closureForm, "validate");

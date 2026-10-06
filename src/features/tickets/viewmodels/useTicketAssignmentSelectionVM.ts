@@ -141,6 +141,20 @@ export const useTicketAssignmentSelectionVM = ({
     });
   }, [ticket.id, routingContext.domainKey, routingContext.specializationKey, routingContext.technologyKey]);
 
+  React.useEffect(() => {
+    if (routingContext.domainKey || routingSelection.domainKey || domainTouched || !employeeFirst || !selectedEmployee
+      || candidatesVM.isLoading || routingTaxonomy.isLoading) return;
+    const employeeDomains = (routingTaxonomy.taxonomy?.domains || []).filter((domain) =>
+      candidatesVM.candidates?.some((candidate) => candidateMatchesIdentity(candidate, selectedEmployee)
+        && filterAssignmentCandidates([candidate], { domainKey: domain.value }).length > 0)
+    );
+    if (employeeDomains.length !== 1) return;
+    setRoutingSelection((previous) => previous.domainKey
+      ? previous
+      : { ...previous, domainKey: employeeDomains[0].value });
+  }, [candidatesVM.candidates, candidatesVM.isLoading, domainTouched, employeeFirst, routingContext.domainKey,
+    routingSelection.domainKey, routingTaxonomy.isLoading, routingTaxonomy.taxonomy, selectedEmployee]);
+
   const selectedRegion = React.useMemo(
     () => (routingTaxonomy.taxonomy?.regions || []).find((region) => sameKey(region.value, effectiveRegion)),
     [effectiveRegion, routingTaxonomy.taxonomy],
@@ -167,9 +181,11 @@ export const useTicketAssignmentSelectionVM = ({
   );
 
   const specializationOptions = React.useMemo<readonly ITicketRoutingSpecializationOption[]>(() => {
-    const employeeSkills = employeeFirst && selectedEmployee
+    const matchingCandidates = employeeFirst && selectedEmployee
       ? candidatesVM.candidates?.filter((candidate) => candidateMatchesIdentity(candidate, selectedEmployee))
-        .flatMap((candidate) => candidate.specializations.map((item) => item.value.toLocaleLowerCase()))
+      : undefined;
+    const employeeSkills = matchingCandidates && matchingCandidates.length > 0
+      ? matchingCandidates.flatMap((candidate) => candidate.specializations.map((item) => item.value.toLocaleLowerCase()))
       : undefined;
     return (routingTaxonomy.taxonomy?.specializations || []).filter((item) =>
       (!routingSelection.domainKey || sameKey(item.domainValue, routingSelection.domainKey))
@@ -480,7 +496,7 @@ export const useTicketAssignmentSelectionVM = ({
     && sameKey(selectedEmployee, String(vm.values.primaryAssigneeId))
     && filteredCandidates.some((candidate) => candidateMatchesIdentity(candidate, selectedEmployee)
       && String(candidate.teamId) === String(vm.values.assignedTeamId)));
-  const existingAssignmentUnchanged = isTicketAssignmentUnchanged(ticket, {
+  const existingAssignmentUnchanged = Boolean(effectiveRoutingContext.domainKey) && isTicketAssignmentUnchanged(ticket, {
     ...vm.values,
     routingDomainKey: effectiveRoutingContext.domainKey,
     routingSpecializationKey: effectiveRoutingContext.specializationKey || "",
@@ -604,16 +620,11 @@ export const useTicketAssignmentSelectionVM = ({
       handleSelectAssignee(member);
     }
   };
-  const isCollaboratorSelected = (member: ITeamMemberWorkload): boolean =>
-    vm.values.collaboratorIds.some((id) => memberMatchesIdentity(member, [String(id)]));
-  const handleCollaboratorChange = (member: ITeamMemberWorkload, checked: boolean): void =>
-    vm.updateField("collaboratorIds", checked
-      ? [...vm.values.collaboratorIds, getMemberEmail(member) || member.userId]
-      : vm.values.collaboratorIds.filter((id) => !memberMatchesIdentity(member, [String(id)])));
-  
   const domainOptions = [{ value: "", label: "Chọn lĩnh vực..." },
     ...(routingTaxonomy.taxonomy?.domains || []).filter((domain) => !employeeFirst || !selectedEmployee
-      || candidatesVM.candidates?.some((candidate) => candidateMatchesIdentity(candidate, selectedEmployee)
+      || !candidatesVM.candidates
+      || candidatesVM.candidates.length === 0
+      || candidatesVM.candidates.some((candidate) => candidateMatchesIdentity(candidate, selectedEmployee)
         && filterAssignmentCandidates([candidate], { domainKey: domain.value }).length > 0))
       .map((domain) => ({ value: domain.value, label: domain.label }))];
   const selectionError = employeeFirst && selectedEmployee && !employeeOptions.some((option) => sameKey(option.value, selectedEmployee))
@@ -702,7 +713,7 @@ export const useTicketAssignmentSelectionVM = ({
     suggestedAssigneeIsLeader: suggestedAssignee ? isPrimaryLeader(suggestedAssignee) : false,
     isAssignmentReady, selectedTeamLabel, selectedAssigneeLabel, selectedCollaboratorNames,
     employeeFirst, selectedEmployee, employeeOptions, handleEmployeeChange, handleTeamChange, handleModeChange,
-    handleAssigneeChange, handleWorkloadChange, isCollaboratorSelected, handleCollaboratorChange,
+    handleAssigneeChange, handleWorkloadChange,
     domainOptions, handleDomainChange, candidatesVM, selectionNotice, selectionError, eligibilityMessage,
   };
 };

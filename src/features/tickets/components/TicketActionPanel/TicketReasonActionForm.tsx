@@ -74,6 +74,14 @@ export const TicketReasonActionForm: React.FC<ITicketReasonActionFormProps> = ({
     && (!content.rootCause?.trim() || !content.workaround?.trim() || !content.resolution?.trim());
 
   React.useEffect(() => {
+    setContent({
+      rootCause: ticket.rootCause,
+      workaround: ticket.workaround,
+      resolution: ticket.resolution,
+    });
+  }, [ticket.rootCause, ticket.workaround, ticket.resolution]);
+
+  React.useEffect(() => {
     let active = true;
     setResolvedForm(undefined);
     setFormFindings([]);

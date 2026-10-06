@@ -196,6 +196,15 @@ function getTicketActionItems(
     });
   }
 
+  if (actionAvailability.canClose) {
+    items.push({
+      key: "close",
+      text: "Đóng phiếu yêu cầu",
+      iconProps: { iconName: "Lock" },
+      onClick: () => onActionTicket?.(ticket, "close"),
+    });
+  }
+
   if (actionAvailability.canWorklog) {
     items.push({
       key: "worklog",
@@ -256,15 +265,6 @@ function getTicketActionItems(
       text: "Chuyển cấp",
       iconProps: { iconName: "ChevronUp" },
       onClick: () => onActionTicket?.(ticket, "escalate"),
-    });
-  }
-
-  if (canRun("close") && hasCapability("canClose") && status === "Resolved") {
-    items.push({
-      key: "close",
-      text: "Đóng phiếu yêu cầu",
-      iconProps: { iconName: "Lock" },
-      onClick: () => onActionTicket?.(ticket, "close"),
     });
   }
 

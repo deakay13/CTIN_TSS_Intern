@@ -353,6 +353,7 @@ export const TicketActionPanel: React.FC<ITicketActionPanelProps> = ({
     severity: triageRoutingContext?.severity || ticket.severityCode || ticket.severity,
     domainKey: ticket.domainKey,
     specializationKey: ticket.specializationKey,
+    technologyKey: ticket.technologyKey,
   });
 
   const availability = getTicketActionAvailability({
@@ -607,13 +608,10 @@ export const TicketActionPanel: React.FC<ITicketActionPanelProps> = ({
   return (
     <SidePanel isOpen={isOpen} title={panelTitle} onClose={onClose} width="wide" allowFullscreen={true}>
       <div className={styles.panelContent} aria-busy={Boolean(isPanelLoading || isActionContextLoading)}>
-        {isPanelLoading && (
+        {(isPanelLoading || isActionContextLoading) && (
           <div className={styles.panelLoading} role="status" aria-live="polite">
             <Spinner size="large" label="Đang tải thông tin phiếu..." />
           </div>
-        )}
-        {isActionContextLoading && (
-          <InlineAlert type="info" message="Đang cập nhật dữ liệu mới nhất của phiếu. Các thao tác lưu sẽ được mở sau khi hoàn tất." />
         )}
         {actionContextError && (
           <div>
@@ -680,7 +678,7 @@ export const TicketActionPanel: React.FC<ITicketActionPanelProps> = ({
       {warningMessage && <InlineAlert type="warning" message={warningMessage} />}
 
       {/* Stepper điều hướng Phân loại → Phân bổ nhân sự */}
-      {(activeAction === "triage" || (activeAction === "assign" && !isCombinedUpdateInformation)) && (
+      {activeAction === "triage" && (
         <TicketStepperHeader
           currentStep={currentWizardStep}
           canNavigateToStep1={effectiveCanTriage}

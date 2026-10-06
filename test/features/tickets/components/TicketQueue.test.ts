@@ -287,6 +287,7 @@ describe("TicketQueue", () => {
       workflowCapabilities: {
         canWait: true,
         canResolve: true,
+        canClose: true,
         canWorklog: true,
         canUpdateResolutionContent: true,
         canCancel: true,
@@ -299,6 +300,7 @@ describe("TicketQueue", () => {
         availableActions: {
           status: true,
           resolve: true,
+          close: true,
           worklog: true,
           resolutionContent: true,
           cancel: true,
@@ -319,6 +321,7 @@ describe("TicketQueue", () => {
     expect(menuLabels).toEqual(expect.arrayContaining([
       "Chuyển sang chờ",
       "Hoàn tất xử lý",
+      "Đóng phiếu yêu cầu",
       "Ghi nhật ký xử lý",
       "Cập nhật nội dung xử lý",
       "Hủy phiếu",

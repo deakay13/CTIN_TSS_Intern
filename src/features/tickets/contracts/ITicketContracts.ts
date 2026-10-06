@@ -351,6 +351,7 @@ export interface ITicketReadModel {
   /** Optional until the approved TSS_Tickets taxonomy migration is available. */
   readonly domainKey?: string;
   readonly specializationKey?: string;
+  readonly technologyKey?: string;
   readonly serialNumber?: string;
   readonly scopeResolutionState?: TicketScopeResolutionState;
   readonly scopeStatus?: TicketScopeStatus;

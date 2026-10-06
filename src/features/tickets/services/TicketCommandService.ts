@@ -945,7 +945,7 @@ export class TicketCommandService implements ITicketCommandService {
   public async close(command: IApprovalCommand): Promise<ITicketCommandResult<ITicketReadModel>> {
     const current = await this.store.getById(command.ticketId);
     if (!current) return this.failure("NotFound", `Ticket #${command.ticketId} was not found.`);
-    if (current.status !== "Resolved") return this.failure("TransitionConflict", "Only resolved tickets can be closed directly; pending approval must be approved first.");
+    if (current.status !== "InProgress" && current.status !== "Resolved") return this.failure("TransitionConflict", "Only in-progress or resolved tickets can be closed directly; pending approval must be approved first.");
     if (!(await this.isActionAllowed(command.actor, current, "ticket.close"))) return this.failure("Forbidden", "Actor cannot close this ticket.");
     if (!isExpectedTicketVersion(current, command.expectedVersion)) return this.failure("ConcurrencyConflict", "Ticket version has changed.");
     const content = mergeResolutionContent(current, command);
@@ -975,6 +975,7 @@ export class TicketCommandService implements ITicketCommandService {
         approvalStatus: "NotRequired",
         ...toPersistedResolutionChanges(content),
         closureFormResponseId: command.formResponseId,
+        ...(current.status === "InProgress" ? { resolvedAt: command.occurredAt } : {}),
         closedAt: command.occurredAt,
         version: nextTicketVersion(current),
       },

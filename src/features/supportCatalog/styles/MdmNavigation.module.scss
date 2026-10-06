@@ -1,14 +1,30 @@
 .shell {
   display: flex;
+  flex: 1 1 auto;
   flex-direction: column;
   gap: 16px;
+  min-height: 0;
   min-width: 0;
   width: 100%;
 }
 
 .content {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  min-height: 0;
   min-width: 0;
   width: 100%;
+}
+
+.content > :global(section[aria-labelledby]) {
+  flex: 1 1 auto;
+  min-height: 0;
+}
+
+.content > :global(section[aria-labelledby]) > :global([role="status"]),
+.content > :global([role="status"]) {
+  flex: 1 1 auto;
 }
 
 .sectionNav {

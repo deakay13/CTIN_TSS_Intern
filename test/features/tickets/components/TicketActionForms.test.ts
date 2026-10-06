@@ -473,6 +473,40 @@ describe("Tickets - Action Forms Suite", () => {
       act(() => renderer.unmount());
     });
 
+    it("fills closure content when the latest Ticket data arrives", async () => {
+      const props = {
+        ticket: actionTicket,
+        title: "Đóng phiếu yêu cầu",
+        submitLabel: "Đóng phiếu yêu cầu",
+        placeholder: "Ghi chú",
+        reasonRequired: false,
+        requireConfirmation: false,
+        resolutionContentMode: "close" as const,
+        onBack: jest.fn(),
+        onSubmit: jest.fn(),
+        onSuccess: jest.fn(),
+        onError: jest.fn(),
+      };
+      const renderer = create(React.createElement(TicketReasonActionForm, props));
+
+      await act(async () => {
+        renderer.update(React.createElement(TicketReasonActionForm, {
+          ...props,
+          ticket: {
+            ...actionTicket,
+            rootCause: "Lỗi cấu hình",
+            workaround: "Khởi động lại",
+            resolution: "Đã sửa cấu hình",
+          },
+        }));
+      });
+
+      expect(renderer.root.findByProps({ id: "ticket-root-cause" }).props.value).toBe("Lỗi cấu hình");
+      expect(renderer.root.findByProps({ id: "ticket-workaround" }).props.value).toBe("Khởi động lại");
+      expect(renderer.root.findByProps({ id: "ticket-resolution" }).props.value).toBe("Đã sửa cấu hình");
+      renderer.unmount();
+    });
+
     it.each(["Close", "Approve", "Escalate"] as const)(
       "resolves, stores and forwards the %s response",
       async (action) => {

@@ -176,7 +176,7 @@ export class MockTicketWorkflowCapabilities implements ITicketWorkflowCapabiliti
       canWorklog: ticket.status === "InProgress",
       canApprove: ticket.status === "PendingApproval",
       canReject: ticket.status === "PendingApproval",
-      canClose: ticket.status === "Resolved",
+      canClose: ticket.status === "InProgress" || ticket.status === "Resolved",
       canReopen: ticket.status === "Closed" || ticket.status === "Cancelled",
       canCancel: ticket.status !== "Closed" && ticket.status !== "Cancelled",
       canEscalate: ticket.status !== "Closed" && ticket.status !== "Cancelled",

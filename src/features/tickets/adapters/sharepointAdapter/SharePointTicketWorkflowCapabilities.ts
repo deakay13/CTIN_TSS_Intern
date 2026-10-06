@@ -74,7 +74,7 @@ export class SharePointTicketWorkflowCapabilities implements ITicketWorkflowCapa
         canMilestone: grants[TICKET_PERMISSION_ACTION_CODES.milestoneRecord] && ticket.status === "InProgress",
         canApprove: grants[TICKET_PERMISSION_ACTION_CODES.approve] && ticket.status === "PendingApproval",
         canReject: grants[TICKET_PERMISSION_ACTION_CODES.rejectResolution] && ticket.status === "PendingApproval",
-        canClose: grants[TICKET_PERMISSION_ACTION_CODES.close] && ticket.status === "Resolved",
+        canClose: grants[TICKET_PERMISSION_ACTION_CODES.close] && (ticket.status === "InProgress" || ticket.status === "Resolved"),
         canReopen: grants[TICKET_PERMISSION_ACTION_CODES.reopen] && (ticket.status === "Closed" || ticket.status === "Cancelled"),
         canCancel: grants[TICKET_PERMISSION_ACTION_CODES.cancel] && !isTerminal && ticket.status !== "PendingApproval",
         canEscalate: grants[TICKET_PERMISSION_ACTION_CODES.escalate] && !isTerminal,

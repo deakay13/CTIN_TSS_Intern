@@ -10,6 +10,14 @@ const stylesheet = readFileSync(
 );
 
 describe("MDM navigation responsive contract", () => {
+  it("stretches page-level loading cards across every support catalog route", () => {
+    expect(stylesheet).toMatch(/\.shell\s*\{[\s\S]*?flex:\s*1 1 auto/);
+    expect(stylesheet).toMatch(/\.content\s*\{[\s\S]*?flex:\s*1 1 auto/);
+    expect(stylesheet).toContain(
+      '.content > :global(section[aria-labelledby]) > :global([role="status"])',
+    );
+  });
+
   it("declares mobile, tablet, and desktop checkpoints", () => {
     expect(stylesheet).toContain("@media (max-width: 768px)");
     expect(stylesheet).toContain(

@@ -11,7 +11,6 @@ import {
   MessageBarType,
   Spinner,
   SpinnerSize,
-  ProgressIndicator,
   Stack,
   CommandBar,
   ICommandBarItemProps,
@@ -1021,9 +1020,6 @@ export const SupportTeamMasterDetailPanel: React.FC<ISupportTeamMasterDetailPane
               )}
             </Stack>
 
-            {viewModel.isSaving && (
-              <ProgressIndicator styles={{ root: { padding: 0, marginBottom: '8px' }, itemName: { display: 'none' } }} />
-            )}
             {viewModel.errorMessage && (
               <MessageBar messageBarType={MessageBarType.error} onDismiss={() => { viewModel.errorMessage = undefined; forceUpdate(); }} styles={{ root: { marginBottom: '12px', borderRadius: '4px' } }}>
                 {viewModel.errorMessage}

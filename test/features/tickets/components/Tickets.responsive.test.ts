@@ -6,6 +6,13 @@ const stylesheetPath = path.resolve(__dirname, "../../../../src/features/tickets
 describe("Tickets filter responsive checkpoints", () => {
   const stylesheet = fs.readFileSync(stylesheetPath, "utf8");
 
+  it("stretches the page-level loading card through the ticket wrapper", () => {
+    expect(stylesheet).toMatch(/\.ticketsContainer\s*\{[\s\S]*?flex:\s*1 1 auto/);
+    expect(stylesheet).toContain(
+      '.ticketsContainer > :global(section[aria-labelledby]) > :global([role="status"])',
+    );
+  });
+
   it("declares desktop, tablet and mobile layout checkpoints", () => {
     expect(stylesheet).toContain("grid-template-columns: minmax(300px, 1fr) auto;");
     expect(stylesheet).toContain("@media (min-width: 1025px)");

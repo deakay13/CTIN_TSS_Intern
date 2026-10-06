@@ -1004,10 +1004,14 @@ export class TicketQueueAdapter implements ITicketQueueDataSource {
   }
 
   public async loadTicketForAction(ticketId: number): Promise<ITicketQueueItem | undefined> {
-    const readModel = await this.runtime.queryService.getDetail(ticketId, this.runtime.actor);
+    const [readModel, routingContext] = await Promise.all([
+      this.runtime.queryService.getDetail(ticketId, this.runtime.actor),
+      loadLatestAssignmentRoutingContext(this.runtime, ticketId),
+    ]);
     if (!readModel) return undefined;
-    const relation = await loadOperationalSla(this.runtime.slaReadGateway, readModel);
-    const current = relation.snapshot ? mergeOperationalSla(readModel, relation.snapshot) : readModel;
+    const enrichedReadModel = routingContext ? { ...readModel, ...routingContext } : readModel;
+    const relation = await loadOperationalSla(this.runtime.slaReadGateway, enrichedReadModel);
+    const current = relation.snapshot ? mergeOperationalSla(enrichedReadModel, relation.snapshot) : enrichedReadModel;
     const queueItem = mapReadModelToQueueItem(current);
     return {
       ...queueItem,
@@ -1028,15 +1032,19 @@ export class TicketDetailAdapter implements ITicketDetailDataSource {
   public constructor(private readonly runtime: ITicketUiRuntime) {}
 
   public async loadTicket(ticketId: number): Promise<ITicket | undefined> {
-    const readModel = await this.loadReadModel(ticketId);
+    const [readModel, routingContext] = await Promise.all([
+      this.loadReadModel(ticketId),
+      loadLatestAssignmentRoutingContext(this.runtime, ticketId),
+    ]);
     if (!readModel) return undefined;
+    const enrichedReadModel = routingContext ? { ...readModel, ...routingContext } : readModel;
     const [slaRelation, attachments] = await Promise.all([
-      loadOperationalSla(this.runtime.slaReadGateway, readModel),
+      loadOperationalSla(this.runtime.slaReadGateway, enrichedReadModel),
       this.runtime.attachmentGateway
-        ? this.runtime.attachmentGateway.list(readModel.id)
+        ? this.runtime.attachmentGateway.list(enrichedReadModel.id)
         : Promise.resolve(undefined),
     ]);
-    const current = slaRelation.snapshot ? mergeOperationalSla(readModel, slaRelation.snapshot) : readModel;
+    const current = slaRelation.snapshot ? mergeOperationalSla(enrichedReadModel, slaRelation.snapshot) : enrichedReadModel;
     const ticket = {
       ...mapReadModelToTicket(current),
       slaRelationState: slaRelation.state,
@@ -1215,6 +1223,50 @@ function parseActivityJson(value?: string): unknown {
     return JSON.parse(value);
   } catch (error) {
     throw new Error(`Invalid persisted Ticket activity JSON: ${error instanceof Error ? error.message : String(error)}`);
+  }
+}
+
+type AssignmentRoutingContext = Pick<ITicketReadModel, "domainKey" | "specializationKey" | "technologyKey">;
+
+async function loadLatestAssignmentRoutingContext(
+  runtime: ITicketUiRuntime,
+  ticketId: number,
+): Promise<AssignmentRoutingContext | undefined> {
+  if (!runtime.activityQuery) return undefined;
+  try {
+    const records = runtime.activityQuery.listPage
+      ? (await runtime.activityQuery.listPage(ticketId, 200)).items
+      : await runtime.activityQuery.list(ticketId, 1, 200);
+    const assignment = records
+      .filter((record) => record.type === "Assign")
+      .sort((left, right) => right.occurredAt.getTime() - left.occurredAt.getTime())
+      .map((record) => {
+        try {
+          return parseActivityJson(record.newValueJson);
+        } catch (_error) {
+          return undefined;
+        }
+      })
+      .map((value) => {
+        if (!value || typeof value !== "object") return undefined;
+        const payload = value as Record<string, unknown>;
+        const nested = payload.assignment && typeof payload.assignment === "object"
+          ? payload.assignment as Record<string, unknown>
+          : payload;
+        const context = nested.routingContext;
+        if (!context || typeof context !== "object") return undefined;
+        const routing = context as Record<string, unknown>;
+        const result = {
+          domainKey: typeof routing.domainKey === "string" ? routing.domainKey : undefined,
+          specializationKey: typeof routing.specializationKey === "string" ? routing.specializationKey : undefined,
+          technologyKey: typeof routing.technologyKey === "string" ? routing.technologyKey : undefined,
+        };
+        return result.domainKey || result.specializationKey || result.technologyKey ? result : undefined;
+      })
+      .find(Boolean);
+    return assignment;
+  } catch (_error) {
+    return undefined;
   }
 }
 

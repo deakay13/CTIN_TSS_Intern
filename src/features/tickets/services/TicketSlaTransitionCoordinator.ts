@@ -30,7 +30,15 @@ interface JournalPayload {
   slaEventKey: string;
   changes: Record<string, unknown>;
   slaStep?: SlaStep;
-  assignment?: { primaryAssigneeId: string; collaboratorIds: readonly string[] };
+  assignment?: {
+    primaryAssigneeId: string;
+    collaboratorIds: readonly string[];
+    routingContext?: {
+      domainKey?: string;
+      specializationKey?: string;
+      technologyKey?: string;
+    };
+  };
   content?: string;
 }
 
@@ -44,7 +52,15 @@ export interface ITicketSlaTransitionInput {
   readonly targetStatus?: string;
   readonly waitingReason?: string;
   readonly slaStep?: SlaStep;
-  readonly assignment?: { primaryAssigneeId: string; collaboratorIds: readonly string[] };
+  readonly assignment?: {
+    primaryAssigneeId: string;
+    collaboratorIds: readonly string[];
+    routingContext?: {
+      domainKey?: string;
+      specializationKey?: string;
+      technologyKey?: string;
+    };
+  };
   readonly content?: string;
   readonly operationKeyOverride?: string;
   /** Set only by reconcile when the Ticket mutation is already committed. */
