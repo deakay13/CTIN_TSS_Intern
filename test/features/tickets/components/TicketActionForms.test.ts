@@ -175,7 +175,7 @@ describe("Tickets - Action Forms Suite", () => {
       renderer!.unmount();
     });
 
-    it("uses FRM required flags and shows reserved-field validation inline", async () => {
+    it("keeps root cause and workaround optional when resolving", async () => {
       const onResolve = jest.fn().mockResolvedValue(undefined);
       const closureFormGateway = {
         resolveForAction: jest.fn().mockResolvedValue({
@@ -190,7 +190,15 @@ describe("Tickets - Action Forms Suite", () => {
           ],
         }),
         validateAndStore: jest.fn().mockResolvedValue({
-          findings: [{ fieldCode: "Workaround", code: "REQUIRED", message: "Giải pháp tạm thời là bắt buộc." }],
+          response: {
+            responseId: 92,
+            ticketId: ticket.id,
+            templateCode: "RESOLVE-DEFAULT",
+            version: 1,
+            templateCodeVersion: "RESOLVE-DEFAULT::1",
+            responseSummary: "",
+          },
+          findings: [],
         }),
         validate: jest.fn().mockResolvedValue({ valid: true }),
       };
@@ -208,8 +216,9 @@ describe("Tickets - Action Forms Suite", () => {
 
       const rootCauseLabel = renderer!.root.findAllByType("label").find((label) => label.props.htmlFor === "ticket-root-cause");
       const workaroundLabel = renderer!.root.findAllByType("label").find((label) => label.props.htmlFor === "ticket-workaround");
-      expect(rootCauseLabel?.findAllByType("b")).toHaveLength(1);
-      expect(workaroundLabel?.findAllByType("b")).toHaveLength(1);
+      expect(rootCauseLabel?.findAllByType("b")).toHaveLength(0);
+      expect(workaroundLabel?.findAllByType("b")).toHaveLength(0);
+      expect(renderer!.root.findAllByType("label").find((label) => label.props.htmlFor === "ticket-resolution")?.findAllByType("b")).toHaveLength(1);
 
       await act(async () => {
         renderer!.root.findByProps({ id: "ticket-resolution" }).props.onChange({ target: { value: "Đã khắc phục" } });
@@ -219,10 +228,11 @@ describe("Tickets - Action Forms Suite", () => {
         await submit?.props.onClick();
       });
 
-      expect(onResolve).not.toHaveBeenCalled();
-      expect(renderer!.root.findByProps({ id: "ticket-workaround" }).props["aria-invalid"]).toBe(true);
-      expect(renderer!.root.findByProps({ id: "ticket-workaround-error" }).children.join(""))
-        .toBe("Giải pháp tạm thời là bắt buộc.");
+      expect(onResolve).toHaveBeenCalledWith(783, {
+        rootCause: undefined,
+        workaround: undefined,
+        resolution: "Đã khắc phục",
+      }, '"5"', 92);
       renderer!.unmount();
     });
   });
@@ -505,6 +515,41 @@ describe("Tickets - Action Forms Suite", () => {
       expect(renderer.root.findByProps({ id: "ticket-workaround" }).props.value).toBe("Khởi động lại");
       expect(renderer.root.findByProps({ id: "ticket-resolution" }).props.value).toBe("Đã sửa cấu hình");
       renderer.unmount();
+    });
+
+    it("closes with only the final resolution", async () => {
+      const onSubmit = jest.fn().mockResolvedValue(undefined);
+      let renderer: ReturnType<typeof create>;
+      await act(async () => {
+        renderer = create(React.createElement(TicketReasonActionForm, {
+          ticket: actionTicket,
+          title: "Đóng phiếu yêu cầu",
+          submitLabel: "Đóng phiếu yêu cầu",
+          placeholder: "Ghi chú",
+          reasonRequired: false,
+          requireConfirmation: false,
+          resolutionContentMode: "close",
+          onBack: jest.fn(),
+          onSubmit,
+          onSuccess: jest.fn(),
+          onError: jest.fn(),
+        }));
+      });
+
+      await act(async () => {
+        renderer!.root.findByProps({ id: "ticket-resolution" }).props.onChange({ target: { value: "Đã khắc phục" } });
+      });
+      await act(async () => {
+        renderer!.root.findAllByType("button").find((button) => button.props.iconName === "Completed")?.props.onClick();
+        await Promise.resolve();
+      });
+
+      expect(onSubmit).toHaveBeenCalledWith(42, "", '"9"', undefined, {
+        rootCause: undefined,
+        workaround: undefined,
+        resolution: "Đã khắc phục",
+      });
+      renderer!.unmount();
     });
 
     it.each(["Close", "Approve", "Escalate"] as const)(

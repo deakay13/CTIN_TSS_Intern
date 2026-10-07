@@ -200,6 +200,19 @@ describe("DynamicForms - Core Services Suite", () => {
       expect(await responseService.listByTicket(17)).toHaveLength(0);
     });
 
+    it("applies trusted workflow required-field overrides to validation and the stored snapshot", async () => {
+      const { responseService } = createFrmTestRuntime(manager);
+      const result = await responseService.validateAndStore({
+        ticketId: 19,
+        templateCode: "RESOLVE-DEFAULT",
+        version: 1,
+        answers: {},
+      }, { ResolutionDetails: false });
+
+      expect(result.findings).toEqual([]);
+      expect(result.response?.templateSnapshot?.fields[0].required).toBe(false);
+    });
+
     it("keeps a historical response pinned after a later version is published", async () => {
       const { fieldService, lifecycleService, responseService } = createFrmTestRuntime(manager);
       const original = await responseService.validateAndStore({

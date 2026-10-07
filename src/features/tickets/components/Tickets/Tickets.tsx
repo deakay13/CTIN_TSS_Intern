@@ -272,6 +272,7 @@ export const Tickets: React.FC<ITicketsProps> = ({
     triage: Boolean(actionPanelProps?.onTriage || actionPanelProps?.onSubmitTriage),
     assign: Boolean(actionPanelProps?.onAssign || actionPanelProps?.onSubmitAssignment),
     status: Boolean(actionPanelProps?.onChangeStatus || actionPanelProps?.onStatusChange),
+    waitApproval: Boolean(actionPanelProps?.onApproveWaiting || actionPanelProps?.onRejectWaiting),
     resolve: Boolean(actionPanelProps?.onResolve),
     resolutionContent: Boolean(actionPanelProps?.onUpdateResolutionContent),
     correctScope: Boolean(actionPanelProps?.onCorrectScope),

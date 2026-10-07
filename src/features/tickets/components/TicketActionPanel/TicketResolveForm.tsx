@@ -157,7 +157,7 @@ export const TicketResolveForm: React.FC<ITicketResolveFormProps> = ({
 
   const submitDisabled = isSubmitting || isFormLoading || !!formError || !resolvedForm || !content.resolution?.trim();
   const resolutionContentRequiredFields = resolvedForm
-    ? { ...getTicketResolutionContentRequirements(resolvedForm.fields), resolution: true }
+    ? { ...getTicketResolutionContentRequirements(resolvedForm.fields), rootCause: false, workaround: false, resolution: true }
     : undefined;
   const resolutionContentErrors = getTicketResolutionContentErrors(formFindings);
 

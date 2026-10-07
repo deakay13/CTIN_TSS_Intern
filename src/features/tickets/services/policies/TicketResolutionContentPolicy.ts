@@ -15,10 +15,8 @@ export const mergeResolutionContent = (ticket: ITicketReadModel, content: ITicke
     resolution: content.resolution !== undefined ? content.resolution : ticket.resolution,
   });
 
-export const hasCompleteClosureContent = (content: ITicketResolutionContent): boolean => {
-  const normalized = normalizeResolutionContent(content);
-  return Boolean(normalized.rootCause && normalized.workaround && normalized.resolution);
-};
+export const hasFinalResolution = (content: ITicketResolutionContent): boolean =>
+  Boolean(normalizeResolutionText(content.resolution));
 
 export const toPersistedResolutionChanges = (content: ITicketResolutionContent): Pick<ITicketReadModel, "rootCause" | "workaround" | "resolution"> => ({
   rootCause: content.rootCause || "",

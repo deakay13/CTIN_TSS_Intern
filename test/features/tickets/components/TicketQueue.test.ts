@@ -274,7 +274,40 @@ describe("TicketQueue", () => {
       onActionTicket: jest.fn(),
     }));
     const waitStatusItem = inProgress.root.findByProps({ "data-component": "icon-button" }).props.menuProps.items.find((item: { key: string }) => item.key === "status");
-    expect(waitStatusItem.text).toBe("Chuyển sang chờ");
+    expect(waitStatusItem.text).toBe("Tạm dừng phiếu");
+  });
+
+  it("shows pause approval on an InProgress Ticket with a pending SLA request", () => {
+    const onActionTicket = jest.fn();
+    const renderer = create(React.createElement(TicketQueue, {
+      availableActions: { waitApproval: true },
+      isLoading: false,
+      items: [{
+        ...ticket,
+        status: "InProgress",
+        slaSnapshot: {
+          state: "OnTrack",
+          pauseRequest: {
+            status: "PendingApproval",
+            waitingReason: "Customer",
+            reason: "Chờ khách hàng",
+            requestedBy: "agent@ctin.vn",
+            requestedAt: new Date("2026-10-06T09:00:00Z"),
+          },
+        },
+        workflowCapabilities: { canApprovePause: true },
+      }],
+      onActionTicket,
+      onOpenTicket: jest.fn(),
+    }));
+
+    const approval = renderer.root.findByProps({ "data-component": "icon-button" })
+      .props.menuProps.items.find((item: { key: string }) => item.key === "waitApproval");
+    expect(approval.text).toBe("Tạm dừng phiếu");
+    expect(renderer.root.findByProps({ "data-component": "icon-button" }).props.menuProps.items
+      .filter((item: { text?: string }) => item.text === "Tạm dừng phiếu")).toHaveLength(1);
+    approval.onClick();
+    expect(onActionTicket).toHaveBeenCalledWith(expect.objectContaining({ status: "InProgress" }), "waitApproval");
   });
 
   it("renders every configured action inside the overflow menu, including manual SLA milestone recording", async () => {
@@ -319,7 +352,7 @@ describe("TicketQueue", () => {
     const menuItems = renderer.root.findByProps({ "data-component": "icon-button" }).props.menuProps.items;
     const menuLabels = menuItems.map((item: { text?: string }) => item.text).filter(Boolean);
     expect(menuLabels).toEqual(expect.arrayContaining([
-      "Chuyển sang chờ",
+      "Tạm dừng phiếu",
       "Hoàn tất xử lý",
       "Đóng phiếu yêu cầu",
       "Ghi nhật ký xử lý",

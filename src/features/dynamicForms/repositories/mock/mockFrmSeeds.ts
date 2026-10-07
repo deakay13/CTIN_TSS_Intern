@@ -144,8 +144,8 @@ const TMP02_FIELDS: readonly IFormFieldDefinition[] = [
 ];
 
 const TMP03_FIELDS: readonly IFormFieldDefinition[] = [
-  { fieldCode: "RootCause", label: "Nguyên nhân gốc", type: "MultipleLines", required: true, displayOrder: 1 },
-  { fieldCode: "Workaround", label: "Giải pháp tạm thời", type: "MultipleLines", required: true, displayOrder: 2 },
+  { fieldCode: "RootCause", label: "Nguyên nhân gốc", type: "MultipleLines", required: false, displayOrder: 1 },
+  { fieldCode: "Workaround", label: "Giải pháp tạm thời", type: "MultipleLines", required: false, displayOrder: 2 },
   { fieldCode: "Resolution", label: "Giải pháp cuối cùng", type: "MultipleLines", required: true, displayOrder: 3 },
 ];
 

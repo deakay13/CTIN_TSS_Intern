@@ -40,6 +40,34 @@ describe("FrmTicket workflow form gateway", () => {
       statusKey: "InProgress",
     });
     expect(validateAndStore).toHaveBeenCalledTimes(1);
+    expect(validateAndStore).toHaveBeenCalledWith(expect.any(Object), {
+      RootCause: false,
+      Workaround: false,
+      Resolution: true,
+    });
+  });
+
+  it("makes only the final resolution mandatory for Ticket completion actions", async () => {
+    const gateway = new FrmTicketWorkflowFormGateway(
+      {
+        resolve: jest.fn().mockResolvedValue({
+          template: { templateCode: "CLOSE-DEFAULT", version: 1, name: "Close form" },
+          fields: [
+            { fieldCode: "RootCause", label: "Nguyên nhân gốc", type: "MultipleLines", required: true },
+            { fieldCode: "Workaround", label: "Giải pháp tạm thời", type: "MultipleLines", required: true },
+            { fieldCode: "Resolution", label: "Giải pháp cuối cùng", type: "MultipleLines", required: false },
+          ],
+        }),
+      } as unknown as RuntimeFormService,
+      {} as FormResponseService,
+    );
+
+    const form = await gateway.resolveForAction({ ticketId: 71, action: "Close" });
+    expect(form.fields.map((field) => [field.fieldCode, field.required])).toEqual([
+      ["RootCause", false],
+      ["Workaround", false],
+      ["Resolution", true],
+    ]);
   });
 
   it("does not store a response when the applicable template changed before submit", async () => {

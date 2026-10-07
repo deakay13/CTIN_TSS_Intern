@@ -1,6 +1,6 @@
 import { isExpectedTicketVersion, nextTicketVersion } from "@features/tickets/services/policies/TicketVersionPolicy";
 import { getTicketCreateRequester, validateTicketCreateInput } from "@features/tickets/services/policies/TicketCreateInputPolicy";
-import { hasCompleteClosureContent, mergeResolutionContent, toPersistedResolutionChanges } from "@features/tickets/services/policies/TicketResolutionContentPolicy";
+import { hasFinalResolution, mergeResolutionContent, toPersistedResolutionChanges } from "@features/tickets/services/policies/TicketResolutionContentPolicy";
 import { normalizeWorklogLinks, validWorklogAttachments } from "@features/tickets/services/policies/TicketWorklogInputPolicy";
 import { TICKET_ATTACHMENT_MAX_BYTES, validateTicketAttachment } from "@features/tickets/services/policies/TicketAttachmentPolicy";
 import { classifyTicketMasterDataError } from "@features/tickets/services/policies/TicketMasterDataErrorPolicy";
@@ -79,9 +79,9 @@ describe("Tickets - Policies Suite", () => {
       });
     });
 
-    it("requires all three closure fields and persists explicit empty values", () => {
-      expect(hasCompleteClosureContent({ rootCause: "a", workaround: "b", resolution: "c" })).toBe(true);
-      expect(hasCompleteClosureContent({ rootCause: "a", workaround: " ", resolution: "c" })).toBe(false);
+    it("requires only the final resolution and persists explicit empty values", () => {
+      expect(hasFinalResolution({ resolution: "c" })).toBe(true);
+      expect(hasFinalResolution({ rootCause: "a", workaround: "b", resolution: " " })).toBe(false);
       expect(toPersistedResolutionChanges({ rootCause: undefined, workaround: "b", resolution: "c" })).toEqual({
         rootCause: "",
         workaround: "b",
@@ -147,6 +147,11 @@ describe("Tickets - Policies Suite", () => {
       expect(canTransitionTktStatus("Closed", "InProgress")).toBe(true);
       expect(canTransitionTktStatus("Cancelled", "InProgress")).toBe(true);
       expect(canTransitionTktStatus("Cancelled", "New")).toBe(true);
+    });
+
+    it("requires only the final resolution before closing", () => {
+      expect(evaluateTktTransition({ current: "InProgress", target: "Closed", hasResolution: false }).allowed).toBe(false);
+      expect(evaluateTktTransition({ current: "InProgress", target: "Closed", hasResolution: true }).allowed).toBe(true);
     });
   });
 

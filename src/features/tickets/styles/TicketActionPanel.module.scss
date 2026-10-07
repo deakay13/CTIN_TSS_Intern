@@ -879,7 +879,85 @@
 .resolutionFields legend { padding: 0 6px; font-weight: 600; font-size: 13px; color: #334155; }
 .validationError { margin: 0; color: #b91c1c; font-size: 12px; }
 .helperText { margin: 0; color: #64748b; font-size: 12px; }
-.dynamicFormBox { display: grid; gap: 12px; padding: 14px; border: 1px solid #dbeafe; border-radius: 10px; background: #f8fbff; }
+.dynamicFormBox {
+  display: grid;
+  gap: 12px;
+  padding: 14px;
+  border: 1px solid #dbeafe;
+  border-radius: 10px;
+  background: #ffffff;
+
+  :global(.ms-TextField-fieldGroup) {
+    min-height: 40px;
+    background: #ffffff;
+    border: 1px solid #cbd5e1;
+    border-radius: 8px;
+    transition: border-color 0.2s ease, box-shadow 0.2s ease;
+
+    &:hover {
+      border-color: #cbd5e1;
+    }
+
+    &:focus-within {
+      border-color: #0078d4;
+      box-shadow: 0 0 0 3px rgba(0, 120, 212, 0.15);
+    }
+
+    &::after {
+      display: none;
+    }
+  }
+
+  :global(.ms-TextField-field) {
+    min-height: 38px;
+    padding: 0 12px;
+    color: #1e293b;
+    background: #ffffff;
+    border: 0;
+    border-radius: 8px;
+    font-size: 14px;
+    line-height: 1.4;
+
+    &:focus {
+      outline: none;
+    }
+
+    &::placeholder {
+      color: #94a3b8;
+    }
+  }
+
+  :global(.ms-TextField-field.multiline) {
+    min-height: 100px;
+    padding: 10px 12px;
+    line-height: 1.45;
+    resize: vertical;
+  }
+}
+
+.approvalRequestRow {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  min-width: 0;
+}
+
+.approvalRequestInfo {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px 24px;
+  flex: 1;
+  min-width: 0;
+}
+
+.approvalRequestField { display: grid; gap: 3px; min-width: 0; }
+.approvalRequestField strong { overflow-wrap: anywhere; }
+.approvalRequestLabel { color: #64748b; font-size: 12px; }
+.approvalRequestActions { display: flex; gap: 8px; flex-shrink: 0; }
+.approvalRequestActions :global(button) { min-height: 40px; }
+.pauseRejectButton { background: #c50f1f !important; border-color: #c50f1f !important; color: #fff !important; }
+.pauseRejectButton:hover:not(:disabled) { background: #a80000 !important; border-color: #a80000 !important; }
 .dynamicFormHeader { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
 .dynamicFormHeader span { color: #64748b; font-size: 12px; }
 .dynamicFormToggle { display: grid; gap: 4px; }
@@ -1664,6 +1742,10 @@
   .durationInputWrapper { width: 100%; max-width: 100%; }
   .stickyFooter { flex-direction: column; }
   .stickyFooter :global(button) { width: 100%; }
+  .approvalRequestRow { align-items: stretch; flex-direction: column; }
+  .approvalRequestInfo { grid-template-columns: minmax(0, 1fr); width: 100%; }
+  .approvalRequestActions { width: 100%; }
+  .approvalRequestActions :global(button) { flex: 1; min-height: 44px; }
 
   .stepperContainer {
     flex-wrap: wrap;
